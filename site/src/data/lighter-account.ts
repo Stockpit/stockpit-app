@@ -45,7 +45,7 @@ export async function nextNonce(account: number, slot: number): Promise<number> 
   return j.nonce
 }
 
-type LighterReply = { code: number; message?: string }
+export type LighterReply = { code: number; message?: string; tx_hash?: string }
 
 async function postForm(path: string, fields: Record<string, string>): Promise<LighterReply> {
   const r = await fetch(LIGHTER_API + path, { method: 'POST', body: new URLSearchParams(fields) })

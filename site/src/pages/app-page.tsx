@@ -8,6 +8,7 @@ import { findAccount, type LighterAccount } from '@/data/lighter-account'
 import { useStockMarkets } from '@/data/use-stock-markets'
 import { loadAgentKey, type SavedAgentKey } from '@/lib/agent-key-store'
 import { useWallet } from '@/lib/browser-wallet'
+import { AgentStep } from '@/sections/agent-step'
 import { SetupDepositStep } from '@/sections/setup-deposit-step'
 import { SetupKeyStep } from '@/sections/setup-key-step'
 import { SetupLimitsStep } from '@/sections/setup-limits-step'
@@ -19,7 +20,7 @@ import { SiteHeader } from '@/sections/site-header'
 const NVDA = 15
 const stepState = (done: boolean, open: boolean): StepState => (done ? 'done' : open ? 'now' : 'later')
 
-// /app: the five setup steps, each unlocked by the one before. Everything that moves money or touches the key is
+// /app: five setup steps, each unlocked by the one before, then step 6 where the agent proposes and the user approves. Everything that moves money or touches the key is
 // signed in the user's own wallet; Stockpit's code here only reads Lighter and prepares what the wallet signs.
 export function AppPage() {
   const wallet = useWallet()
@@ -66,7 +67,7 @@ export function AppPage() {
             <SplitTextReveal text="your limits." onMount className="is-serif" unitClassName="accent-text" delay={0.18} />
           </h1>
           <p className="lead">
-            Five steps, in this order. Your wallet asks before anything is signed or sent, and you can stop at any step.
+            Six steps, in this order. Your wallet signs the setup; after that the agent only proposes, and nothing is sent until you approve it.
           </p>
         </div>
 
@@ -92,6 +93,7 @@ export function AppPage() {
             onSaved={setSaved}
           />
           <SetupLimitsStep state={stepState(false, keyLocked)} address={wallet.address} />
+          <AgentStep state={stepState(false, keyLocked)} address={wallet.address} agentKey={keyLocked ? key : null} markets={board.markets} />
         </ol>
       </main>
       <SiteFooter home={false} />
