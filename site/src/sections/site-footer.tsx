@@ -5,6 +5,7 @@ import { RollText } from '@/components/roll-text'
 import { SectionLabel } from '@/components/section-label'
 import { SplitTextReveal } from '@/components/split-text-reveal'
 import { EASE_OUT_EXPO } from '@/lib/motion-timing'
+import { sectionLinks } from '@/sections/site-header'
 
 export function ClosingSection() {
   return (
@@ -24,7 +25,7 @@ export function ClosingSection() {
   )
 }
 
-export function SiteFooter() {
+export function SiteFooter({ home = true }: { home?: boolean }) {
   return (
     <footer className="footer">
       <div className="wrap footer-inner pt-20">
@@ -38,12 +39,7 @@ export function SiteFooter() {
           </div>
           <nav aria-label="Sections" className="grid content-start gap-2">
             <SectionLabel>Site</SectionLabel>
-            {[
-              ['#markets', 'Markets'],
-              ['#agent', 'Agent'],
-              ['#modes', 'Modes'],
-              ['#key-lock', 'Key lock'],
-            ].map(([href, label]) => (
+            {[{ href: '/app', label: 'App' }, ...sectionLinks(home)].map(({ href, label }) => (
               <a key={href} href={href} className="roll-host w-fit">
                 <RollText text={label} />
               </a>
