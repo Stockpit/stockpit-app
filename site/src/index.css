@@ -402,6 +402,38 @@ html.has-custom-cursor, html.has-custom-cursor a, html.has-custom-cursor button 
 .setup-field select:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 0; border-color: var(--color-accent); }
 .setup-field.is-narrow input { width: 132px; }
 
+/* /markets: the picked market's 7 days on top, the full sortable table under it */
+.mk-detail { border: 1px solid var(--color-line); scroll-margin-top: 88px; }
+.mk-detail-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 16px; padding: 16px 20px; border-bottom: 1px solid var(--color-line); }
+.mk-funding { display: grid; gap: 12px; padding: 20px; border-top: 1px solid var(--color-line); }
+.mk-table-wrap { margin-top: 32px; border: 1px solid var(--color-line); overflow-x: auto; }
+.mk-table { width: 100%; border-collapse: collapse; font-size: 14px; }
+.mk-table th, .mk-table td { padding: 0 16px; height: 48px; border-bottom: 1px solid var(--color-line); white-space: nowrap; text-align: left; }
+.mk-table .is-num { text-align: right; }
+.mk-table thead th { font-family: var(--font-mono); font-size: 10px; font-weight: 500; letter-spacing: 0.14em; text-transform: uppercase; color: var(--color-muted); }
+.mk-table thead button, .mk-table tbody th button { min-height: 44px; font: inherit; color: inherit; letter-spacing: inherit; text-transform: inherit; }
+.mk-table thead th[aria-sort='ascending'], .mk-table thead th[aria-sort='descending'] { color: var(--color-ink); }
+.mk-table tbody th button { display: inline-flex; align-items: center; gap: 10px; font-family: var(--font-mono); font-weight: 600; letter-spacing: 0.04em; }
+.mk-table tbody tr:hover { background: var(--color-accent-soft); }
+.mk-table tbody tr.is-on { background: var(--color-accent-soft); }
+.mk-dot { width: 6px; height: 6px; background: var(--color-line); }
+.mk-dot.is-on { background: var(--color-accent); }
+
+/* /security: plain lists of what the key can and cannot do, each with Lighter's own code */
+.sec-main { display: grid; gap: 0; }
+.sec-block { display: grid; gap: 16px; padding-block: 40px; border-top: 1px solid var(--color-line); }
+.sec-list { display: grid; border: 1px solid var(--color-line); }
+.sec-list li { display: grid; grid-template-columns: 28px minmax(0, 1fr); gap: 2px 12px; padding: 14px 16px; font-size: 16px; line-height: 1.45; }
+.sec-list li + li { border-top: 1px solid var(--color-line); }
+.sec-list li > span:last-child { grid-column: 2; font-size: 14px; }
+@media (min-width: 900px) { .sec-list li { grid-template-columns: 28px minmax(220px, 1fr) 2fr; } .sec-list li > span:last-child { grid-column: 3; } }
+.sec-mark { font-family: var(--font-mono); font-weight: 700; }
+.sec-mark.is-ok { color: var(--color-accent-deep); }
+.sec-mark.is-no { color: #a1321f; }
+.is-ok-line::before { content: '✓ '; color: var(--color-accent-deep); }
+.is-refused-line { color: #a1321f; }
+.is-refused-line::before { content: '✕ '; }
+
 /* Step 6, Ask first: the rule as a sentence, the live reading, one proposal, and receipts like paper slips */
 .agent-rule-text { max-width: 62ch; font-family: var(--font-serif); font-style: italic; font-size: 20px; line-height: 1.4; }
 .agent-now { display: grid; gap: 12px; }
@@ -413,6 +445,11 @@ html.has-custom-cursor, html.has-custom-cursor a, html.has-custom-cursor button 
 .agent-proposal-head .num { font-size: 15px; font-weight: 500; color: var(--color-muted); }
 .agent-proposal-why { margin-top: 6px; color: var(--color-ink); }
 .agent-stop.is-armed { border-color: #a1321f; background: #a1321f; color: #ffffff; }
+.agent-mode { display: grid; gap: 12px; padding-top: 24px; border-top: 1px solid var(--color-line); }
+fieldset.setup-row:disabled { opacity: 0.6; }
+.agent-confirm { display: flex; gap: 10px; align-items: flex-start; max-width: 64ch; font-size: 14px; line-height: 1.5; cursor: pointer; }
+.agent-confirm input { margin-top: 4px; width: 18px; height: 18px; flex: none; accent-color: var(--color-accent-deep); }
+.agent-confirm a { text-decoration: underline; text-underline-offset: 3px; }
 .agent-receipts { display: grid; gap: 10px; }
 .agent-receipts ol { display: grid; gap: 10px; max-height: 420px; overflow-y: auto; overscroll-behavior: contain; }
 .agent-receipt { padding: 14px 16px; border: 1px solid var(--color-line); border-top: 2px dashed var(--color-accent); font-family: var(--font-mono); font-size: 13px; line-height: 1.5; }

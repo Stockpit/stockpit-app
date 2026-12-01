@@ -6,7 +6,8 @@ import { useAction } from '@/hooks/use-action'
 import { forgetAgentKey, saveAgentKey, type SavedAgentKey } from '@/lib/agent-key-store'
 import { walletRequest } from '@/lib/browser-wallet'
 import { freeKeySlot, LIGHTER_CHAIN_ID, restrictionMessage, TX_TYPE } from '@/lib/lighter-chain'
-import { createKeyClient, loadSigner, newKeySeed, signChangePubKey } from '@/lib/lighter-signer'
+import { loadSigner } from '@/lib/browser-signer-loader'
+import { createKeyClient, newKeySeed, signChangePubKey } from '@/lib/lighter-signer'
 
 type Props = {
   state: StepState

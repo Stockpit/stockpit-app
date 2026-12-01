@@ -17,6 +17,7 @@ type RawDetails = {
 
 type RawPosition = {
   market_id: number
+  symbol?: string
   sign: number
   position: string
   avg_entry_price: string
@@ -27,6 +28,7 @@ type RawPosition = {
 
 export type RawTradingAccount = {
   index: number
+  l1_address?: string
   collateral: string
   available_balance: string
   total_asset_value: string
@@ -55,16 +57,21 @@ export function toMarketSpec(d: RawDetails, fundings: RawFunding[]): MarketSpec 
   }
 }
 
+export type AccountPosition = PositionView & { symbol: string; openOrders: number }
+
 export type TradingAccount = {
+  /** The wallet that owns the account. */
+  wallet: string
   equity: number
   available: number
-  positions: Map<number, PositionView & { openOrders: number }>
+  positions: Map<number, AccountPosition>
 }
 
 export function toTradingAccount(a: RawTradingAccount): TradingAccount {
-  const positions = new Map<number, PositionView & { openOrders: number }>()
+  const positions = new Map<number, AccountPosition>()
   for (const p of a.positions ?? []) {
     positions.set(p.market_id, {
+      symbol: p.symbol ?? `#${p.market_id}`,
       base: Number(p.position) * (p.sign < 0 ? -1 : 1),
       entry: Number(p.avg_entry_price),
       unrealizedPnl: Number(p.unrealized_pnl),
@@ -72,7 +79,7 @@ export function toTradingAccount(a: RawTradingAccount): TradingAccount {
       openOrders: p.open_order_count,
     })
   }
-  return { equity: Number(a.total_asset_value), available: Number(a.available_balance), positions }
+  return { wallet: a.l1_address ?? '', equity: Number(a.total_asset_value), available: Number(a.available_balance), positions }
 }
 
 export async function readMarketSpec(market: number): Promise<MarketSpec> {
@@ -90,6 +97,10 @@ export async function readTradingAccount(account: number): Promise<TradingAccoun
   if (!j.accounts?.[0]) throw new Error(`Lighter has no account #${account}`)
   return toTradingAccount(j.accounts[0])
 }
+
+/** How far the price can move before Lighter liquidates, as a percent of the current price. Null when there is none. */
+export const liquidationDistancePct = (mark: number, liquidation: number) =>
+  mark > 0 && liquidation > 0 ? (Math.abs(mark - liquidation) / mark) * 100 : null
 
 export const accountView = (a: TradingAccount, dayStartEquity: number): AccountView => ({
   equity: a.equity,
