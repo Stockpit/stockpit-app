@@ -1,0 +1,455 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Stockpit public API",
+    "version": "1.0.0",
+    "description": "Read-only data from Lighter Robinhood mainnet for stock perps and Lighter accounts. GET only, JSON, CORS open, cached 30 seconds. A value Lighter did not give is null."
+  },
+  "servers": [
+    {
+      "url": "/"
+    }
+  ],
+  "paths": {
+    "/api/v1/markets": {
+      "get": {
+        "operationId": "listMarkets",
+        "summary": "Every stock perp on Lighter Robinhood",
+        "responses": {
+          "200": {
+            "description": "Stock perps sorted by 24h volume",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Markets"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/markets/{symbol}/funding": {
+      "get": {
+        "operationId": "getFunding",
+        "summary": "Hourly funding Lighter charged for one stock perp",
+        "parameters": [
+          {
+            "name": "symbol",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9]{1,16}$"
+            },
+            "example": "NVDA"
+          },
+          {
+            "name": "hours",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 720,
+              "default": 168
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Funding per hour, oldest first",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Funding"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/accounts/{index}": {
+      "get": {
+        "operationId": "getAccount",
+        "summary": "One Lighter account: equity, free margin, open positions",
+        "parameters": [
+          {
+            "name": "index",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "example": 56922
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Account read",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Account"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "Error": {
+        "type": "object",
+        "required": [
+          "error"
+        ],
+        "properties": {
+          "error": {
+            "type": "string"
+          }
+        }
+      },
+      "Market": {
+        "type": "object",
+        "required": [
+          "symbol",
+          "market_id",
+          "price",
+          "change_24h_pct",
+          "volume_24h_usd",
+          "open_interest_usd",
+          "funding_apr_pct"
+        ],
+        "properties": {
+          "symbol": {
+            "type": "string"
+          },
+          "market_id": {
+            "type": "integer"
+          },
+          "price": {
+            "type": "number"
+          },
+          "change_24h_pct": {
+            "type": "number"
+          },
+          "volume_24h_usd": {
+            "type": "number"
+          },
+          "open_interest_usd": {
+            "type": "number"
+          },
+          "funding_apr_pct": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "description": "Yearly funding at the current hourly rate, in percent. Positive: longs pay shorts."
+          }
+        }
+      },
+      "Markets": {
+        "type": "object",
+        "required": [
+          "read_at",
+          "source",
+          "count",
+          "markets"
+        ],
+        "properties": {
+          "read_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When Lighter was read"
+          },
+          "source": {
+            "type": "string",
+            "const": "api.rh.lighter.xyz"
+          },
+          "count": {
+            "type": "integer"
+          },
+          "markets": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Market"
+            }
+          }
+        }
+      },
+      "FundingHour": {
+        "type": "object",
+        "required": [
+          "time",
+          "pct"
+        ],
+        "properties": {
+          "time": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "pct": {
+            "type": "number",
+            "description": "Percent for that hour. Positive: longs paid shorts."
+          }
+        }
+      },
+      "Funding": {
+        "type": "object",
+        "required": [
+          "read_at",
+          "source",
+          "symbol",
+          "market_id",
+          "hours_asked",
+          "unit",
+          "summary",
+          "hours"
+        ],
+        "properties": {
+          "read_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When Lighter was read"
+          },
+          "source": {
+            "type": "string",
+            "const": "api.rh.lighter.xyz"
+          },
+          "symbol": {
+            "type": "string"
+          },
+          "market_id": {
+            "type": "integer"
+          },
+          "hours_asked": {
+            "type": "integer"
+          },
+          "unit": {
+            "type": "string"
+          },
+          "summary": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "object",
+                "required": [
+                  "hours",
+                  "avg_apr_pct",
+                  "min_apr_pct",
+                  "max_apr_pct",
+                  "longs_paid_hours"
+                ],
+                "properties": {
+                  "hours": {
+                    "type": "integer"
+                  },
+                  "avg_apr_pct": {
+                    "type": "number"
+                  },
+                  "min_apr_pct": {
+                    "type": "number"
+                  },
+                  "max_apr_pct": {
+                    "type": "number"
+                  },
+                  "longs_paid_hours": {
+                    "type": "integer"
+                  }
+                }
+              }
+            ]
+          },
+          "hours": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FundingHour"
+            }
+          }
+        }
+      },
+      "Position": {
+        "type": "object",
+        "required": [
+          "symbol",
+          "market_id",
+          "side",
+          "size",
+          "entry_price",
+          "mark_price",
+          "unrealized_pnl_usd",
+          "liquidation_price",
+          "liquidation_distance_pct",
+          "open_orders"
+        ],
+        "properties": {
+          "symbol": {
+            "type": "string"
+          },
+          "market_id": {
+            "type": "integer"
+          },
+          "side": {
+            "type": "string",
+            "enum": [
+              "long",
+              "short"
+            ]
+          },
+          "size": {
+            "type": "number"
+          },
+          "entry_price": {
+            "type": "number"
+          },
+          "mark_price": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "unrealized_pnl_usd": {
+            "type": "number"
+          },
+          "liquidation_price": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "liquidation_distance_pct": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "description": "Distance from mark to liquidation price, percent of mark"
+          },
+          "open_orders": {
+            "type": "integer"
+          }
+        }
+      },
+      "Account": {
+        "type": "object",
+        "required": [
+          "read_at",
+          "source",
+          "account_index",
+          "wallet",
+          "equity_usd",
+          "free_margin_usd",
+          "positions"
+        ],
+        "properties": {
+          "read_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When Lighter was read"
+          },
+          "source": {
+            "type": "string",
+            "const": "api.rh.lighter.xyz"
+          },
+          "account_index": {
+            "type": "integer"
+          },
+          "wallet": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "equity_usd": {
+            "type": "number"
+          },
+          "free_margin_usd": {
+            "type": "number"
+          },
+          "positions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Position"
+            }
+          }
+        }
+      }
+    }
+  }
+}
