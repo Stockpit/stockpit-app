@@ -3,6 +3,8 @@
 // that returns a Promise, so calls look like `fn(...args)()`.
 // Signed transactions carry ExpiredAt = now + ~10 minutes, so sign right before sending.
 
+import { integratorFor, type IntegratorFee } from '@/lib/integrator'
+
 type SignerResult = { error?: string; txInfo?: string; txHash?: string; pk?: string; body?: string; token?: string }
 type SignerFn = (...args: unknown[]) => () => Promise<SignerResult>
 
@@ -56,11 +58,27 @@ export async function createAuthToken(account: number, slot: number) {
 
 export type MarketOrder = { market: number; baseInt: number; priceInt: number; isAsk: boolean; reduceOnly: boolean }
 
-export async function signMarketOrder(account: number, o: MarketOrder, nonce: number) {
+/** With `integrator` set, the order carries our integrator account and fees (L2TxAttributes); null leaves them out. */
+export async function signMarketOrder(account: number, o: MarketOrder, nonce: number, integrator: IntegratorFee | null = integratorFor(account)) {
   // Client order index: any number up to 2^48 - 1 that the account has not used; the time in ms is unique enough here.
   const clientIndex = Date.now() % 2 ** 48
-  const r = await call('_signCreateOrder', account, o.market, clientIndex, String(o.baseInt), String(o.priceInt), o.isAsk ? 1 : 0, MARKET_ORDER, IMMEDIATE_OR_CANCEL, o.reduceOnly ? 1 : 0, '0', 0, nonce)
+  const fee = integrator ? [integrator.account, integrator.takerFee, integrator.makerFee] : []
+  const r = await call('_signCreateOrder', account, o.market, clientIndex, String(o.baseInt), String(o.priceInt), o.isAsk ? 1 : 0, MARKET_ORDER, IMMEDIATE_OR_CANCEL, o.reduceOnly ? 1 : 0, '0', 0, nonce, ...fee)
   return String(r.txInfo)
+}
+
+// Integrator approval, signed by the new key while it is still unlocked, plus the wallet's signature over the text
+// below (needed because our integrator account belongs to another owner and the fees are above 0). Both calls take the
+// same nonce. Argument order is web-wasm main.go v1.0.13; the docs' global SignApproveIntegrator uses another order.
+
+/** The "Approve Integrator" text the wallet signs. */
+export async function approveIntegratorText(account: number, slot: number, nonce: number, f: IntegratorFee, expiryMs: number) {
+  const r = await call('_getApproveIntegratorTransaction', account, nonce, slot, f.account, f.takerFee, f.makerFee, 0, 0, expiryMs)
+  return String(r.body)
+}
+
+export async function signApproveIntegrator(account: number, slot: number, walletSig: string, nonce: number, f: IntegratorFee, expiryMs: number) {
+  return String((await call('_signApproveIntegrator', account, walletSig, nonce, slot, f.account, f.takerFee, f.makerFee, 0, 0, expiryMs)).txInfo)
 }
 
 /** Leverage on one market, cross margin. Lighter stores it as the initial margin fraction in 1e4 units (5x = 2000). */

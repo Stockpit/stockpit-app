@@ -40,7 +40,7 @@ export function SiteFooter({ home = true }: { home?: boolean }) {
           </div>
           <nav aria-label="Sections" className="grid content-start gap-2">
             <SectionLabel>Site</SectionLabel>
-            {[{ href: '/app', label: 'App' }, ...sectionLinks(home), { href: `/agent/${TEST_ACCOUNT}`, label: 'Our account' }].map(({ href, label }) => (
+            {[{ href: '/app', label: 'App' }, ...sectionLinks(home), { href: '/stats', label: 'Stats' }, { href: '/api', label: 'API' }, { href: `/agent/${TEST_ACCOUNT}`, label: 'Our account' }].map(({ href, label }) => (
               <a key={href} href={href} className="roll-host w-fit">
                 <RollText text={label} />
               </a>

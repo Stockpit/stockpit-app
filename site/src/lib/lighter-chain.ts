@@ -15,7 +15,7 @@ export const LIGHTER_CONTRACT = '0x94bAB9693Ba2f6358507eFfcbd372b0660AFfF9d' // 
 const USDG_ASSET_INDEX = 3
 const ROUTE_PERPS = 0
 
-export const TX_TYPE = { changePubKey: 8, createOrder: 14, cancelAllOrders: 16, updateLeverage: 20 } as const
+export const TX_TYPE = { changePubKey: 8, createOrder: 14, cancelAllOrders: 16, updateLeverage: 20, approveIntegrator: 45 } as const
 
 // Key slots 0-3 and 157 are reserved for Lighter's own apps on RH. 255 is "all keys" in /apikeys.
 const RESERVED_KEY_SLOTS = new Set([0, 1, 2, 3, 157])
