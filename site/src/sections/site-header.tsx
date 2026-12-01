@@ -4,12 +4,14 @@ import { BrandMark } from '@/components/brand-mark'
 import { RollText } from '@/components/roll-text'
 import { EASE_IN_OUT, EASE_OUT_EXPO, INTRO_DELAY } from '@/lib/motion-timing'
 
-const LINKS = [
-  { href: '#markets', label: 'Markets' },
-  { href: '#agent', label: 'Agent' },
-  { href: '#modes', label: 'Modes' },
-  { href: '#key-lock', label: 'Key lock' },
+const SECTIONS = [
+  { hash: '#markets', label: 'Markets' },
+  { hash: '#agent', label: 'Agent' },
+  { hash: '#modes', label: 'Modes' },
+  { hash: '#key-lock', label: 'Key lock' },
 ]
+/** Section links: in-page on the landing page, back to it from every other page. */
+export const sectionLinks = (home: boolean) => SECTIONS.map((s) => ({ href: home ? s.hash : `/${s.hash}`, label: s.label }))
 
 // White curtain with the wordmark that lifts off the page on first load, then the bar drops in.
 export function IntroCurtain() {
@@ -33,8 +35,9 @@ export function IntroCurtain() {
 }
 
 // Clear over the hero, turns into a frosted white bar once the page scrolls. Under 900px the section links move into a
-// full-screen menu behind a Menu / Close button.
-export function SiteHeader() {
+// full-screen menu behind a Menu / Close button. `home` is false on every page but the landing page.
+export function SiteHeader({ home = true }: { home?: boolean }) {
+  const LINKS = sectionLinks(home)
   const [scrolled, setScrolled] = useState(false)
   const [open, setOpen] = useState(false)
   const toggle = useRef<HTMLButtonElement>(null)
@@ -68,8 +71,9 @@ export function SiteHeader() {
     }
   }, [open])
 
-  // Close first, then glide to the section once the page can scroll again.
+  // Close first, then glide to the section once the page can scroll again. Links to another page just navigate.
   const go = (e: MouseEvent<HTMLAnchorElement>) => {
+    if (!e.currentTarget.getAttribute('href')?.startsWith('#')) return setOpen(false)
     e.preventDefault()
     const target = document.querySelector(e.currentTarget.getAttribute('href') ?? '')
     setOpen(false)
@@ -84,7 +88,7 @@ export function SiteHeader() {
         animate={{ y: 0, opacity: 1 }}
         transition={{ duration: 1, ease: EASE_OUT_EXPO, delay: INTRO_DELAY + 0.5 }}
       >
-        <a href="#top" aria-label="Stockpit home">
+        <a href={home ? '#top' : '/'} aria-label="Stockpit home">
           <BrandMark />
         </a>
         <nav aria-label="Sections" className="nav-links">
@@ -94,8 +98,11 @@ export function SiteHeader() {
             </a>
           ))}
         </nav>
-        <a href="#markets" className="nav-cta roll-host accent-fill px-5 py-3 text-[13px] font-semibold uppercase tracking-[0.06em] text-on-accent">
-          <RollText text="Live markets" />
+        <a
+          href={home ? '/app' : '/#markets'}
+          className="nav-cta roll-host accent-fill px-5 py-3 text-[13px] font-semibold uppercase tracking-[0.06em] text-on-accent"
+        >
+          <RollText text={home ? 'Open app' : 'Live markets'} />
         </a>
         <button
           ref={toggle}
@@ -140,14 +147,14 @@ export function SiteHeader() {
               ))}
             </nav>
             <motion.a
-              href="#markets"
+              href={home ? '/app' : '/#markets'}
               onClick={go}
               className="menu-cta accent-fill"
               initial={{ opacity: 0, y: 20 }}
               animate={{ opacity: 1, y: 0, transition: { duration: 0.7, ease: EASE_OUT_EXPO, delay: 0.55 } }}
               exit={{ opacity: 0, transition: { duration: 0.2 } }}
             >
-              Live markets
+              {home ? 'Open app' : 'Live markets'}
             </motion.a>
           </motion.div>
         )}
