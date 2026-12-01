@@ -1,5 +1,5 @@
 import { readMarketSpec, readTradingAccount } from '@/data/lighter-trading'
-import { ruleProblem, type CarryRule, type Limits } from '@/lib/agent-rule'
+import { carryRuleFrom, ruleProblem, type CarryRule, type Limits } from '@/lib/agent-rule'
 import { runOnce, stopAll, type AgentKey, type AgentRuntime } from '@/lib/agent-run'
 import { LIGHTER_CHAIN_ID } from '@/lib/lighter-chain'
 import { isRestrictedCountry } from '@/lib/lighter-restricted'
@@ -38,15 +38,9 @@ const num = (v: unknown, name: string) => {
 }
 
 function readRule(v: unknown): CarryRule {
-  const r = (v ?? {}) as Record<string, unknown>
-  return {
-    market: int(r.market, 'rule.market'),
-    enterAprPct: num(r.enterAprPct, 'rule.enterAprPct'),
-    exitAprPct: num(r.exitAprPct, 'rule.exitAprPct'),
-    sizeUsd: num(r.sizeUsd, 'rule.sizeUsd'),
-    leverage: num(r.leverage, 'rule.leverage'),
-    stopLossPct: num(r.stopLossPct, 'rule.stopLossPct'),
-  }
+  const r = carryRuleFrom(v)
+  if ('error' in r) throw new BadRequest(r.error)
+  return r.rule
 }
 
 function readLimits(v: unknown): Limits {

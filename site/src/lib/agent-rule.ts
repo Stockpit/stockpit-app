@@ -14,6 +14,8 @@ export type CarryRule = {
   leverage: number
   /** Close when the position is down this much from its entry, % of its entry value. */
   stopLossPct: number
+  /** Open only this side. Unset: whichever side Lighter pays. */
+  only?: Side
 }
 
 export type Limits = { maxPositionUsd: number; dailyLossPct: number }
@@ -67,11 +69,35 @@ const pct = (n: number) => `${n.toFixed(1)}%`
 export const carryFor = (side: Side, fundingAprPct: number) => (side === 'short' ? fundingAprPct : -fundingAprPct)
 
 export function describeRule(r: CarryRule, symbol: string): string {
+  const what = r.only ? `${r.only} ${symbol}` : `${symbol} position`
+  const when = r.only ? `when Lighter pays ${r.only}s` : 'on the side Lighter pays'
   return (
-    `Open a $${r.sizeUsd} ${symbol} position at ${r.leverage}x on the side Lighter pays, once that pay reaches ` +
+    `Open a $${r.sizeUsd} ${what} at ${r.leverage}x ${when}, once that pay reaches ` +
     `${pct(r.enterAprPct)} a year. Close it when the pay falls under ${pct(r.exitAprPct)} a year, ` +
     `or when it is down ${pct(r.stopLossPct)} from entry.`
   )
+}
+
+/**
+ * A rule from untrusted JSON (a request body, or a model's answer): only known fields, each the right type. It says
+ * nothing about whether the numbers make sense for a market; ruleProblem does that.
+ */
+export function carryRuleFrom(v: unknown): { rule: CarryRule } | { error: string } {
+  const r = (v && typeof v === 'object' ? v : {}) as Record<string, unknown>
+  const nums = ['enterAprPct', 'exitAprPct', 'sizeUsd', 'leverage', 'stopLossPct'] as const
+  if (typeof r.market !== 'number' || !Number.isInteger(r.market) || r.market < 0) return { error: 'rule.market must be a whole number' }
+  for (const k of nums) if (typeof r[k] !== 'number' || !Number.isFinite(r[k])) return { error: `rule.${k} must be a number` }
+  if (r.only !== undefined && r.only !== null && r.only !== 'long' && r.only !== 'short') return { error: 'rule.only must be long or short' }
+  const rule: CarryRule = {
+    market: r.market,
+    enterAprPct: r.enterAprPct as number,
+    exitAprPct: r.exitAprPct as number,
+    sizeUsd: r.sizeUsd as number,
+    leverage: r.leverage as number,
+    stopLossPct: r.stopLossPct as number,
+  }
+  if (r.only === 'long' || r.only === 'short') rule.only = r.only
+  return { rule }
 }
 
 export function ruleProblem(r: CarryRule, m: Pick<MarketSpec, 'minQuote' | 'maxLeverage'>, limits: Limits): string | null {
@@ -132,8 +158,12 @@ export function propose(rule: CarryRule, limits: Limits, m: MarketSpec, position
     return { kind: 'hold', reason: `Holding the ${side}. It collects ${pct(carry)} a year and is ${lossPct > 0 ? `down ${pct(lossPct)}` : 'not down'} from entry.` }
   }
 
-  const side: Side | null = apr >= rule.enterAprPct ? 'short' : apr <= -rule.enterAprPct ? 'long' : null
-  if (!side) return { kind: 'hold', reason: `Funding is ${pct(apr)} a year. Waiting for ${pct(rule.enterAprPct)} either way.` }
+  const paid: Side | null = apr >= rule.enterAprPct ? 'short' : apr <= -rule.enterAprPct ? 'long' : null
+  const side = rule.only && paid !== rule.only ? null : paid
+  if (!side) {
+    const wait = rule.only === 'short' ? `+${pct(rule.enterAprPct)} to open a short` : rule.only === 'long' ? `-${pct(rule.enterAprPct)} to open a long` : `${pct(rule.enterAprPct)} either way`
+    return { kind: 'hold', reason: `Funding is ${pct(apr)} a year. Waiting for ${wait}.` }
+  }
 
   const problem = ruleProblem(rule, m, limits)
   if (problem) return { kind: 'blocked', reason: problem }
