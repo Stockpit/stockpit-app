@@ -1,0 +1,139 @@
+// Live stock perp data from Lighter Robinhood mainnet, read straight from the visitor's browser (Lighter's REST API
+// answers CORS for every origin, checked 1 Dec 2026). Pure functions first so tests can run them on saved real data.
+
+export const LIGHTER_API = 'https://api.rh.lighter.xyz/api/v1'
+
+export type RawMarket = {
+  symbol: string
+  market_id: number
+  market_type: string
+  status: string
+  is_frozen: boolean
+  base_interest_rate: string
+  last_trade_price: number
+  mark_price: string
+  daily_price_change: number
+  daily_quote_token_volume: number
+  open_interest: number
+  market_config?: { hidden?: boolean }
+}
+
+export type RawFunding = { market_id: number; exchange: string; symbol: string; rate: number }
+
+export type StockMarket = {
+  id: number
+  symbol: string
+  price: number
+  changePct: number
+  volumeUsd: number
+  openInterestUsd: number
+  /** Lighter funding for one year at the current hourly rate, in percent. Positive: longs pay shorts. */
+  fundingAprPct: number | null
+}
+
+// On 1 Dec 2026 every real-world-asset perp on Lighter RH carried base_interest_rate 0.0032 and every crypto perp
+// 0.0100. Commodities share the RWA rate, so they are named here and left out; ETFs (SPY, QQQ, SLV, USO) stay in.
+const RWA_BASE_INTEREST = 0.0032
+const COMMODITIES = new Set(['XAU', 'XAG', 'WTI', 'BRENTOIL', 'NATGAS'])
+
+export function isStockMarket(m: RawMarket): boolean {
+  return (
+    m.market_type === 'perp' &&
+    m.status === 'active' &&
+    !m.is_frozen &&
+    !m.market_config?.hidden &&
+    !m.symbol.includes('_DELISTED') &&
+    !COMMODITIES.has(m.symbol) &&
+    Math.abs(Number(m.base_interest_rate) - RWA_BASE_INTEREST) < 1e-9
+  )
+}
+
+/** Lighter's `rate` is a percent per hour (checked against a real NVDA funding payment, PLAN.md section 4). */
+export const fundingAprPct = (hourlyRatePct: number): number => hourlyRatePct * 24 * 365
+
+export function toStockMarkets(details: RawMarket[], fundings: RawFunding[]): StockMarket[] {
+  const lighterRate = new Map(fundings.filter((f) => f.exchange === 'lighter').map((f) => [f.market_id, f.rate]))
+  return details
+    .filter(isStockMarket)
+    .map((m) => {
+      const mark = Number(m.mark_price) || m.last_trade_price
+      const rate = lighterRate.get(m.market_id)
+      return {
+        id: m.market_id,
+        symbol: m.symbol,
+        price: m.last_trade_price,
+        changePct: m.daily_price_change,
+        volumeUsd: m.daily_quote_token_volume,
+        openInterestUsd: m.open_interest * mark,
+        fundingAprPct: rate === undefined ? null : fundingAprPct(rate),
+      }
+    })
+    .sort((a, b) => b.volumeUsd - a.volumeUsd)
+}
+
+export type MarketsRead = { markets: StockMarket[]; readAt: Date }
+
+export async function readStockMarkets(signal?: AbortSignal): Promise<MarketsRead> {
+  const [d, f] = await Promise.all([
+    getJson<{ order_book_details: RawMarket[] }>('/orderBookDetails', signal),
+    getJson<{ funding_rates: RawFunding[] }>('/funding-rates', signal),
+  ])
+  return { markets: toStockMarkets(d.order_book_details, f.funding_rates), readAt: new Date() }
+}
+
+export type AccountRead = {
+  index: number
+  collateralUsdg: number
+  openOrders: number
+  openPositions: number
+  nvdaLeverage: number | null
+  readAt: Date
+}
+
+type RawAccount = {
+  index: number
+  collateral: string
+  total_order_count: number
+  positions: { symbol: string; position: string; initial_margin_fraction: string }[]
+}
+
+export function toAccountRead(a: RawAccount, readAt: Date): AccountRead {
+  const nvda = a.positions.find((p) => p.symbol === 'NVDA')
+  const imf = nvda ? Number(nvda.initial_margin_fraction) : 0
+  return {
+    index: a.index,
+    collateralUsdg: Number(a.collateral),
+    openOrders: a.total_order_count,
+    openPositions: a.positions.filter((p) => Number(p.position) !== 0).length,
+    nvdaLeverage: imf > 0 ? Math.round(100 / imf) : null,
+    readAt,
+  }
+}
+
+export async function readAccount(index: number, signal?: AbortSignal): Promise<AccountRead> {
+  const r = await getJson<{ accounts: RawAccount[] }>(`/account?by=index&value=${index}`, signal)
+  if (!r.accounts?.[0]) throw new Error(`Lighter has no account #${index}`)
+  return toAccountRead(r.accounts[0], new Date())
+}
+
+export type Candle = { t: number; o: number; h: number; l: number; c: number }
+
+/**
+ * Same-origin relay for Lighter `/candles` (the old `/candlesticks` answers an empty 403 to everyone since 1 Dec 2026).
+ * Our relay asks once a minute per market for all visitors. Lighter returns `{ r, c: [{ t (ms), o, h, l, c, v, V, i }] }`.
+ */
+export const CANDLES_PATH = '/lighter/candles'
+
+/** Hourly candles for one market, oldest first. */
+export async function readCandles(marketId: number, hours: number, signal?: AbortSignal): Promise<Candle[]> {
+  const end = Math.floor(Date.now() / 1000)
+  const q = `market_id=${marketId}&resolution=1h&start_timestamp=${end - hours * 3600}&end_timestamp=${end}&count_back=${hours}`
+  const r = await getJson<{ c?: Candle[] }>(`${CANDLES_PATH}?${q}`, signal, '')
+  return (r.c ?? []).map(({ t, o, h, l, c }) => ({ t, o, h, l, c })).sort((a, b) => a.t - b.t)
+}
+
+async function getJson<T>(path: string, signal?: AbortSignal, base = LIGHTER_API): Promise<T> {
+  const r = await fetch(base + path, { signal })
+  if (!r.ok) throw new Error(`Lighter ${path}: HTTP ${r.status}`)
+  return (await r.json()) as T
+}
