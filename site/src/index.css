@@ -398,6 +398,30 @@ html.has-custom-cursor, html.has-custom-cursor a, html.has-custom-cursor button 
 .setup-note { font-family: var(--font-mono); font-size: 13px; line-height: 1.5; color: var(--color-ink); }
 .setup-error { font-family: var(--font-mono); font-size: 13px; line-height: 1.5; color: #a1321f; }
 .setup-small { max-width: 64ch; font-size: 13px; line-height: 1.5; color: var(--color-muted); }
+.setup-field select { min-height: 48px; padding: 0 14px; border: 1px solid var(--color-line); background: var(--color-paper); font-size: 16px; }
+.setup-field select:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 0; border-color: var(--color-accent); }
+.setup-field.is-narrow input { width: 132px; }
+
+/* Step 6, Ask first: the rule as a sentence, the live reading, one proposal, and receipts like paper slips */
+.agent-rule-text { max-width: 62ch; font-family: var(--font-serif); font-style: italic; font-size: 20px; line-height: 1.4; }
+.agent-now { display: grid; gap: 12px; }
+.agent-proposal { padding: 18px 20px; border: 1px solid var(--color-line); font-size: 16px; line-height: 1.5; }
+.agent-proposal.is-order { border-color: var(--color-accent); background: var(--color-accent-soft); }
+.agent-proposal.is-blocked { border-color: #a1321f; color: #a1321f; }
+.agent-proposal.is-stopped { color: var(--color-muted); }
+.agent-proposal-head { font-size: 20px; font-weight: 700; }
+.agent-proposal-head .num { font-size: 15px; font-weight: 500; color: var(--color-muted); }
+.agent-proposal-why { margin-top: 6px; color: var(--color-ink); }
+.agent-stop.is-armed { border-color: #a1321f; background: #a1321f; color: #ffffff; }
+.agent-receipts { display: grid; gap: 10px; }
+.agent-receipts ol { display: grid; gap: 10px; max-height: 420px; overflow-y: auto; overscroll-behavior: contain; }
+.agent-receipt { padding: 14px 16px; border: 1px solid var(--color-line); border-top: 2px dashed var(--color-accent); font-family: var(--font-mono); font-size: 13px; line-height: 1.5; }
+.agent-receipt-head { font-weight: 600; }
+.agent-receipt ul { margin-top: 6px; }
+.agent-receipt li.is-ok::before { content: '✓ '; color: var(--color-accent-deep); }
+.agent-receipt li.is-refused { color: #a1321f; }
+.agent-receipt li.is-refused::before { content: '✕ '; }
+.agent-receipt li.is-unknown::before { content: '? '; color: var(--color-accent-deep); }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition: none !important; animation: none !important; }

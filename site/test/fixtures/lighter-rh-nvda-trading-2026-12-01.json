@@ -1,0 +1,57 @@
+{
+ "readAt": "2026-12-01T12:03:58.856207Z",
+ "details": {
+  "market_id": 15,
+  "symbol": "NVDA",
+  "mark_price": "158.64",
+  "last_trade_price": 158.72,
+  "size_decimals": 4,
+  "price_decimals": 2,
+  "min_base_amount": "0.0400",
+  "min_quote_amount": "10.000000",
+  "min_initial_margin_fraction": 500
+ },
+ "fundings": [
+  {
+   "market_id": 15,
+   "exchange": "binance",
+   "symbol": "NVDA",
+   "rate": 0
+  },
+  {
+   "market_id": 15,
+   "exchange": "bybit",
+   "symbol": "NVDA",
+   "rate": 0
+  },
+  {
+   "market_id": 15,
+   "exchange": "hyperliquid",
+   "symbol": "NVDA",
+   "rate": 5e-05
+  },
+  {
+   "market_id": 15,
+   "exchange": "lighter",
+   "symbol": "NVDA",
+   "rate": 3.2e-05
+  }
+ ],
+ "account": {
+  "index": 56922,
+  "collateral": "2.000000",
+  "available_balance": "2.000000",
+  "total_asset_value": "2",
+  "positions": [
+   {
+    "market_id": 15,
+    "sign": 1,
+    "position": "0.0000",
+    "avg_entry_price": "0.00",
+    "unrealized_pnl": "0.000000",
+    "liquidation_price": "0",
+    "open_order_count": 0
+   }
+  ]
+ }
+}

@@ -1,0 +1,159 @@
+// node --test test/*.test.ts
+// The "Ask first" brain on a real Lighter read (NVDA + account #56922, 1 Dec 2026 12:03 UTC). Where a case needs a
+// different funding rate or an open position than the real read had, the test changes only that one field and says so.
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import { test } from 'node:test'
+import { toMarketSpec, toTradingAccount } from '../src/data/lighter-trading.ts'
+import { DEFAULT_RULE, describeRule, propose, ruleProblem, stillValid, type CarryRule, type OrderPlan } from '../src/lib/agent-rule.ts'
+import { LIGHTER_CHAIN_ID } from '../src/lib/lighter-chain.ts'
+
+const real = JSON.parse(readFileSync(new URL('./fixtures/lighter-rh-nvda-trading-2026-12-01.json', import.meta.url), 'utf8'))
+const spec = toMarketSpec(real.details, real.fundings)
+const acct = toTradingAccount(real.account)
+const view = { equity: acct.equity, available: acct.available, dayStartEquity: acct.equity }
+const rule: CarryRule = { ...DEFAULT_RULE, market: 15 }
+const limits = { maxPositionUsd: 100, dailyLossPct: 5 }
+const withFunding = (apr: number) => ({ ...spec, fundingAprPct: apr })
+const asPlan = (p: ReturnType<typeof propose>) => {
+  assert.ok('side' in p, `expected an order, got ${p.kind}: ${p.reason}`)
+  return p as OrderPlan
+}
+
+test('real read: NVDA spec and account #56922', () => {
+  assert.equal(spec.symbol, 'NVDA')
+  assert.equal(spec.mark, 158.64)
+  assert.equal(spec.maxLeverage, 20, 'min_initial_margin_fraction 500 is 5%, so 20x')
+  assert.equal(spec.minQuote, 10)
+  assert.ok(Math.abs((spec.fundingAprPct ?? 0) - 0.000032 * 24 * 365) < 1e-9, 'Lighter rate, not Hyperliquid or Binance')
+  assert.equal(acct.equity, 2)
+  assert.equal(acct.available, 2)
+  assert.equal(acct.positions.get(15)?.base, 0)
+})
+
+test('real read: funding 0.3% a year is under 15%, so the agent waits', () => {
+  const p = propose(rule, limits, spec, acct.positions.get(15) ?? null, view)
+  assert.equal(p.kind, 'hold')
+  assert.match(p.reason, /Funding is 0\.3% a year\. Waiting for 15\.0% either way/)
+})
+
+test('funding +20% (changed): short $10 at 10x fits the real $2', () => {
+  const p = asPlan(propose(rule, limits, withFunding(20), null, view))
+  assert.equal(p.kind, 'open')
+  assert.equal(p.side, 'short')
+  assert.equal(p.isAsk, true, 'opening a short sells')
+  assert.equal(p.reduceOnly, false)
+  assert.equal(p.baseInt, 631, '$10 / $158.64 rounded UP to 0.0631, since 0.0630 is $9.99, under the $10 minimum')
+  assert.ok(p.notionalUsd >= 10)
+  assert.equal(p.priceInt, 15705, 'sell no lower than mark - 1% = $157.05')
+})
+
+test('funding −20% (changed): long, buy no higher than mark + 1%', () => {
+  const p = asPlan(propose(rule, limits, withFunding(-20), null, view))
+  assert.equal(p.side, 'long')
+  assert.equal(p.isAsk, false)
+  assert.equal(p.priceInt, 16023)
+})
+
+test('5x on the real $2 is refused: $10 needs about $2 margin', () => {
+  const p = propose({ ...rule, leverage: 5 }, limits, withFunding(20), null, view)
+  assert.equal(p.kind, 'blocked')
+  assert.match(p.reason, /Needs \$2\.01 margin at 5x; \$2\.00 is free/, '0.0631 x $158.64 / 5 = $2.002, at mark, not the lower sell price')
+})
+
+test('5x long on the real $2 is refused too: a buy is checked at its higher worst price', () => {
+  const p = propose({ ...rule, leverage: 5 }, limits, withFunding(-20), null, view)
+  assert.equal(p.kind, 'blocked')
+  assert.match(p.reason, /Needs \$2\.03 margin at 5x/)
+})
+
+test('a $10 position limit caps the size under the minimum, and says the limit is why', () => {
+  const p = propose(rule, { ...limits, maxPositionUsd: 10 }, withFunding(20), null, view)
+  assert.equal(p.kind, 'blocked')
+  assert.match(p.reason, /largest position limit of \$10/)
+})
+
+test('daily loss limit stops new positions', () => {
+  const p = propose(rule, limits, withFunding(20), null, { equity: 1.89, available: 1.89, dayStartEquity: 2 })
+  assert.equal(p.kind, 'blocked')
+  assert.match(p.reason, /Today's loss passed your 5\.0% limit/)
+})
+
+const shortPos = (pnl: number) => ({ base: -0.0631, entry: 158.64, unrealizedPnl: pnl, liquidationPrice: 180 })
+
+test('open short (changed) down 6%: close with a reduce-only buy of the whole size', () => {
+  const p = asPlan(propose(rule, limits, withFunding(20), shortPos(-0.61), view))
+  assert.equal(p.kind, 'close')
+  assert.equal(p.side, 'short')
+  assert.equal(p.isAsk, false, 'closing a short buys')
+  assert.equal(p.reduceOnly, true)
+  assert.equal(p.baseInt, 631)
+  assert.match(p.reason, /Down 6\.1% from entry/)
+})
+
+test('open short (changed) while funding turns negative: close on carry', () => {
+  const p = asPlan(propose(rule, limits, withFunding(-1), shortPos(0.05), view))
+  assert.equal(p.kind, 'close')
+  assert.match(p.reason, /collects -1\.0% a year, under your close level of 0\.0%/)
+})
+
+test('open short (changed), funding still high, small loss: hold', () => {
+  const p = propose(rule, limits, withFunding(20), shortPos(-0.1), view)
+  assert.equal(p.kind, 'hold')
+})
+
+test('second check right before signing', () => {
+  const approved = asPlan(propose(rule, limits, withFunding(20), null, view))
+  assert.equal(stillValid(approved, propose(rule, limits, withFunding(19), null, view)), true, 'still a short of the same size')
+  assert.equal(stillValid(approved, propose(rule, limits, withFunding(5), null, view)), false, 'funding fell: now a hold')
+  assert.equal(stillValid(approved, propose(rule, limits, withFunding(-20), null, view)), false, 'flipped to long')
+  assert.equal(stillValid(approved, propose(rule, limits, { ...withFunding(20), mark: 100 }, null, view)), false, 'price fell, size grew')
+})
+
+test('rule checks and the sentence shown to the user', () => {
+  assert.equal(ruleProblem(rule, spec, limits), null)
+  assert.match(ruleProblem({ ...rule, leverage: 25 }, spec, limits) ?? '', /between 1x and 20x/)
+  assert.match(ruleProblem({ ...rule, sizeUsd: 500 }, spec, limits) ?? '', /over your largest position limit of \$100/)
+  assert.match(ruleProblem({ ...rule, exitAprPct: 20 }, spec, limits) ?? '', /under the open level/)
+  assert.equal(
+    describeRule(rule, 'NVDA'),
+    'Open a $10 NVDA position at 10x on the side Lighter pays, once that pay reaches 15.0% a year. Close it when the pay falls under 0.0% a year, or when it is down 5.0% from entry.',
+  )
+})
+
+test('the shipped signer signs the market order, leverage and one-market cancel /app sends', async () => {
+  await import('../public/signer/wasm_exec.js')
+  const g = globalThis as unknown as Record<string, unknown> & { Go: new () => { importObject: WebAssembly.Imports; run(i: WebAssembly.Instance): void } }
+  if (typeof g._signCreateOrder !== 'function') {
+    const go = new g.Go()
+    const { instance } = await WebAssembly.instantiate(readFileSync(new URL('../public/signer/lighter-signer-web.wasm', import.meta.url)), go.importObject)
+    const quiet = console.log
+    console.log = () => {}
+    go.run(instance)
+    console.log = quiet
+  }
+  ;(globalThis as unknown as { window: unknown }).window = globalThis
+  const { signCancelMarket, signLeverage, signMarketOrder } = await import('../src/lib/lighter-signer.ts')
+  const account = 777
+  const c = await (g._createClient as (...a: unknown[]) => () => Promise<{ error?: string }>)('cd'.repeat(32), LIGHTER_CHAIN_ID, account, 0, 5)()
+  assert.ok(!c.error, c.error)
+
+  const plan = asPlan(propose(rule, limits, withFunding(20), null, view))
+  const order = JSON.parse(await signMarketOrder(account, plan, 3))
+  assert.equal(order.MarketIndex, 15)
+  assert.equal(order.BaseAmount, 631)
+  assert.equal(order.Price, 15705)
+  assert.equal(order.IsAsk, 1)
+  assert.equal(order.Type, 1, 'market order')
+  assert.equal(order.TimeInForce, 0, 'immediate or cancel')
+  assert.equal(order.OrderExpiry, 0, 'market orders carry no expiry, Lighter refuses one')
+  assert.equal(order.ApiKeyIndex, 5)
+  assert.equal(order.Nonce, 3)
+
+  const lev = JSON.parse(await signLeverage(account, 15, 10, 4))
+  assert.equal(lev.InitialMarginFraction, 1000, '10x')
+  assert.equal(lev.MarginMode, 0, 'cross')
+
+  const cancel = JSON.parse(await signCancelMarket(account, 15, 5))
+  assert.equal(cancel.MarketIndex ?? cancel.CancelAllMarketIndex ?? 15, 15)
+})
