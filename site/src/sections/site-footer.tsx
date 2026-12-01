@@ -1,5 +1,6 @@
 import { motion } from 'motion/react'
 import { BrandMark } from '@/components/brand-mark'
+import { TEST_ACCOUNT } from '@/data/key-lock-proof'
 import { MagneticLink } from '@/components/magnetic-link'
 import { RollText } from '@/components/roll-text'
 import { SectionLabel } from '@/components/section-label'
@@ -39,7 +40,7 @@ export function SiteFooter({ home = true }: { home?: boolean }) {
           </div>
           <nav aria-label="Sections" className="grid content-start gap-2">
             <SectionLabel>Site</SectionLabel>
-            {[{ href: '/app', label: 'App' }, ...sectionLinks(home)].map(({ href, label }) => (
+            {[{ href: '/app', label: 'App' }, ...sectionLinks(home), { href: `/agent/${TEST_ACCOUNT}`, label: 'Our account' }].map(({ href, label }) => (
               <a key={href} href={href} className="roll-host w-fit">
                 <RollText text={label} />
               </a>

@@ -1,19 +1,11 @@
 import { DEFAULT_RULE, type CarryRule, type Limits } from '@/lib/agent-rule'
+import type { Receipt } from '@/lib/agent-run'
 
 // What "Ask first" keeps in this browser, one set per wallet: limits (step 5), the rule, whether the agent is stopped,
 // the day's starting equity for the daily loss limit, and receipts of what was sent to Lighter.
 
 export const DEFAULT_LIMITS: Limits = { maxPositionUsd: 100, dailyLossPct: 5 }
 
-export type Receipt = {
-  at: number
-  action: string
-  reason: string
-  /** Lighter's answer per transaction sent, in order: leverage, cancel, order. */
-  sent: { what: string; code: number; message?: string; txHash?: string }[]
-  /** Position read back from Lighter after sending, e.g. "short 0.0630 NVDA" or "no position". */
-  after?: string
-}
 
 const key = (what: string, wallet: string) => `stockpit.${what}.${wallet.toLowerCase()}`
 
@@ -43,6 +35,10 @@ export const loadRule = (wallet: string, market: number): CarryRule => {
   return saved && saved.market === market ? { ...DEFAULT_RULE, ...saved } : { ...DEFAULT_RULE, market }
 }
 export const saveRule = (wallet: string, r: CarryRule) => write('rule', wallet, r)
+
+/** True after the agent key was handed to the "Run on its own" server; the browser then stops proposing. */
+export const loadOnServer = (wallet: string) => read<boolean>('onServer', wallet) === true
+export const saveOnServer = (wallet: string, on: boolean) => write('onServer', wallet, on)
 
 export const loadStopped = (wallet: string) => read<boolean>('stopped', wallet) === true
 export const saveStopped = (wallet: string, stopped: boolean) => write('stopped', wallet, stopped)

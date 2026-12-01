@@ -19,7 +19,7 @@ export function HomePage() {
   const board = useStockMarkets()
   const more = board.markets.length > 3 ? ` and ${board.markets.length - 3} more stock perps` : ' and more stock perps'
   const manifesto =
-    `Write your rule in plain words. The agent trades NVDA, TSLA, SPY${more} on Lighter Robinhood, day and night, ` +
+    `Set your rule once. The agent trades NVDA, TSLA, SPY${more} on Lighter Robinhood, day and night, ` +
     'weekends included. It can open and close positions. It cannot withdraw a cent: Lighter refuses it.'
 
   return (

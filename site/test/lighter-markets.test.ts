@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
-import { fundingAprPct, toAccountRead, toStockMarkets } from '../src/data/lighter-markets.ts'
+import { fundingAprPct, hourlyPctFromRate8h, toAccountRead, toStockMarkets } from '../src/data/lighter-markets.ts'
 
 const fx = JSON.parse(readFileSync(new URL('./fixtures/lighter-rh-2026-12-01.json', import.meta.url), 'utf8'))
 const markets = toStockMarkets(fx.orderBookDetails.order_book_details, fx.fundingRates.funding_rates)
@@ -29,12 +29,18 @@ test('NVDA numbers match the raw read', () => {
   assert.equal(nvda.id, 15)
   assert.equal(nvda.price, 153.49)
   assert.ok(Math.abs(nvda.openInterestUsd - 38645.985 * 153.48) < 0.01)
-  // Lighter hourly rate 0.000032 % -> 0.28 % a year
-  assert.ok(Math.abs(nvda.fundingAprPct! - 0.000032 * 8760) < 1e-9)
+  // Lighter rate 0.000032 per 8 h -> 0.0004 % an hour -> 3.504 % a year
+  assert.ok(Math.abs(nvda.fundingAprPct! - 3.504) < 1e-9)
 })
 
-test('funding APR from the hourly percent', () => {
-  assert.equal(fundingAprPct(0.0005), 4.38)
+test('funding-rates is a fraction per 8 hours: it equals what Lighter charged each hour (real reads, 1 Dec)', () => {
+  const real = JSON.parse(readFileSync(new URL('./fixtures/lighter-rh-fundings-7d-2026-12-01.json', import.meta.url), 'utf8'))
+  for (const r of real.funding_rates as { market_id: number; symbol: string; rate: number }[]) {
+    const last = real[String(r.market_id)].at(-1) as { rate: string; direction: string }
+    const charged = Number(last.rate) * (last.direction === 'long' ? 1 : -1)
+    assert.ok(Math.abs(hourlyPctFromRate8h(r.rate) - charged) < 1e-12, `${r.symbol}: ${hourlyPctFromRate8h(r.rate)} vs charged ${charged}`)
+  }
+  assert.ok(Math.abs(fundingAprPct(0.000032) - 3.504) < 1e-9)
 })
 
 test('account read of the 1 Dec test account', () => {
@@ -65,4 +71,19 @@ test('candles read /lighter/candles and parse a real NVDA reply, oldest first', 
   } finally {
     globalThis.fetch = realFetch
   }
+})
+
+test('7 days of what Lighter charged, summarized (real NVDA read, 1 Dec)', async () => {
+  const { summarizeFunding, toFundingHours } = await import('../src/data/lighter-fundings.ts')
+  const real = JSON.parse(readFileSync(new URL('./fixtures/lighter-rh-fundings-7d-2026-12-01.json', import.meta.url), 'utf8'))
+  const hours = toFundingHours(real['15'])
+  assert.equal(hours.length, 168)
+  assert.ok(hours[0].t < hours[167].t, 'oldest first')
+  const s = summarizeFunding(hours)!
+  const paidByLongs = (real['15'] as { rate: string; direction: string }[]).filter((h) => h.direction === 'long' && Number(h.rate) > 0).length
+  assert.equal(s.longsPaidHours, paidByLongs, 'an hour marked "long" with rate 0 is not a paid hour')
+  assert.equal(paidByLongs, 148)
+  assert.ok(s.minAprPct < 0, 'shorts paid in some hours')
+  assert.ok(s.maxAprPct >= s.avgAprPct && s.avgAprPct >= s.minAprPct)
+  assert.equal(summarizeFunding([]), null)
 })

@@ -25,16 +25,16 @@ test('real read: NVDA spec and account #56922', () => {
   assert.equal(spec.mark, 158.64)
   assert.equal(spec.maxLeverage, 20, 'min_initial_margin_fraction 500 is 5%, so 20x')
   assert.equal(spec.minQuote, 10)
-  assert.ok(Math.abs((spec.fundingAprPct ?? 0) - 0.000032 * 24 * 365) < 1e-9, 'Lighter rate, not Hyperliquid or Binance')
+  assert.ok(Math.abs((spec.fundingAprPct ?? 0) - 3.504) < 1e-9, 'Lighter rate (per 8 h), not Hyperliquid or Binance')
   assert.equal(acct.equity, 2)
   assert.equal(acct.available, 2)
   assert.equal(acct.positions.get(15)?.base, 0)
 })
 
-test('real read: funding 0.3% a year is under 15%, so the agent waits', () => {
+test('real read: funding 3.5% a year is under 15%, so the agent waits', () => {
   const p = propose(rule, limits, spec, acct.positions.get(15) ?? null, view)
   assert.equal(p.kind, 'hold')
-  assert.match(p.reason, /Funding is 0\.3% a year\. Waiting for 15\.0% either way/)
+  assert.match(p.reason, /Funding is 3\.5% a year\. Waiting for 15\.0% either way/)
 })
 
 test('funding +20% (changed): short $10 at 10x fits the real $2', () => {
@@ -156,4 +156,11 @@ test('the shipped signer signs the market order, leverage and one-market cancel 
 
   const cancel = JSON.parse(await signCancelMarket(account, 15, 5))
   assert.equal(cancel.MarketIndex ?? cancel.CancelAllMarketIndex ?? 15, 15)
+})
+
+test('distance to liquidation, as shown on /agent', async () => {
+  const { liquidationDistancePct } = await import('../src/data/lighter-trading.ts')
+  assert.equal(liquidationDistancePct(100, 90), 10)
+  assert.equal(liquidationDistancePct(100, 125), 25, 'a short is liquidated above the price')
+  assert.equal(liquidationDistancePct(100, 0), null, 'Lighter sends 0 when there is no liquidation price')
 })

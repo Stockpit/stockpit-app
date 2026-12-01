@@ -48,8 +48,16 @@ export function isStockMarket(m: RawMarket): boolean {
   )
 }
 
-/** Lighter's `rate` is a percent per hour (checked against a real NVDA funding payment, PLAN.md section 4). */
-export const fundingAprPct = (hourlyRatePct: number): number => hourlyRatePct * 24 * 365
+/**
+ * `/funding-rates` compares Lighter with Binance, Bybit and Hyperliquid, so every `rate` there is in Binance's unit: a
+ * fraction per 8 hours. Checked 1 Dec 2026 against what Lighter actually charged (`/fundings`, a percent per hour):
+ * NVDA and TSLA 0.000032 -> 0.0004 %/h, BTC 0.000096 -> 0.0012 %/h, all equal to the last hourly payment.
+ * (Before 1 Dec the site read it as a percent per hour and showed funding 12.5x too small.)
+ */
+export const hourlyPctFromRate8h = (rate8h: number): number => (rate8h / 8) * 100
+
+/** Yearly funding in percent from a `/funding-rates` rate. */
+export const fundingAprPct = (rate8h: number): number => hourlyPctFromRate8h(rate8h) * 24 * 365
 
 export function toStockMarkets(details: RawMarket[], fundings: RawFunding[]): StockMarket[] {
   const lighterRate = new Map(fundings.filter((f) => f.exchange === 'lighter').map((f) => [f.market_id, f.rate]))

@@ -12,15 +12,27 @@ transfers made with it (error `71003`).
 
 ## Status
 
-This repo holds the website. It reads live market data from Lighter Robinhood mainnet (`api.rh.lighter.xyz`).
+This repo holds the website (`site/`) and the "Run on its own" server (`agent/`). Both read live data from Lighter
+Robinhood mainnet (`api.rh.lighter.xyz`). Nothing is deployed yet, and Stockpit has not placed a trade for anyone.
 
-`/app` sets up the agent: connect a wallet, deposit USDG to Lighter, pick markets, create and lock an agent key, set
-limits. Then "Ask first" runs in the browser while the page is open: it reads Lighter every minute, turns a funding
-carry rule into one proposal, and sends nothing until you press Approve. Before signing it reads and checks again.
-Stop cancels open orders and closes positions with reduce-only orders. Receipts stay in the browser.
+Pages:
 
-Not built yet: proposals while the page is closed, rules written in plain words, "Run on its own". Stockpit has not
-placed a trade for anyone.
+- `/markets`: every stock perp in one sortable table; for the picked market, 7 days of hourly candles and of the funding
+  Lighter charged each hour.
+- `/app`: connect a wallet, deposit USDG to Lighter, pick markets, create and lock an agent key, set limits, then run a
+  funding carry rule. "Ask first" proposes while the page is open and sends nothing until you press Approve. "Run on
+  its own" hands the key to the server.
+- `/security`: what the key can and cannot do with Lighter's own error codes, our $2 mainnet proof, a live check of any
+  account's keys, and where Lighter is not available.
+- `/agent/<account>`: one Lighter account as anyone can read it: equity, free margin, positions and their distance to
+  liquidation.
+
+`agent/` is a Cloudflare Worker with D1 and a cron every minute. It keeps a key only after Lighter shows it registered
+on that account and locked to markets and a date; the seed is sealed with AES-GCM. It runs the same rule code as the
+browser, checks again before signing, and sends orders through a relay in Tokyo.
+Anything Lighter does not accept stops the agent instead of retrying. It refuses the countries in Lighter's terms.
+
+Not built yet: proposals by Telegram, rules written in plain words, integrator fees.
 
 ## Run the site
 
@@ -28,11 +40,23 @@ placed a trade for anyone.
 cd site
 npm install
 npm run dev     # http://localhost:4350
-npm test        # market reader, setup, and the agent's rule, run on saved real Lighter replies
+npm test        # market reader, funding, setup and the agent's rule, run on saved real Lighter replies
 npm run build
 ```
 
 `site/functions/lighter/candles.ts` is a Cloudflare Pages Function that relays Lighter `/candles` with a 60 second
 shared cache. In dev, the Vite proxy in `site/vite.config.ts` does the same job.
+
+## Run the agent server locally
+
+```bash
+cd agent
+npm run types                                                       # Worker types, generated
+npx wrangler@4.169.1 d1 migrations apply stockpit-agent --local
+npm run dev                                                         # http://localhost:8797, the site proxies /api/agent to it
+npm test
+```
+
+It needs `agent/.dev.vars` with `AGENT_SEAL_KEY` (32 random bytes, base64), `COURIER_SECRET` and `COURIER_URL`.
 
 Nothing here is investment advice. Perps can be liquidated and you can lose your margin.

@@ -1,0 +1,15 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "lib": ["ES2022", "WebWorker"],
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "strict": true,
+    "noEmit": true,
+    "allowImportingTsExtensions": true,
+    "skipLibCheck": true,
+    "types": [],
+    "paths": { "@/*": ["../site/src/*"] }
+  },
+  "include": ["src", "worker-configuration.d.ts", "../site/src/lib/agent-rule.ts", "../site/src/lib/agent-run.ts"]
+}

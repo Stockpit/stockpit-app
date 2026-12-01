@@ -1,0 +1,80 @@
+import type { Receipt, ServerAgent } from '@/lib/agent-run'
+
+export type AgentRow = {
+  account: number
+  wallet: string
+  slot: number
+  pubkey: string
+  seed_sealed: string
+  markets: string
+  valid_until: number
+  rule: string
+  limits: string
+  status: 'running' | 'stopped'
+  note: string | null
+  day: string | null
+  day_equity: number | null
+  created_at: number
+  updated_at: number
+}
+
+/** What the site may see: everything except the sealed seed. */
+export const toView = (r: AgentRow): ServerAgent => ({
+  account: r.account,
+  slot: r.slot,
+  markets: JSON.parse(r.markets),
+  validUntil: r.valid_until,
+  rule: JSON.parse(r.rule),
+  limits: JSON.parse(r.limits),
+  status: r.status,
+  note: r.note,
+  updatedAt: r.updated_at,
+})
+
+export const getAgent = (db: D1Database, account: number) => db.prepare('SELECT * FROM agents WHERE account = ?').bind(account).first<AgentRow>()
+
+export const runningAgents = (db: D1Database) => db.prepare("SELECT * FROM agents WHERE status = 'running'").all<AgentRow>().then((r) => r.results)
+
+export function putAgent(db: D1Database, a: Omit<AgentRow, 'note' | 'day' | 'day_equity' | 'created_at' | 'updated_at'>, now: number) {
+  return db
+    .prepare(
+      `INSERT INTO agents (account, wallet, slot, pubkey, seed_sealed, markets, valid_until, rule, limits, status, created_at, updated_at)
+       VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?11)
+       ON CONFLICT (account) DO UPDATE SET wallet = ?2, slot = ?3, pubkey = ?4, seed_sealed = ?5, markets = ?6,
+         valid_until = ?7, rule = ?8, limits = ?9, status = ?10, note = NULL, updated_at = ?11`,
+    )
+    .bind(a.account, a.wallet, a.slot, a.pubkey, a.seed_sealed, a.markets, a.valid_until, a.rule, a.limits, a.status, now)
+    .run()
+}
+
+export const setStatus = (db: D1Database, account: number, status: 'running' | 'stopped', note: string, now: number) =>
+  db.prepare('UPDATE agents SET status = ?2, note = ?3, updated_at = ?4 WHERE account = ?1').bind(account, status, note, now).run()
+
+/** Writes the note only when it differs from the stored one (D1 write budget). */
+export async function noteIfChanged(db: D1Database, row: AgentRow, note: string, now: number) {
+  if (row.note === note) return
+  await db.prepare('UPDATE agents SET note = ?2, updated_at = ?3 WHERE account = ?1').bind(row.account, note, now).run()
+  row.note = note
+}
+
+/** Equity at the first tick of each UTC day; one write per agent per day. */
+export async function dayStart(db: D1Database, row: AgentRow, equityNow: number, now: Date): Promise<number> {
+  const day = now.toISOString().slice(0, 10)
+  if (row.day === day && row.day_equity !== null) return row.day_equity
+  await db.prepare('UPDATE agents SET day = ?2, day_equity = ?3 WHERE account = ?1').bind(row.account, day, equityNow).run()
+  row.day = day
+  row.day_equity = equityNow
+  return equityNow
+}
+
+export const forgetAgent = (db: D1Database, account: number) => db.prepare('DELETE FROM agents WHERE account = ?').bind(account).run()
+
+export const addReceipt = (db: D1Database, account: number, r: Receipt) =>
+  db.prepare('INSERT INTO receipts (account, at, body) VALUES (?, ?, ?)').bind(account, r.at, JSON.stringify(r)).run()
+
+export const recentReceipts = (db: D1Database, account: number, limit = 20) =>
+  db
+    .prepare('SELECT body FROM receipts WHERE account = ? ORDER BY at DESC LIMIT ?')
+    .bind(account, limit)
+    .all<{ body: string }>()
+    .then((r) => r.results.map((x) => JSON.parse(x.body) as Receipt))

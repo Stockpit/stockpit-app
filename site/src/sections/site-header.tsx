@@ -4,14 +4,15 @@ import { BrandMark } from '@/components/brand-mark'
 import { RollText } from '@/components/roll-text'
 import { EASE_IN_OUT, EASE_OUT_EXPO, INTRO_DELAY } from '@/lib/motion-timing'
 
-const SECTIONS = [
-  { hash: '#markets', label: 'Markets' },
-  { hash: '#agent', label: 'Agent' },
-  { hash: '#modes', label: 'Modes' },
-  { hash: '#key-lock', label: 'Key lock' },
+// Pages, and the landing page's sections. A section link stays in-page on the landing page and goes back to it from
+// every other page.
+const NAV: { label: string; to: string; section?: boolean }[] = [
+  { label: 'Markets', to: '/markets' },
+  { label: 'Agent', to: '#agent', section: true },
+  { label: 'Modes', to: '#modes', section: true },
+  { label: 'Security', to: '/security' },
 ]
-/** Section links: in-page on the landing page, back to it from every other page. */
-export const sectionLinks = (home: boolean) => SECTIONS.map((s) => ({ href: home ? s.hash : `/${s.hash}`, label: s.label }))
+export const sectionLinks = (home: boolean) => NAV.map((n) => ({ label: n.label, href: n.section && !home ? `/${n.to}` : n.to }))
 
 // White curtain with the wordmark that lifts off the page on first load, then the bar drops in.
 export function IntroCurtain() {
@@ -99,10 +100,10 @@ export function SiteHeader({ home = true }: { home?: boolean }) {
           ))}
         </nav>
         <a
-          href={home ? '/app' : '/#markets'}
+          href="/app"
           className="nav-cta roll-host accent-fill px-5 py-3 text-[13px] font-semibold uppercase tracking-[0.06em] text-on-accent"
         >
-          <RollText text={home ? 'Open app' : 'Live markets'} />
+          <RollText text="Open app" />
         </a>
         <button
           ref={toggle}
@@ -147,14 +148,14 @@ export function SiteHeader({ home = true }: { home?: boolean }) {
               ))}
             </nav>
             <motion.a
-              href={home ? '/app' : '/#markets'}
+              href="/app"
               onClick={go}
               className="menu-cta accent-fill"
               initial={{ opacity: 0, y: 20 }}
               animate={{ opacity: 1, y: 0, transition: { duration: 0.7, ease: EASE_OUT_EXPO, delay: 0.55 } }}
               exit={{ opacity: 0, transition: { duration: 0.2 } }}
             >
-              {home ? 'Open app' : 'Live markets'}
+              Open app
             </motion.a>
           </motion.div>
         )}
