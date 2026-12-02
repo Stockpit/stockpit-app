@@ -1,6 +1,5 @@
 import { motion } from 'motion/react'
 import { BrandMark } from '@/components/brand-mark'
-import { TEST_ACCOUNT } from '@/data/key-lock-proof'
 import { MagneticLink } from '@/components/magnetic-link'
 import { RollText } from '@/components/roll-text'
 import { SectionLabel } from '@/components/section-label'
@@ -11,16 +10,16 @@ import { sectionLinks } from '@/sections/site-header'
 export function ClosingSection() {
   return (
     <section className="cta wrap">
-      <SectionLabel>What comes next</SectionLabel>
-      <h2 className="cta-title" aria-label="We trade it first, then you do.">
-        <SplitTextReveal text="We trade it first," by="chars" hoverLetters stagger={0.025} />
-        <SplitTextReveal text="then you do." by="chars" className="is-serif" unitClassName="accent-text" stagger={0.025} delay={0.3} />
+      <SectionLabel>Start</SectionLabel>
+      <h2 className="cta-title" aria-label="Set your rule. Let it run.">
+        <SplitTextReveal text="Set your rule." by="chars" hoverLetters stagger={0.025} />
+        <SplitTextReveal text="Let it run." by="chars" className="is-serif" unitClassName="accent-text" stagger={0.025} delay={0.3} />
       </h2>
       <p className="lead text-center">
-        The first real trades run on our own account. Each one will show the rule behind it and its receipt from Lighter.
+        Connect a wallet, lock a key to your markets and write your rule. Approve each trade, or let it run on its own.
       </p>
-      <MagneticLink href="#markets" className="circle-btn is-big accent-fill" cursor="Go">
-        Live markets
+      <MagneticLink href="/app" className="circle-btn is-big accent-fill" cursor="Go">
+        Open app
       </MagneticLink>
     </section>
   )
@@ -40,7 +39,7 @@ export function SiteFooter({ home = true }: { home?: boolean }) {
           </div>
           <nav aria-label="Sections" className="grid content-start gap-2">
             <SectionLabel>Site</SectionLabel>
-            {[{ href: '/app', label: 'App' }, ...sectionLinks(home), { href: '/api', label: 'API' }, { href: `/agent/${TEST_ACCOUNT}`, label: 'Our account' }].map(({ href, label }) => (
+            {[{ href: '/app', label: 'App' }, ...sectionLinks(home), { href: '/api', label: 'API' }].map(({ href, label }) => (
               <a key={href} href={href} className="roll-host w-fit">
                 <RollText text={label} />
               </a>
