@@ -27,7 +27,7 @@ crons = ["* * * * *"]
 [[d1_databases]]
 binding = "DB"
 database_name = "stockpit-agent"
-database_id = "00000000-0000-0000-0000-000000000000" # placeholder until the owner creates the database
+database_id = "40af15f0-b20d-41cd-a3c5-b150deace052"
 migrations_dir = "migrations"
 
 [[rules]]
