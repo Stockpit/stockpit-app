@@ -19,9 +19,9 @@ export class AgentServerError extends Error {
   }
 }
 
-async function post(path: string, body: unknown): Promise<ServerState> {
+async function post<T = ServerState>(path: string, body: unknown): Promise<T> {
   const r = await fetch(`/api/agent/${path}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })
-  const j = (await r.json().catch(() => null)) as (ServerState & { error?: string }) | null
+  const j = (await r.json().catch(() => null)) as (T & { error?: string }) | null
   if (!r.ok || !j) throw new AgentServerError(j?.error ?? `The agent server answered ${r.status}.`, r.status)
   return j
 }
@@ -50,3 +50,7 @@ export const serverStatus = signed('status')
 export const serverStop = signed('stop')
 export const serverResume = signed('resume')
 export const serverForget = signed('forget')
+
+/** A one-time t.me link (15 minutes) that makes @stockpitai_bot follow this agent in the chat that opens it. */
+export const telegramLink = async (key: AgentKey) =>
+  post<{ url: string; expiresAt: number }>('telegram-link', { account: key.account, slot: key.slot, token: await token(key) })

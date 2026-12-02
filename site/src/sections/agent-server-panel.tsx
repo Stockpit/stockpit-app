@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { StepNote } from '@/components/setup-step'
 import { AgentReceiptList } from '@/components/agent-receipt-list'
-import { handOver, serverCannotTrade, serverForget, serverResume, serverStatus, serverStop, type ServerState } from '@/data/agent-server'
+import { handOver, serverCannotTrade, serverForget, serverResume, serverStatus, serverStop, telegramLink, type ServerState } from '@/data/agent-server'
 import { useAction } from '@/hooks/use-action'
 import type { AgentKey } from '@/lib/agent-run'
 import type { CarryRule, Limits } from '@/lib/agent-rule'
@@ -75,6 +75,8 @@ export function AgentServerPanel({ agentKey, onLeave }: { agentKey: AgentKey; on
     })
   }
   const resume = () => act.run(async () => setState(await serverResume(agentKey)))
+  const [tgUrl, setTgUrl] = useState<string | null>(null)
+  const connectTelegram = () => act.run(async () => setTgUrl((await telegramLink(agentKey)).url))
   // Always ask the server to delete its copy. Leave without its yes only when it cannot be trading with this key.
   const takeBack = () =>
     act.run(async () => {
@@ -125,6 +127,22 @@ export function AgentServerPanel({ agentKey, onLeave }: { agentKey: AgentKey; on
           Take it back to this browser
         </button>
       </div>
+      {agent && (
+        <div className="setup-row">
+          <span className="setup-small">
+            Telegram: {agent.telegramLinked ? 'a chat follows this agent (orders sent, stops).' : 'not connected.'}
+          </span>
+          {tgUrl ? (
+            <a className="setup-btn" href={tgUrl} target="_blank" rel="noreferrer">
+              Open @stockpitai_bot (works once, 15 minutes)
+            </a>
+          ) : (
+            <button type="button" className="setup-link" disabled={act.busy} onClick={() => void connectTelegram()}>
+              {agent.telegramLinked ? 'Move to another chat' : 'Connect Telegram'}
+            </button>
+          )}
+        </div>
+      )}
       <StepNote note={act.note} error={act.error} />
       <AgentReceiptList receipts={state?.receipts ?? []} title="Server receipts" />
     </div>

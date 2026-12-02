@@ -43,7 +43,12 @@ charges 0.015% there). Our own account #56922 pays none.
 
 `/mcp` is a read-only MCP server with the same three reads as `/api/v1`. No tool can trade or move money.
 
-Not built yet: proposals by Telegram.
+Telegram: [@stockpitai_bot](https://t.me/stockpitai_bot) answers `/status`, `/receipts`, `/markets` and `/help`, and
+messages a linked chat whenever the server sends orders or stops the agent. A chat is linked only through a one-time
+link (15 minutes) made in step 6 by the key's owner. The bot reads and reports; it cannot trade, stop or change an
+agent. Webhook at `/telegram` on the agent Worker, checked against `TELEGRAM_WEBHOOK_SECRET`.
+
+Not built yet: "Ask first" proposals by Telegram while the page is closed.
 
 ## Run the site
 

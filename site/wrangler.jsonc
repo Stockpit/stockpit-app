@@ -1,0 +1,10 @@
+// Cloudflare Pages project "stockpit" (https://stockpit.pages.dev): the site, the read-only /api/v1 and /mcp, plus
+// /api/agent/* and /telegram, which functions/ hands to the stockpit-agent Worker over a service binding. The Worker
+// has no public address of its own. Deploy from this folder:
+//   npm run build && npx wrangler pages deploy dist --project-name stockpit --branch main
+{
+  "name": "stockpit",
+  "pages_build_output_dir": "dist",
+  "compatibility_date": "2026-11-01",
+  "services": [{ "binding": "AGENT", "service": "stockpit-agent" }]
+}
