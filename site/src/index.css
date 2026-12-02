@@ -492,3 +492,62 @@ fieldset.setup-row:disabled { opacity: 0.6; }
 .works-with a:hover { opacity: 0.7; }
 .works-with a:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; }
 .works-with img { width: 22px; height: 22px; object-fit: contain; border-radius: 5px; }
+
+/* ---------- /app agent console ---------- */
+.console.app-main { padding-top: 112px; }
+@media (min-width: 900px) { .console.app-main { padding-top: 132px; } }
+.console-title { font-family: var(--font-mono); font-size: 12px; font-weight: 500; letter-spacing: 0.14em; text-transform: uppercase; color: var(--color-muted); margin-bottom: 16px; }
+.console-grid { display: grid; gap: 24px; }
+.console-main { display: grid; gap: 24px; align-content: start; min-width: 0; }
+/* Until setup is done, the steps come first on a phone; after, the agent does. */
+.console-side { order: -1; min-width: 0; }
+.console-grid.is-set .console-side { order: 0; }
+@media (min-width: 1100px) {
+  .console-grid { grid-template-columns: minmax(0, 1fr) 420px; gap: 32px; align-items: start; }
+  .console-side, .console-grid.is-set .console-side { order: 0; position: sticky; top: 96px; max-height: calc(100vh - 112px); overflow-y: auto; overscroll-behavior: contain; }
+}
+
+.agent-card { display: grid; gap: 20px; padding: 24px; border: 1px solid var(--color-ink); background: var(--color-paper); }
+@media (min-width: 900px) { .agent-card { padding: 32px; } }
+.agent-card-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
+.agent-card-title { font-size: clamp(28px, 3vw, 40px); font-weight: 800; line-height: 1; letter-spacing: var(--track-display); text-transform: uppercase; }
+.agent-status { display: inline-flex; align-items: center; gap: 8px; font-family: var(--font-mono); font-size: 12px; letter-spacing: 0.1em; text-transform: uppercase; }
+.agent-status::before { content: ''; width: 9px; height: 9px; border-radius: 50%; background: var(--color-muted); }
+.agent-card.is-live .agent-status::before { background: #2f7d4f; box-shadow: 0 0 0 4px rgba(47, 125, 79, 0.15); }
+.agent-card.is-stopped .agent-status::before { background: #a1321f; }
+.agent-card-facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); border-top: 1px solid var(--color-line); }
+@media (min-width: 700px) { .agent-card-facts { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+.agent-card-facts > div { padding: 14px 12px 0 0; }
+.agent-card-facts dt { font-family: var(--font-mono); font-size: 10px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--color-muted); }
+.agent-card-facts dd { margin-top: 4px; font-size: 15px; font-weight: 600; line-height: 1.35; overflow-wrap: anywhere; }
+.agent-card-next { font-size: 16px; line-height: 1.5; color: var(--color-accent-deep); }
+
+.console-panels { display: grid; gap: 24px; }
+@media (min-width: 900px) { .console-panels { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.console-panel { display: grid; gap: 14px; align-content: start; padding: 20px; border: 1px solid var(--color-line); min-width: 0; }
+.console-panel-title { font-family: var(--font-mono); font-size: 11px; font-weight: 600; letter-spacing: 0.14em; text-transform: uppercase; color: var(--color-ink); }
+.console-empty { font-size: 15px; line-height: 1.5; color: var(--color-muted); }
+.setup-facts.is-two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.console-edit { display: grid; gap: 16px; }
+.console-edit > summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; font-family: var(--font-mono); font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase; text-decoration: underline; text-underline-offset: 4px; }
+.console-edit[open] > summary { margin-bottom: 16px; }
+.console-panel .agent-mode { padding-top: 0; border-top: 0; }
+
+/* Setup in the side column: the same steps, at a size that fits next to the agent. */
+.console-setup { padding: 20px; border: 1px solid var(--color-line); background: var(--color-paper); }
+.console-setup-head, .console-setup > summary { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.console-setup > summary { cursor: pointer; min-height: 44px; align-items: center; }
+.console-setup-title { font-family: var(--font-mono); font-size: 11px; font-weight: 600; letter-spacing: 0.14em; text-transform: uppercase; }
+.console-setup-count { font-family: var(--font-mono); font-size: 12px; color: var(--color-muted); }
+.console-progress { height: 3px; margin: 12px 0 4px; background: var(--color-line); }
+.console-progress span { display: block; height: 100%; background: var(--color-accent-deep); transition: width 300ms ease; }
+.console-side .setup { border-top: 0; }
+.console-side .setup-step, .console-side .setup-step { grid-template-columns: 28px minmax(0, 1fr); gap: 10px; padding-block: 18px; }
+.console-side .setup-num { padding-top: 0.25em; font-size: 12px; }
+.console-side .setup-title { font-size: 17px; font-weight: 700; letter-spacing: -0.01em; }
+.console-side .setup-why { margin-top: 4px; font-size: 14px; }
+.console-side .setup-controls { margin-top: 14px; gap: 14px; }
+.console-side .setup-facts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.console-side .setup-field input, .console-side .setup-field.is-narrow input { width: 100%; max-width: 180px; }
+.console-side .setup-step:last-child { border-bottom: 0; padding-bottom: 0; }
+@media (prefers-reduced-motion: reduce) { .console-progress span { transition: none; } }
