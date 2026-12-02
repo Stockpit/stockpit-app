@@ -11,6 +11,7 @@ import { HeroSection, StatsStrip } from '@/sections/hero-section'
 import { KeyLockSection } from '@/sections/key-lock-section'
 import { MarketsSection } from '@/sections/markets-section'
 import { ModesSection } from '@/sections/modes-section'
+import { OwnAgentSection } from '@/sections/own-agent-section'
 import { ClosingSection, SiteFooter } from '@/sections/site-footer'
 import { IntroCurtain, SiteHeader } from '@/sections/site-header'
 
@@ -47,6 +48,7 @@ export function HomePage() {
         <AgentSection />
         <ModesSection />
         <KeyLockSection />
+        <OwnAgentSection />
         <ClosingSection />
       </main>
       <SiteFooter />
