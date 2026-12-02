@@ -8,9 +8,9 @@ export function OwnAgentSection() {
   return (
     <section id="your-agent" className="section">
       <div className="wrap">
-        <SectionHeading label="Your own AI" title="Bring your agent." accent="It reads Lighter live.">
+        <SectionHeading label="Your own AI" title="Bring your agent." accent="It reads the market live.">
           Claude, Cursor, Hermes or any agent that speaks MCP or reads skills can ask Stockpit for prices, funding and
-          positions on Lighter Robinhood. No key, no signup. These tools read only: trading happens in the app, signed
+          positions on every stock perp. No key, no signup. These tools read only: trading happens in the app, signed
           by your wallet.
         </SectionHeading>
         <div className="own-agent">

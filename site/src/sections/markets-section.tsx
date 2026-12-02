@@ -27,8 +27,8 @@ export function MarketsSection({ board }: { board: MarketsState }) {
     <section id="markets" className="section bg-paper text-ink">
       <div className="wrap">
         <SectionHeading label="Live markets" title="Every stock perp," accent="priced live.">
-          {board.markets.length > 0 ? `${board.markets.length} markets. ` : ''}Prices, volume and funding come straight from
-          Lighter Robinhood mainnet and refresh every 30 seconds. Pick a market to see its last three days of hourly candles.
+          {board.markets.length > 0 ? `${board.markets.length} markets. ` : ''}Prices, volume and funding are live and
+          refresh every 30 seconds. Pick a market to see its last three days of hourly candles.
         </SectionHeading>
 
         <FadeUp delay={0.2} className="board">
