@@ -21,6 +21,9 @@ export function KeyLockSection() {
           wallet locks with one signature, to the markets you pick and a date it expires. The exchange refuses any
           withdrawal or transfer from that key, so not even Stockpit can move your money.
         </SectionHeading>
+        <a href="https://lighter.xyz" className="mt-8 inline-block" rel="noopener noreferrer" target="_blank">
+          <img src="/logos/built-on-lighter.svg" alt="Built on Lighter" width={175} height={48} />
+        </a>
 
         <ul className="big-list">
           {LOCKS.map(([k, v], i) => (
