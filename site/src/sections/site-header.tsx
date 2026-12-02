@@ -8,8 +8,8 @@ import { EASE_IN_OUT, EASE_OUT_EXPO, INTRO_DELAY } from '@/lib/motion-timing'
 // every other page.
 const NAV: { label: string; to: string; section?: boolean }[] = [
   { label: 'Markets', to: '/markets' },
-  { label: 'Agent', to: '#agent', section: true },
-  { label: 'Modes', to: '#modes', section: true },
+  { label: 'Stats', to: '/stats' },
+  { label: 'Docs', to: '/docs' },
   { label: 'Security', to: '/security' },
 ]
 export const sectionLinks = (home: boolean) => NAV.map((n) => ({ label: n.label, href: n.section && !home ? `/${n.to}` : n.to }))
