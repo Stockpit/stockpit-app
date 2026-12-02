@@ -6,9 +6,11 @@ import '@fontsource-variable/newsreader/wght-italic.css'
 import '@/index.css'
 import { HomePage } from '@/home-page'
 import { AgentPage } from '@/pages/agent-page'
+import { ApiPage } from '@/pages/api-page'
 import { AppPage } from '@/pages/app-page'
 import { MarketsPage } from '@/pages/markets-page'
 import { SecurityPage } from '@/pages/security-page'
+import { StatsPage } from '@/pages/stats-page'
 
 // One bundle, one page per path. Cloudflare Pages serves index.html for every path that is not a file.
 function page() {
@@ -16,6 +18,8 @@ function page() {
   if (path === '/app') return <AppPage />
   if (path === '/markets') return <MarketsPage />
   if (path === '/security') return <SecurityPage />
+  if (path === '/api') return <ApiPage />
+  if (path === '/stats') return <StatsPage />
   const agent = /^\/agent\/(\d+)$/.exec(path)
   if (agent) return <AgentPage account={Number(agent[1])} />
   return <HomePage />

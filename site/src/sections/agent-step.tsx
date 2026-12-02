@@ -4,7 +4,8 @@ import { SetupStep, StepNote, type StepState } from '@/components/setup-step'
 import type { StockMarket } from '@/data/lighter-markets'
 import { useAction } from '@/hooks/use-action'
 import type { SavedAgentKey } from '@/lib/agent-key-store'
-import { describeRule, ruleProblem, type CarryRule } from '@/lib/agent-rule'
+import { describeRule, ruleProblem, type CarryRule, type Side } from '@/lib/agent-rule'
+import { ruleFromWords, type RuleFromWords } from '@/lib/rule-from-words'
 import { AgentHandOver, AgentServerPanel } from '@/sections/agent-server-panel'
 import { describePosition, readAndPropose, sendApproved, stopAll, type Reading, type Receipt } from '@/lib/agent-run'
 import { browserAgentRuntime } from '@/lib/browser-agent-runtime'
@@ -27,6 +28,8 @@ export function AgentStep({ state, address, agentKey, markets }: Props) {
   const firstMarket = agentKey?.markets[0]
   const [rule, setRule] = useState<CarryRule | null>(null)
   const [draft, setDraft] = useState<CarryRule | null>(null)
+  const [words, setWords] = useState('')
+  const [understood, setUnderstood] = useState<RuleFromWords | null>(null)
   const [reading, setReading] = useState<Reading | null>(null)
   const [readError, setReadError] = useState<string | null>(null)
   const [stopped, setStopped] = useState(false)
@@ -80,6 +83,20 @@ export function AgentStep({ state, address, agentKey, markets }: Props) {
   const setField = (k: keyof CarryRule) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) =>
     setDraft({ ...draft, [k]: Number(e.target.value) })
 
+  const setSide = (e: React.ChangeEvent<HTMLSelectElement>) => {
+    const { only: _, ...rest } = draft
+    setDraft(e.target.value ? { ...rest, only: e.target.value as Side } : rest)
+  }
+
+  // Only the markets the key is locked to, so words can never pick a market the agent cannot trade.
+  const readWords = (e: React.FormEvent) => {
+    e.preventDefault()
+    const keyMarkets = agentKey.markets.map((id) => ({ id, symbol: name(id) }))
+    const r = ruleFromWords(words, keyMarkets, draft)
+    setUnderstood(r)
+    setDraft(r.rule)
+  }
+
   const save = () => {
     saveRule(address, draft)
     setRule(draft)
@@ -120,6 +137,28 @@ export function AgentStep({ state, address, agentKey, markets }: Props) {
 
   return (
     <SetupStep n={6} title="Run your rule" why={STEP_WHY} state={state}>
+      {!onServer && (
+        <form className="agent-words" onSubmit={readWords}>
+          <label className="setup-field">
+            <span>Say it in your own words (English or Indonesian)</span>
+            <textarea
+              rows={2}
+              value={words}
+              placeholder="short NVDA kalau funding di atas 15% setahun, maksimal $50, stop kalau rugi 5%"
+              onChange={(e) => setWords(e.target.value)}
+            />
+          </label>
+          <button type="submit" className="setup-btn" disabled={!words.trim()}>
+            Fill the rule from these words
+          </button>
+          {understood && (
+            <p className="agent-words-read">
+              {understood.heard.length ? `Understood: ${understood.heard.join(', ')}.` : 'Nothing in these words matched a rule field.'}
+              {understood.assumed.length > 0 && ` Kept as before: ${understood.assumed.join(', ')}.`} Check the fields below, then save.
+            </p>
+          )}
+        </form>
+      )}
       <fieldset className="setup-row" disabled={onServer}>
         <legend className="setup-legend">Your rule{onServer ? ' (take the key back to this browser to change it)' : ''}</legend>
         <label className="setup-field">
@@ -130,6 +169,14 @@ export function AgentStep({ state, address, agentKey, markets }: Props) {
                 {name(id)}
               </option>
             ))}
+          </select>
+        </label>
+        <label className="setup-field">
+          <span>Side</span>
+          <select value={draft.only ?? ''} onChange={setSide}>
+            <option value="">Whichever Lighter pays</option>
+            <option value="short">Short only</option>
+            <option value="long">Long only</option>
           </select>
         </label>
         <NumberField label="Open at, % a year" value={draft.enterAprPct} step={1} onChange={setField('enterAprPct')} />

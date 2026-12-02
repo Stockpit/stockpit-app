@@ -1,0 +1,80 @@
+# Stockpit
+
+Stockpit is an AI agent that trades stock perps (perpetual futures on US stocks and ETFs) on Lighter Robinhood, using
+USDG as margin. It follows rules the account owner sets, in one of two modes: "Ask first" (the agent proposes each order
+and the owner's browser signs it) or "Run on its own" (the agent signs orders with a restricted Lighter API key, inside
+limits the owner sets). Perps can be liquidated and you can lose your margin. Nothing here is investment advice.
+
+All numbers below come live from Lighter Robinhood mainnet (https://api.rh.lighter.xyz). Each reply carries `read_at`
+(ISO time of the read) and `source`. When Lighter has no value, the field is null.
+
+## Public API (read only, no key)
+
+GET only. JSON. CORS open (`access-control-allow-origin: *`). Cached 30 seconds.
+Errors are JSON `{ "error": "..." }`: 400 bad input, 404 unknown symbol or account, 502 when Lighter does not answer.
+OpenAPI 3.1 description: /openapi.json
+
+### GET /api/v1/markets
+
+Every stock perp: symbol, market_id, price, change_24h_pct, volume_24h_usd, open_interest_usd, funding_apr_pct
+(yearly funding at the current hourly rate, positive when longs pay shorts). Sorted by 24h volume.
+
+Example: curl /api/v1/markets
+
+### GET /api/v1/markets/{SYMBOL}/funding?hours=N
+
+The funding Lighter charged each hour for one stock perp, as a signed percent per hour (positive when longs paid
+shorts), oldest first. `hours` is 1 to 720, default 168 (7 days). `summary` has avg_apr_pct, min_apr_pct, max_apr_pct
+and longs_paid_hours over that window, or null when Lighter returned no hours.
+
+Example: curl "/api/v1/markets/NVDA/funding?hours=24"
+
+### GET /api/v1/accounts/{index}
+
+One Lighter account as anyone can read it: equity_usd, free_margin_usd and open positions with side, size,
+entry_price, mark_price, unrealized_pnl_usd, liquidation_price and liquidation_distance_pct (how far the mark price is
+from the liquidation price, in percent).
+
+Example: curl /api/v1/accounts/56922
+
+## MCP server (read only)
+
+POST /mcp, Streamable HTTP, one JSON-RPC message per request, one JSON reply (no event stream, no sessions).
+Protocol versions 2026-07-28 (no initialize) and 2025-03-26 to 2025-11-25 (with initialize). No key needed.
+
+Tools, the same reads as the API above:
+- list_stock_markets: every stock perp with price, volume, open interest and funding_apr_pct.
+- get_funding_history: symbol, hours (1 to 720, default 168).
+- get_account: account_index.
+
+There is no tool that trades, signs, deposits or withdraws.
+
+Claude Code: claude mcp add --transport http stockpit https://<this site>/mcp
+
+## Fees
+
+Stockpit charges 0.01% of each trade as a Lighter integrator fee, paid by Lighter in USDG to Lighter account #56922.
+Each user approves a maximum of 0.01% once with a wallet signature, valid one year. Orders with an integrator fee need
+Lighter's Plus tier, where Lighter itself charges 0.015% maker and taker on Robinhood Chain. Total per trade through
+Stockpit: 0.025%. Trading on Lighter directly on its Standard tier costs 0%. What Stockpit earned is public: Lighter
+GET /api/v1/partnerStats?account_index=56922, also shown on /stats.
+
+## What the agent key can and cannot do
+
+The agent never holds the owner's wallet. It uses a separate Lighter API key, and the owner's wallet signs a lock on
+that key. Lighter enforces the lock, not Stockpit.
+
+Can: open, change and cancel orders, set leverage and margin, only in the markets the key is locked to.
+Cannot:
+- Trade a market outside the lock (Lighter error 71002).
+- Withdraw or transfer funds: Lighter refuses both for a key with a market lock (error 71003).
+- Work after its expiry date (error 71001). Lighter allows at most 180 days.
+- Loosen its own lock: only the owner's wallet can sign a new one.
+
+## Pages
+
+- /markets: every stock perp in one table, with hourly candles and funding history.
+- /security: the key lock with Lighter's error codes, a mainnet test, and a live check of any account's keys.
+- /stats: what Stockpit earned (Lighter partnerStats) and live market totals.
+- /api: these endpoints with a live "Try it".
+- /app: connect a wallet, pick markets, create and lock an agent key, set limits.

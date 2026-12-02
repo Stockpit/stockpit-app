@@ -435,6 +435,11 @@ html.has-custom-cursor, html.has-custom-cursor a, html.has-custom-cursor button 
 .is-refused-line::before { content: '✕ '; }
 
 /* Step 6, Ask first: the rule as a sentence, the live reading, one proposal, and receipts like paper slips */
+.agent-words { display: grid; gap: 10px; justify-items: start; max-width: 62ch; }
+.agent-words .setup-field { width: 100%; }
+.agent-words textarea { width: 100%; min-height: 72px; padding: 12px 14px; border: 1px solid var(--color-line); background: var(--color-paper); font-size: 16px; line-height: 1.4; resize: vertical; }
+.agent-words textarea:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 0; border-color: var(--color-accent); }
+.agent-words-read { font-size: 15px; line-height: 1.5; color: var(--color-muted); }
 .agent-rule-text { max-width: 62ch; font-family: var(--font-serif); font-style: italic; font-size: 20px; line-height: 1.4; }
 .agent-now { display: grid; gap: 12px; }
 .agent-proposal { padding: 18px 20px; border: 1px solid var(--color-line); font-size: 16px; line-height: 1.5; }

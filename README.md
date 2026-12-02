@@ -26,13 +26,24 @@ Pages:
   account's keys, and where Lighter is not available.
 - `/agent/<account>`: one Lighter account as anyone can read it: equity, free margin, positions and their distance to
   liquidation.
+- `/stats`: what Stockpit earned (Lighter `partnerStats` for #56922) and live totals for the stock perps.
+- `/api`: the read-only JSON API (`/api/v1/...`, `/openapi.json`, `/llms.txt`) with a live "Try it".
 
 `agent/` is a Cloudflare Worker with D1 and a cron every minute. It keeps a key only after Lighter shows it registered
 on that account and locked to markets and a date; the seed is sealed with AES-GCM. It runs the same rule code as the
 browser, checks again before signing, and sends orders through a relay in Tokyo.
 Anything Lighter does not accept stops the agent instead of retrying. It refuses the countries in Lighter's terms.
 
-Not built yet: proposals by Telegram, rules written in plain words, integrator fees.
+Rules can be typed in plain words (English or Indonesian) and are read without a model by
+`site/src/lib/rule-from-words.ts`; the user checks the filled fields before saving.
+
+Fees: 0.01% of each trade as a Lighter integrator fee to account #56922 (`site/src/lib/integrator.ts`). The user
+approves it once in step 4 while the new key is still unlocked, and the account moves to Lighter's Plus tier (Lighter
+charges 0.015% there). Our own account #56922 pays none.
+
+`/mcp` is a read-only MCP server with the same three reads as `/api/v1`. No tool can trade or move money.
+
+Not built yet: proposals by Telegram.
 
 ## Run the site
 

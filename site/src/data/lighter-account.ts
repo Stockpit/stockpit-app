@@ -1,8 +1,8 @@
 import { LIGHTER_API } from '@/data/lighter-markets'
 import { marketList, type Restriction } from '@/lib/lighter-chain'
 
-// Lighter account reads and the two writes /app makes (register a key, lock it). Writes carry the user's own wallet
-// signature; Lighter checks it, Stockpit cannot forge or widen it.
+// Lighter account reads and the writes /app makes (register a key, lock it, and with an integrator fee set, approve it
+// and move to Plus). Writes carry the user's own wallet signature; Lighter checks it, Stockpit cannot forge or widen it.
 
 export type LighterAccount = { index: number; collateral: number; available: number; openOrders: number; positions: number }
 
@@ -47,8 +47,8 @@ export async function nextNonce(account: number, slot: number): Promise<number> 
 
 export type LighterReply = { code: number; message?: string; tx_hash?: string }
 
-async function postForm(path: string, fields: Record<string, string>): Promise<LighterReply> {
-  const r = await fetch(LIGHTER_API + path, { method: 'POST', body: new URLSearchParams(fields) })
+async function postForm(path: string, fields: Record<string, string>, headers?: Record<string, string>): Promise<LighterReply> {
+  const r = await fetch(LIGHTER_API + path, { method: 'POST', body: new URLSearchParams(fields), headers })
   return (await r.json()) as LighterReply
 }
 
@@ -68,4 +68,12 @@ export function setKeyRestrictions(r: Restriction, walletSig: string): Promise<L
     timestamp: String(r.timestamp),
     signature: walletSig,
   })
+}
+
+/**
+ * Moves the account to Lighter's Plus tier, which orders with an integrator fee need. Proven by a login token from a key
+ * that is not market-locked (a locked key gets 71003). Lighter allows a move back down 24 hours after a change.
+ */
+export function changeToPlusTier(account: number, authToken: string): Promise<LighterReply> {
+  return postForm('/changeAccountTier', { account_index: String(account), new_tier: 'plus' }, { Authorization: authToken })
 }
