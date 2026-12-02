@@ -49,7 +49,9 @@ Tools, the same reads as the API above:
 
 There is no tool that trades, signs, deposits or withdraws.
 
-Claude Code: claude mcp add --transport http stockpit https://<this site>/mcp
+Claude Code: claude mcp add --transport http stockpit https://stockpit-49n.pages.dev/mcp
+Agent skill: npx skills add Stockpit/stockpit-app (also at https://stockpit-49n.pages.dev/SKILL.md)
+Setup for Cursor and Hermes: https://stockpit-49n.pages.dev/docs
 
 ## Fees
 
@@ -77,4 +79,5 @@ Cannot:
 - /security: the key lock with Lighter's error codes, a mainnet test, and a live check of any account's keys.
 - /stats: what Stockpit earned (Lighter partnerStats) and live market totals.
 - /api: these endpoints with a live "Try it".
+- /docs: connect your own AI agent (MCP, skill, HTTP).
 - /app: connect a wallet, pick markets, create and lock an agent key, set limits.

@@ -1,10 +1,29 @@
+import { readFileSync } from 'node:fs'
 import path from 'node:path'
 import tailwindcss from '@tailwindcss/vite'
 import react from '@vitejs/plugin-react'
-import { defineConfig } from 'vite'
+import { defineConfig, type Plugin } from 'vite'
+
+// The agent skill lives in the repo (skills/stockpit/SKILL.md) for `npx skills add`; the site also serves it at
+// /SKILL.md so `hermes skills install <site>/SKILL.md` and plain fetches get the same file.
+function agentSkill(): Plugin {
+  const read = () => readFileSync(path.resolve(import.meta.dirname, '../skills/stockpit/SKILL.md'), 'utf8')
+  return {
+    name: 'stockpit-agent-skill',
+    configureServer(server) {
+      server.middlewares.use('/SKILL.md', (_req, res) => {
+        res.setHeader('content-type', 'text/markdown; charset=utf-8')
+        res.end(read())
+      })
+    },
+    generateBundle() {
+      this.emitFile({ type: 'asset', fileName: 'SKILL.md', source: read() })
+    },
+  }
+}
 
 export default defineConfig({
-  plugins: [react(), tailwindcss()],
+  plugins: [react(), tailwindcss(), agentSkill()],
   resolve: { alias: { '@': path.resolve(import.meta.dirname, 'src') } },
   // Candles go through our own origin: in production functions/lighter/candles.ts relays Lighter /candles with a 60 s
   // shared cache; in dev this proxy stands in.
