@@ -5,7 +5,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
 import { toMarketSpec, toTradingAccount } from '../src/data/lighter-trading.ts'
-import { DEFAULT_RULE, describeRule, propose, ruleProblem, stillValid, type CarryRule, type OrderPlan } from '../src/lib/agent-rule.ts'
+import { DEFAULT_RULE, describeRule, entrySide, propose, waitReason, ruleProblem, stillValid, type CarryRule, type OrderPlan } from '../src/lib/agent-rule.ts'
 import { LIGHTER_CHAIN_ID } from '../src/lib/lighter-chain.ts'
 
 const real = JSON.parse(readFileSync(new URL('./fixtures/lighter-rh-nvda-trading-2026-12-01.json', import.meta.url), 'utf8'))
@@ -163,4 +163,17 @@ test('distance to liquidation, as shown on /agent', async () => {
   assert.equal(liquidationDistancePct(100, 90), 10)
   assert.equal(liquidationDistancePct(100, 125), 25, 'a short is liquidated above the price')
   assert.equal(liquidationDistancePct(100, 0), null, 'Lighter sends 0 when there is no liquidation price')
+})
+
+test('entrySide and waitReason give the preview the same decision as propose', () => {
+  assert.equal(entrySide(rule, 20), 'short')
+  assert.equal(entrySide(rule, -20), 'long')
+  assert.equal(entrySide(rule, 8), null)
+  assert.equal(entrySide({ ...rule, only: 'long' }, 20), null)
+  for (const apr of [-30, -15, -3, 0, 8, 15, 22]) {
+    const p = propose(rule, limits, withFunding(apr), null, view)
+    if (entrySide(rule, apr) === null) assert.deepEqual(p, { kind: 'hold', reason: waitReason(rule, apr) })
+    else assert.notEqual(p.kind, 'hold')
+  }
+  assert.equal(waitReason(rule, 8), 'Funding is 8.0% a year. Waiting for 15.0% either way.')
 })

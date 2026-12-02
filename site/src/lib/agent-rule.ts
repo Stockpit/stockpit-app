@@ -139,6 +139,17 @@ export function closeOrder(m: MarketSpec, positionBase: number, leverage: number
   return order('close', side, Math.round(Math.abs(positionBase) * 10 ** m.sizeDecimals), m, leverage, reason)
 }
 
+/** With no position open: the side the rule would open at this funding rate, or null to wait. */
+export function entrySide(rule: CarryRule, apr: number): Side | null {
+  const paid: Side | null = apr >= rule.enterAprPct ? 'short' : apr <= -rule.enterAprPct ? 'long' : null
+  return rule.only && paid !== rule.only ? null : paid
+}
+
+export function waitReason(rule: CarryRule, apr: number): string {
+  const wait = rule.only === 'short' ? `+${pct(rule.enterAprPct)} to open a short` : rule.only === 'long' ? `-${pct(rule.enterAprPct)} to open a long` : `${pct(rule.enterAprPct)} either way`
+  return `Funding is ${pct(apr)} a year. Waiting for ${wait}.`
+}
+
 export function propose(rule: CarryRule, limits: Limits, m: MarketSpec, position: PositionView | null, account: AccountView): Proposal {
   if (m.id !== rule.market) return { kind: 'blocked', reason: 'Market data is for a different market than the rule.' }
   if (!(m.mark > 0)) return { kind: 'hold', reason: `No ${m.symbol} price from Lighter yet.` }
@@ -158,12 +169,8 @@ export function propose(rule: CarryRule, limits: Limits, m: MarketSpec, position
     return { kind: 'hold', reason: `Holding the ${side}. It collects ${pct(carry)} a year and is ${lossPct > 0 ? `down ${pct(lossPct)}` : 'not down'} from entry.` }
   }
 
-  const paid: Side | null = apr >= rule.enterAprPct ? 'short' : apr <= -rule.enterAprPct ? 'long' : null
-  const side = rule.only && paid !== rule.only ? null : paid
-  if (!side) {
-    const wait = rule.only === 'short' ? `+${pct(rule.enterAprPct)} to open a short` : rule.only === 'long' ? `-${pct(rule.enterAprPct)} to open a long` : `${pct(rule.enterAprPct)} either way`
-    return { kind: 'hold', reason: `Funding is ${pct(apr)} a year. Waiting for ${wait}.` }
-  }
+  const side = entrySide(rule, apr)
+  if (!side) return { kind: 'hold', reason: waitReason(rule, apr) }
 
   const problem = ruleProblem(rule, m, limits)
   if (problem) return { kind: 'blocked', reason: problem }
