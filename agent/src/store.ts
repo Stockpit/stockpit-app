@@ -16,6 +16,8 @@ export type AgentRow = {
   day_equity: number | null
   created_at: number
   updated_at: number
+  /** Telegram chat linked through @stockpitai_bot, or null. */
+  chat_id: string | null
 }
 
 /** What the site may see: everything except the sealed seed. */
@@ -29,13 +31,14 @@ export const toView = (r: AgentRow): ServerAgent => ({
   status: r.status,
   note: r.note,
   updatedAt: r.updated_at,
+  telegramLinked: r.chat_id !== null,
 })
 
 export const getAgent = (db: D1Database, account: number) => db.prepare('SELECT * FROM agents WHERE account = ?').bind(account).first<AgentRow>()
 
 export const runningAgents = (db: D1Database) => db.prepare("SELECT * FROM agents WHERE status = 'running'").all<AgentRow>().then((r) => r.results)
 
-export function putAgent(db: D1Database, a: Omit<AgentRow, 'note' | 'day' | 'day_equity' | 'created_at' | 'updated_at'>, now: number) {
+export function putAgent(db: D1Database, a: Omit<AgentRow, 'note' | 'day' | 'day_equity' | 'created_at' | 'updated_at' | 'chat_id'>, now: number) {
   return db
     .prepare(
       `INSERT INTO agents (account, wallet, slot, pubkey, seed_sealed, markets, valid_until, rule, limits, status, created_at, updated_at)
@@ -78,3 +81,28 @@ export const recentReceipts = (db: D1Database, account: number, limit = 20) =>
     .bind(account, limit)
     .all<{ body: string }>()
     .then((r) => r.results.map((x) => JSON.parse(x.body) as Receipt))
+
+// Telegram. A code lives 15 minutes and works once; making a new one drops the account's older codes.
+
+export const putLinkCode = (db: D1Database, code: string, account: number, expires: number) =>
+  db.batch([
+    db.prepare('DELETE FROM telegram_links WHERE account = ? OR expires < ?').bind(account, Date.now()),
+    db.prepare('INSERT INTO telegram_links (code, account, expires) VALUES (?, ?, ?)').bind(code, account, expires),
+  ])
+
+/** Uses a code: returns its account and deletes it, or null when it is unknown or expired. */
+export async function takeLinkCode(db: D1Database, code: string, now: number): Promise<number | null> {
+  const row = await db.prepare('SELECT account, expires FROM telegram_links WHERE code = ?').bind(code).first<{ account: number; expires: number }>()
+  if (!row) return null
+  await db.prepare('DELETE FROM telegram_links WHERE code = ?').bind(code).run()
+  return row.expires >= now ? row.account : null
+}
+
+/** One chat follows one agent: linking a chat moves it off any agent it followed before. */
+export const linkChat = (db: D1Database, account: number, chatId: string) =>
+  db.batch([
+    db.prepare('UPDATE agents SET chat_id = NULL WHERE chat_id = ? AND account != ?').bind(chatId, account),
+    db.prepare('UPDATE agents SET chat_id = ? WHERE account = ?').bind(chatId, account),
+  ])
+
+export const agentByChat = (db: D1Database, chatId: string) => db.prepare('SELECT * FROM agents WHERE chat_id = ?').bind(chatId).first<AgentRow>()

@@ -1,3 +1,4 @@
+import { readStockMarkets } from '@/data/lighter-markets'
 import { readMarketSpec, readTradingAccount } from '@/data/lighter-trading'
 import { carryRuleFrom, ruleProblem, type CarryRule, type Limits } from '@/lib/agent-rule'
 import { runOnce, stopAll, type AgentKey, type AgentRuntime } from '@/lib/agent-run'
@@ -8,11 +9,18 @@ import { courierSend, type CourierEnv } from './courier'
 import { KeyCheckError, readKeyLock } from './lighter-key-check'
 import { openSeed, sealSeed } from './seal'
 import { bootSigner } from './signer-boot'
-import { addReceipt, dayStart, forgetAgent, getAgent, noteIfChanged, putAgent, recentReceipts, runningAgents, setStatus, toView, type AgentRow } from './store'
+import { addReceipt, agentByChat, dayStart, forgetAgent, getAgent, linkChat, noteIfChanged, putAgent, putLinkCode, recentReceipts, runningAgents, setStatus, takeLinkCode, toView, type AgentRow } from './store'
+import { HELP, LINK_TTL_MS, linkUrl, marketsText, newLinkCode, NOT_LINKED, parseCommand, pushReceipt, pushStopped, receiptsText, statusText } from './telegram'
 
 // "Run on its own": /api/agent/* for the site, and a cron tick every minute that runs each running agent's rule.
 
-type Env = CourierEnv & { DB: D1Database; AGENT_SEAL_KEY: string }
+type Env = CourierEnv & {
+  DB: D1Database
+  AGENT_SEAL_KEY: string
+  /** @stockpitai_bot. Without both, the bot is off: no webhook, no messages, everything else works. */
+  TELEGRAM_BOT_TOKEN?: string
+  TELEGRAM_WEBHOOK_SECRET?: string
+}
 
 // Orders leave from Tokyo, so Lighter cannot see where the user is. Stockpit refuses Lighter's restricted countries
 // itself: by the request's country, and by the user's own statement (the terms test residence, not only location).
@@ -120,10 +128,76 @@ async function authorized(req: Request, env: Env): Promise<AgentRow> {
   return row
 }
 
+const telegramOn = (env: Env) => Boolean(env.TELEGRAM_BOT_TOKEN && env.TELEGRAM_WEBHOOK_SECRET)
+
+/** Sends one message to a linked chat. Never throws: a Telegram failure must not stop or retry a trade. */
+async function tell(env: Env, chatId: string | null, text: string) {
+  if (!chatId || !telegramOn(env)) return
+  try {
+    const r = await fetch(`https://api.telegram.org/bot${env.TELEGRAM_BOT_TOKEN}/sendMessage`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ chat_id: chatId, text, disable_web_page_preview: true }),
+    })
+    if (!r.ok) console.log(JSON.stringify({ telegram: r.status }))
+  } catch (e) {
+    console.log(JSON.stringify({ telegram: e instanceof Error ? e.message : String(e) }))
+  }
+}
+
+/** The reply to one message in a private chat. Reads only: nothing here signs or changes an agent's trading. */
+async function answer(env: Env, chatId: string, text: string): Promise<string> {
+  const c = parseCommand(text)
+  if (c.cmd === 'help' || (c.cmd === 'start' && !c.code)) return HELP
+  if (c.cmd === 'start' && c.code) {
+    const account = await takeLinkCode(env.DB, c.code, Date.now())
+    if (account === null) return 'This link has expired or was already used. Make a new one in the app, step 6.'
+    if (!(await getAgent(env.DB, account))) return 'That agent is no longer on the server, so there is nothing to follow.'
+    await linkChat(env.DB, account, chatId)
+    return `Linked to the agent for Lighter account #${account}. You will get a message whenever it sends orders or stops.\n\nSend /status to see it now.`
+  }
+  if (c.cmd === 'markets') {
+    const { markets, readAt } = await readStockMarkets()
+    return marketsText(markets, readAt)
+  }
+  if (c.cmd === 'unknown') return 'I only know /status, /receipts, /markets and /help.'
+  const row = await agentByChat(env.DB, chatId)
+  if (!row) return NOT_LINKED
+  if (c.cmd === 'receipts') return receiptsText(await recentReceipts(env.DB, row.account, 5))
+  const view = toView(row)
+  const [spec, account] = await Promise.all([readMarketSpec(view.rule.market).catch(() => null), readTradingAccount(row.account).catch(() => null)])
+  return statusText(view, spec?.symbol ?? `#${view.rule.market}`, account, new Date())
+}
+
+/** Compares in constant time, so the answer's timing says nothing about how much of a guess was right. */
+function sameSecret(given: string, expected: string): boolean {
+  const a = new TextEncoder().encode(given)
+  const b = new TextEncoder().encode(expected)
+  let diff = a.length ^ b.length
+  for (let i = 0; i < b.length; i++) diff |= (a[i] ?? 0) ^ b[i]
+  return diff === 0
+}
+
+/** Telegram's webhook. The reply rides on the webhook's own answer, so a command costs one request. */
+async function telegramWebhook(req: Request, env: Env): Promise<Response> {
+  if (!telegramOn(env)) return json(404, { error: 'unknown path' })
+  if (!sameSecret(req.headers.get('x-telegram-bot-api-secret-token') ?? '', env.TELEGRAM_WEBHOOK_SECRET!)) return json(401, { error: 'bad secret' })
+  const u = (await req.json()) as { message?: { chat?: { id: number; type?: string }; text?: string } }
+  const chat = u.message?.chat
+  const text = u.message?.text
+  if (!chat || typeof text !== 'string') return json(200, {})
+  const reply =
+    chat.type === 'private'
+      ? await answer(env, String(chat.id), text).catch((e) => `Could not read that right now: ${e instanceof Error ? e.message : String(e)}`)
+      : 'Stockpit only talks in a private chat, so your agent stays yours. Message me directly.'
+  return json(200, { method: 'sendMessage', chat_id: chat.id, text: reply, disable_web_page_preview: true })
+}
+
 async function route(req: Request, env: Env): Promise<Response> {
   const path = new URL(req.url).pathname
   if (req.method !== 'POST') return json(405, { error: 'POST only' })
   if (path === '/api/agent/hand-over') return handOver(req, env)
+  if (path === '/telegram') return telegramWebhook(req, env)
 
   const row = await authorized(req, env)
   const now = Date.now()
@@ -141,6 +215,13 @@ async function route(req: Request, env: Env): Promise<Response> {
     await setStatus(env.DB, row.account, 'running', 'Started again by you.', now)
     return agentState(env, row.account)
   }
+  if (path === '/api/agent/telegram-link') {
+    if (!telegramOn(env)) return json(503, { error: 'Telegram is not switched on for this server yet.' })
+    const code = newLinkCode()
+    const expires = now + LINK_TTL_MS
+    await putLinkCode(env.DB, code, row.account, expires)
+    return json(200, { url: linkUrl(code), expiresAt: expires })
+  }
   if (path === '/api/agent/forget') {
     // The seed is deleted. Receipts stay so the history still adds up.
     await forgetAgent(env.DB, row.account)
@@ -154,16 +235,21 @@ async function tick(env: Env, row: AgentRow) {
   const now = Date.now()
   try {
     if (row.valid_until <= now / 1000) {
-      await setStatus(env.DB, row.account, 'stopped', 'The key expired, so the agent stopped. Lock it again in step 4 and hand it over again.', now)
+      const note = 'The key expired, so the agent stopped. Lock it again in step 4 and hand it over again.'
+      await setStatus(env.DB, row.account, 'stopped', note, now)
+      await tell(env, row.chat_id, pushStopped(note))
       return
     }
     const { reading, receipt } = await runOnce(await agentKey(env, row), JSON.parse(row.rule), JSON.parse(row.limits), runtime(env, row))
     if (!receipt) return await noteIfChanged(env.DB, row, reading.proposal.reason, now)
     await addReceipt(env.DB, row.account, receipt)
+    await tell(env, row.chat_id, pushReceipt(receipt))
     if (receipt.sent.every((s) => s.code === 200)) return await noteIfChanged(env.DB, row, `Sent: ${receipt.action}.`, now)
     // Anything not accepted (refused, or no answer) stops the agent instead of retrying every minute: a refusal such as
     // "not enough margin" would repeat, and an unanswered send may have landed. The user looks, then presses Start.
-    await setStatus(env.DB, row.account, 'stopped', `Stopped: Lighter did not accept "${receipt.action}". See the receipt, then press Start again.`, now)
+    const note = `Stopped: Lighter did not accept "${receipt.action}". See the receipt, then press Start again.`
+    await setStatus(env.DB, row.account, 'stopped', note, now)
+    await tell(env, row.chat_id, pushStopped(note))
   } catch (e) {
     await noteIfChanged(env.DB, row, `Could not run this minute: ${e instanceof Error ? e.message : String(e)}`, now)
   }

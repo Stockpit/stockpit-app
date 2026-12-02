@@ -29,6 +29,8 @@ export type ServerAgent = {
   limits: Limits
   status: 'running' | 'stopped'
   note: string | null
+  /** A Telegram chat follows this agent through @stockpitai_bot. */
+  telegramLinked?: boolean
   updatedAt: number
 }
 

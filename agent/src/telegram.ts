@@ -1,0 +1,95 @@
+import type { StockMarket } from '@/data/lighter-markets'
+import type { TradingAccount } from '@/data/lighter-trading'
+import { describeRule } from '@/lib/agent-rule'
+import { describePosition, type Receipt, type ServerAgent } from '@/lib/agent-run'
+
+// @stockpitai_bot: commands and the words it sends. Pure, so tests cover every reply without Telegram or Lighter.
+// A chat is linked to one agent only through a one-time code the site makes for the key's owner (POST
+// /api/agent/telegram-link, proven with the key's login token), opened as t.me/stockpitai_bot?start=<code>.
+// Nothing here can trade: the bot reads and reports. Stop, start and changes stay on the site, behind the key.
+
+export const TELEGRAM_BOT = 'stockpitai_bot'
+export const LINK_TTL_MS = 15 * 60_000
+
+export type Command =
+  | { cmd: 'start'; code?: string }
+  | { cmd: 'status' }
+  | { cmd: 'receipts' }
+  | { cmd: 'markets' }
+  | { cmd: 'help' }
+  | { cmd: 'unknown' }
+
+/** Codes are 22 url-safe characters (16 random bytes), inside Telegram's 64-character start parameter. */
+export const isLinkCode = (s: string) => /^[A-Za-z0-9_-]{22}$/.test(s)
+
+export function newLinkCode(): string {
+  const b = crypto.getRandomValues(new Uint8Array(16))
+  return btoa(String.fromCharCode(...b)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
+}
+
+export const linkUrl = (code: string) => `https://t.me/${TELEGRAM_BOT}?start=${code}`
+
+export function parseCommand(text: string): Command {
+  const [head = '', arg] = text.trim().split(/\s+/)
+  // In groups Telegram appends the bot name: /status@stockpitai_bot.
+  const cmd = head.toLowerCase().replace(new RegExp(`@${TELEGRAM_BOT}$`), '')
+  if (cmd === '/start') return arg && isLinkCode(arg) ? { cmd: 'start', code: arg } : { cmd: 'start' }
+  if (cmd === '/status') return { cmd: 'status' }
+  if (cmd === '/receipts') return { cmd: 'receipts' }
+  if (cmd === '/markets') return { cmd: 'markets' }
+  if (cmd === '/help') return { cmd: 'help' }
+  return { cmd: 'unknown' }
+}
+
+export const HELP = [
+  'Stockpit reports what your agent does on Lighter Robinhood.',
+  '',
+  '/status : your agent, its rule and its position now',
+  '/receipts : the latest orders and what Lighter answered',
+  '/markets : stock perps paying the most funding now',
+  '/help : this message',
+  '',
+  'To link this chat, open stockpit app step 6 with your agent running on our server and press "Connect Telegram".',
+  'This bot cannot trade, stop or change your agent. Its key can trade only the markets your wallet locked, and can never withdraw or transfer.',
+].join('\n')
+
+export const NOT_LINKED = 'This chat is not linked to an agent yet. Open the Stockpit app, step 6, and press "Connect Telegram".'
+
+const utc = (ms: number) => new Date(ms).toISOString().slice(0, 16).replace('T', ' ') + ' UTC'
+const day = (unix: number) => new Date(unix * 1000).toISOString().slice(0, 10)
+
+export function statusText(a: ServerAgent, symbol: string, account: TradingAccount | null, readAt: Date): string {
+  return [
+    `Agent for Lighter account #${a.account}: ${a.status === 'running' ? 'running on its own' : 'stopped'}.`,
+    `Rule: ${describeRule(a.rule, symbol)}`,
+    `Key #${a.slot} trades only its locked markets until ${day(a.validUntil)}.`,
+    a.note ? `Last check: ${a.note}` : 'Last check: no data yet.',
+    account
+      ? `Now: ${describePosition(account, a.rule.market, symbol)}, equity $${account.equity.toFixed(2)} (Lighter, ${utc(readAt.getTime())}).`
+      : 'Now: Lighter did not answer, so no position or equity right now.',
+  ].join('\n')
+}
+
+export function receiptText(r: Receipt): string {
+  const lines = [`${r.action} (${utc(r.at)})`, r.reason]
+  for (const s of r.sent) lines.push(`${s.code === 200 ? 'accepted' : `refused ${s.code}`}: ${s.what}${s.message && s.code !== 200 ? ` (${s.message})` : ''}`)
+  if (r.after) lines.push(`After: ${r.after}`)
+  return lines.join('\n')
+}
+
+export const receiptsText = (rs: Receipt[]) => (rs.length ? rs.map(receiptText).join('\n\n') : 'No receipts yet. Nothing has been sent for this agent.')
+
+/** The five stock perps with the largest yearly funding either way, as Lighter shows them now. */
+export function marketsText(markets: StockMarket[], readAt: Date): string {
+  const top = markets
+    .filter((m): m is StockMarket & { fundingAprPct: number } => m.fundingAprPct !== null)
+    .sort((a, b) => Math.abs(b.fundingAprPct) - Math.abs(a.fundingAprPct))
+    .slice(0, 5)
+  if (!top.length) return 'No funding from Lighter yet.'
+  const rows = top.map((m) => `${m.symbol}: ${m.fundingAprPct >= 0 ? '+' : ''}${m.fundingAprPct.toFixed(1)}% a year, ${m.fundingAprPct >= 0 ? 'longs pay shorts' : 'shorts pay longs'}`)
+  return [`Funding now, yearly at the current hourly rate (Lighter, ${utc(readAt.getTime())}):`, ...rows, '', 'A reading, not advice.'].join('\n')
+}
+
+/** The message a linked chat gets when the server sent something or stopped the agent. */
+export const pushReceipt = (r: Receipt) => `Your agent sent orders.\n\n${receiptText(r)}`
+export const pushStopped = (note: string) => `Your agent stopped.\n${note}`
