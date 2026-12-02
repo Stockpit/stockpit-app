@@ -6,11 +6,15 @@
 #   npx wrangler d1 migrations apply stockpit-agent --remote
 #   npx wrangler secret put AGENT_SEAL_KEY                 (32 random bytes, base64; seals the agent keys)
 #   npx wrangler secret put COURIER_SECRET                 (same value as the courier's COURIER_SECRET in Supabase)
+#   npx wrangler secret put TELEGRAM_BOT_TOKEN             (@stockpitai_bot, from BotFather; without it the bot is off)
+#   npx wrangler secret put TELEGRAM_WEBHOOK_SECRET        (random; the same value goes to setWebhook's secret_token)
+# After deploy, point Telegram at the Worker: setWebhook url=https://<agent host>/telegram secret_token=<same secret>
 name = "stockpit-agent"
 main = "src/index.ts"
 compatibility_date = "2026-11-01"
-# Never on *.reinkeep.workers.dev. Route it under the site's domain once stockpit.pro is bought:
-# routes = [{ pattern = "stockpit.pro/api/agent/*", zone_name = "stockpit.pro" }]
+# Never on *.reinkeep.workers.dev: the Pages project "stockpit" reaches this Worker over a service binding
+# (site/wrangler.jsonc, site/functions/api/agent, site/functions/telegram). Once stockpit.pro is bought it can get:
+# routes = [{ pattern = "stockpit.pro/api/agent/*", zone_name = "stockpit.pro" }, { pattern = "stockpit.pro/telegram", zone_name = "stockpit.pro" }]
 workers_dev = false
 
 [vars]
