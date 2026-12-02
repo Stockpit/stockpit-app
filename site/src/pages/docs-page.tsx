@@ -72,6 +72,10 @@ export function DocsPage() {
             The MCP server is <C>{MCP_URL}</C> (streamable HTTP). Pick a way in:
           </p>
           <AgentConnectTabs />
+          <p>
+            Any agent below that takes an MCP server by URL (ChatGPT calls it a connector, Windsurf and Gemini CLI a server
+            URL) gets the same address: <C>{MCP_URL}</C>. No key.
+          </p>
           <WorksWith />
           <p>
             <strong>skills.sh</strong> installs <A href={`${REPO_URL}/blob/main/skills/stockpit/SKILL.md`}>skills/stockpit/SKILL.md</A>, an
