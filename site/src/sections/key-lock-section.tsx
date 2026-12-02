@@ -2,28 +2,28 @@ import { motion } from 'motion/react'
 import { FadeUp } from '@/components/fade-up'
 import { RollText } from '@/components/roll-text'
 import { SectionHeading } from '@/components/section-heading'
-import { PROOF, TEST_ACCOUNT } from '@/data/key-lock-proof'
-import { useLighterAccount } from '@/data/use-lighter-account'
-import { clock } from '@/lib/format-number'
+import { PROOF } from '@/data/key-lock-proof'
 import { EASE_OUT_EXPO } from '@/lib/motion-timing'
 
 const LOCKS: [string, string][] = [
   ['Markets', 'The key trades only the markets you pick, up to 16.'],
-  ['Withdraw', 'Withdrawals and transfers are refused by Lighter with error 71003.'],
+  ['Withdraw', 'Withdrawals and transfers are refused, every time.'],
   ['Expiry', 'The key stops working after at most 180 days.'],
   ['Our limits', 'Largest position, daily loss cap and a stop button, checked when an order is built and again before it is sent.'],
 ]
 
 export function KeyLockSection() {
-  const acct = useLighterAccount(TEST_ACCOUNT)
   return (
     <section id="key-lock" className="section bg-paper">
       <div className="wrap">
         <SectionHeading label="Key lock" title="It can trade." accent="It can't withdraw.">
-          Stockpit never touches your wallet. It trades with a separate Lighter API key, and you lock that key with one
-          signature from your wallet: the markets it may trade and the day it expires. No one holding the key can lift the
-          lock.
+          Runs on Lighter Robinhood. Your money stays in your own account. The agent trades with a separate key that your
+          wallet locks with one signature, to the markets you pick and a date it expires. The exchange refuses any
+          withdrawal or transfer from that key, so not even Stockpit can move your money.
         </SectionHeading>
+        <a href="https://lighter.xyz" className="mt-8 inline-block" rel="noopener noreferrer" target="_blank">
+          <img src="/logos/built-on-lighter.svg" alt="Built on Lighter" width={175} height={48} />
+        </a>
 
         <ul className="big-list">
           {LOCKS.map(([k, v], i) => (
@@ -52,10 +52,14 @@ export function KeyLockSection() {
             </p>
             <p className="mt-6 text-[clamp(26px,2.6vw,40px)] font-semibold leading-[1.1] tracking-[-0.03em]">
               We locked a real key to NVDA, then tried to cancel on every market.{' '}
-              <span className="font-serif font-normal italic accent-text">Lighter said no.</span>
+              <span className="font-serif font-normal italic accent-text">The exchange said no.</span>
             </p>
             <p className="mt-6 text-sm leading-relaxed text-muted">
-              A withdrawal or transfer with the key gets the same refusal. Lighter account #{TEST_ACCOUNT}.
+              A withdrawal or transfer with the key gets the same refusal. Every code is on the{' '}
+              <a className="underline underline-offset-4" href="/security">
+                security page
+              </a>
+              .
             </p>
           </div>
           <div className="lg:col-span-7">
@@ -69,20 +73,6 @@ export function KeyLockSection() {
                 </li>
               ))}
             </ol>
-            <div className="mt-4 font-mono text-[12px] text-muted">
-              {acct.status === 'ready' ? (
-                <p className="num leading-relaxed">
-                  <span className="uppercase tracking-[0.16em] text-accent-deep">Live now</span>
-                  <span className="ml-3 text-ink">
-                    {acct.account.collateralUsdg.toFixed(2)} USDG collateral · {acct.account.openOrders} open orders ·{' '}
-                    {acct.account.openPositions} positions
-                  </span>
-                  <span className="ml-3">read at {clock(acct.account.readAt)}</span>
-                </p>
-              ) : (
-                <p>{acct.status === 'loading' ? 'Reading the account from Lighter…' : 'Lighter could not be reached just now.'}</p>
-              )}
-            </div>
           </div>
         </FadeUp>
       </div>

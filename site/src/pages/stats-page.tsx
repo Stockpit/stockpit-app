@@ -3,7 +3,6 @@ import { useEffect, useState } from 'react'
 import { CustomCursor } from '@/components/custom-cursor'
 import { SectionLabel } from '@/components/section-label'
 import { SplitTextReveal } from '@/components/split-text-reveal'
-import { TEST_ACCOUNT } from '@/data/key-lock-proof'
 import { readStockMarkets, type MarketsRead } from '@/data/lighter-markets'
 import { readPartnerStats, type PartnerStats } from '@/data/lighter-partner-stats'
 import { INTEGRATOR } from '@/lib/integrator'
@@ -99,17 +98,6 @@ export function StatsPage() {
         <section className="sec-block" aria-labelledby="stats-market">
           <h2 id="stats-market" className="setup-title">The market it trades</h2>
           <Market />
-        </section>
-
-        <section className="sec-block" aria-labelledby="stats-own">
-          <h2 id="stats-own" className="setup-title">Our own account</h2>
-          <p className="setup-why">
-            We trade our own rules first, on Lighter account #{TEST_ACCOUNT}.{' '}
-            <a className="underline underline-offset-4" href={`/agent/${TEST_ACCOUNT}`}>
-              See its positions and receipts
-            </a>
-            .
-          </p>
         </section>
       </main>
       <SiteFooter home={false} />

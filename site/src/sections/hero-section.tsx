@@ -73,7 +73,7 @@ export function HeroSection({ board }: { board: MarketsState }) {
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 1, ease: EASE_OUT_EXPO, delay: INTRO_DELAY + 0.9 }}
           >
-            <SectionLabel>AI agent · Lighter Robinhood</SectionLabel>
+            <SectionLabel>AI agent · Stock perps</SectionLabel>
             <p className="hero-rotator" aria-live="polite">
               <span>It trades</span>{' '}
               <span className="hero-rotator-window">
@@ -99,7 +99,7 @@ export function HeroSection({ board }: { board: MarketsState }) {
             transition={{ duration: 1, ease: EASE_OUT_EXPO, delay: INTRO_DELAY + 1.05 }}
           >
             Write your rule in plain words. The agent trades {n > 0 ? `${n} stock perps` : 'stock perps'} day and night,
-            weekends included. <strong>It can open and close positions. Lighter blocks it from withdrawing your money.</strong>
+            weekends included. <strong>It can open and close positions. It can never withdraw your money.</strong>
           </motion.p>
         </div>
 

@@ -9,7 +9,7 @@ const MODES = [
     steps: [
       'The agent spots a setup that matches your rule.',
       'You get the order with its reason, on the web or in Telegram.',
-      'You press Approve. Your browser signs it and sends it to Lighter.',
+      'You press Approve. Your browser signs it and sends it.',
     ],
     key: 'Your browser',
   },
@@ -21,7 +21,7 @@ const MODES = [
       'When your rule fires, it signs and sends the order inside your limits.',
       'You get the receipt. One button stops it.',
     ],
-    key: 'Our server, encrypted, locked by Lighter',
+    key: 'Our server, encrypted and locked',
   },
 ]
 

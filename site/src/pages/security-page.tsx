@@ -4,7 +4,7 @@ import { CustomCursor } from '@/components/custom-cursor'
 import { SectionLabel } from '@/components/section-label'
 import { SplitTextReveal } from '@/components/split-text-reveal'
 import { findAccount, readKeys, type LighterKey } from '@/data/lighter-account'
-import { PROOF, TEST_ACCOUNT } from '@/data/key-lock-proof'
+import { PROOF } from '@/data/key-lock-proof'
 import { useAction } from '@/hooks/use-action'
 import { LIGHTER_TERMS_URL, restrictedNames } from '@/lib/lighter-restricted'
 import { SiteFooter } from '@/sections/site-footer'
@@ -103,7 +103,7 @@ export function SecurityPage() {
         <section className="sec-block" aria-labelledby="sec-proof">
           <h2 id="sec-proof" className="setup-title">Proof on mainnet</h2>
           <p className="setup-why">
-            Our own test on 1 Dec 2026, account #{TEST_ACCOUNT}, with $2 of real USDG. Each line is Lighter's answer.
+            Our own test on Lighter mainnet, 1 Dec 2026. Each line is Lighter's answer. Check any account's keys below.
           </p>
           <ol className="agent-receipts">
             {PROOF.map(([step, answer, ok]) => (
@@ -125,7 +125,7 @@ export function SecurityPage() {
           <form className="setup-row" onSubmit={check}>
             <label className="setup-field is-wide">
               <span>Account number or wallet</span>
-              <input value={input} onChange={(e) => setInput(e.target.value)} placeholder={String(TEST_ACCOUNT)} spellCheck={false} />
+              <input value={input} onChange={(e) => setInput(e.target.value)} placeholder="Account number" spellCheck={false} />
             </label>
             <button type="submit" className="setup-btn is-main" disabled={act.busy || !input.trim()}>
               Read from Lighter
