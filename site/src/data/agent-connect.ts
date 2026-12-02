@@ -54,13 +54,31 @@ curl ${SITE_URL}/api/v1/accounts/56922`,
   },
 ]
 
-/** The agents people use, with their official logos; each links to its setup in /docs. */
-export const WORKS_WITH = [
-  { name: 'Claude Code', logo: '/logos/claude.svg', href: '/docs#docs-connect' },
-  { name: 'Cursor', logo: '/logos/cursor.svg', href: '/docs#docs-connect' },
-  { name: 'Hermes Agent', logo: '/logos/hermes-agent.png', href: '/docs#docs-connect' },
-  { name: 'skills.sh', logo: '/logos/skills-sh.png', href: '/docs#docs-connect' },
+/**
+ * Agents that can use Stockpit today: each one takes a remote MCP server by URL, reads skills.sh skills, or both.
+ * Logos are the official marks (Simple Icons, or the brand's own site or repo). Each links to setup in /docs.
+ */
+const AGENTS: [string, string][] = [
+  ['Claude Code', 'claude.svg'],
+  ['Claude Desktop', 'claude.svg'],
+  ['ChatGPT', 'openai.svg'],
+  ['Codex', 'openai.svg'],
+  ['Cursor', 'cursor.svg'],
+  ['Windsurf', 'windsurf.svg'],
+  ['GitHub Copilot', 'github-copilot.svg'],
+  ['Gemini CLI', 'gemini.svg'],
+  ['Zed', 'zed.svg'],
+  ['Warp', 'warp.svg'],
+  ['JetBrains AI', 'jetbrains.svg'],
+  ['Cline', 'cline.svg'],
+  ['Goose', 'goose.svg'],
+  ['OpenCode', 'opencode.svg'],
+  ['Hermes Agent', 'hermes-agent.png'],
+  ['n8n', 'n8n.svg'],
+  ['skills.sh', 'skills-sh.png'],
 ]
+
+export const WORKS_WITH = AGENTS.map(([name, file]) => ({ name, logo: `/logos/${file}`, href: '/docs#docs-connect' }))
 
 export const TOOLS: [string, string][] = [
   ['list_stock_markets', 'Every stock perp: price, 24h change, volume, open interest, yearly funding.'],
