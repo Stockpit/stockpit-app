@@ -26,7 +26,7 @@ const PREVIEW_MARKET = 'NVDA'
 const day = (unix: number) => new Date(unix * 1000).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })
 const limitsText = (address?: string) => {
   const l = address ? loadLimits(address) : DEFAULT_LIMITS
-  return `$${l.maxPositionUsd.toLocaleString('en-US')} max · ${l.dailyLossPct}% daily loss`
+  return `Positions up to $${l.maxPositionUsd.toLocaleString('en-US')}. No new trades after a ${l.dailyLossPct}% loss in a day.`
 }
 
 const yearPct = (n: number | null) => (n === null ? 'no data yet' : `${n.toFixed(1)}% a year`)
