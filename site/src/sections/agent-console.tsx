@@ -22,6 +22,7 @@ import { describePositions, readAndPropose, readCloseNow, sendApproved, sendClos
 import {
   addReceipt,
   DEFAULT_LIMITS,
+  limitsText,
   loadLimits,
   loadNotNow,
   loadOnServer,
@@ -213,7 +214,7 @@ function AgentIdle({ address, account, nextStep, markets, marketsReadAt, setup }
             </p>
           )}
           <p className="setup-small">
-            Limits: ${idleLimits.maxPositionUsd.toLocaleString('en-US')} largest position, {idleLimits.dailyLossPct}% daily loss.
+            Your limits: {limitsText(idleLimits)}
           </p>
         </Panel>
       </div>
@@ -630,6 +631,7 @@ function AgentLive({ address, agentKey, markets, setup }: Props & { address: str
           board={markets}
           specs={reading?.specs ?? null}
           limits={limits}
+          limitsLine={limitsText(limits)}
           busy={act.busy}
           onSave={saveNewRule}
         />

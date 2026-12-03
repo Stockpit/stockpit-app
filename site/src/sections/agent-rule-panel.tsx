@@ -16,11 +16,13 @@ type Props = {
   /** Fresh specs of the key's markets, for the hard checks (size, leverage cap); null until the first read. */
   specs: MarketSpec[] | null
   limits: Limits
+  /** The limits from setup step 5, in plain words. */
+  limitsLine: string
   busy: boolean
   onSave: (r: CarryRule) => void
 }
 
-export function AgentRulePanel({ rule, keyMarkets, board, specs, limits, busy, onSave }: Props) {
+export function AgentRulePanel({ rule, keyMarkets, board, specs, limits, limitsLine, busy, onSave }: Props) {
   const [draft, setDraft] = useState<CarryRule>(rule)
   const [words, setWords] = useState('')
   const [understood, setUnderstood] = useState<RuleFromWords | null>(null)
@@ -50,6 +52,7 @@ export function AgentRulePanel({ rule, keyMarkets, board, specs, limits, busy, o
 
   return (
     <div className="rule-panel">
+      <p className="setup-small">Your limits, set in setup step 5: {limitsLine}</p>
       <form className="agent-words" onSubmit={readWords}>
         <label className="setup-field">
           <span>Say it in your own words (English or Indonesian)</span>
