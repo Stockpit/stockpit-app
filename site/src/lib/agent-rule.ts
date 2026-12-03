@@ -4,8 +4,8 @@
 // The rule is a funding carry rule (PLAN section 2): Lighter pays funding every hour. When the yearly funding rate is
 // high, longs pay shorts, so a short collects it; when it is very negative, a long collects it.
 
+/** The user's rule. It watches every market the agent key is locked to (owner's decision, 3 Dec 2026: PLAN 13). */
 export type CarryRule = {
-  market: number
   /** Open when the carry the position would collect is at least this, % per year. */
   enterAprPct: number
   /** Close when the carry the open position collects falls under this, % per year. */
@@ -56,24 +56,28 @@ export type OrderPlan = {
   reason: string
 }
 
-export type Proposal = OrderPlan | { kind: 'hold' | 'blocked'; reason: string }
+/** A hold or block names the market it is about when there is one (the open position, or the closest market). */
+export type Proposal = OrderPlan | { kind: 'hold' | 'blocked'; reason: string; market?: number }
 
 /** A market order may fill up to this far from the mark price, or Lighter cancels it. */
 export const SLIPPAGE = 0.01
 
-export const DEFAULT_RULE: Omit<CarryRule, 'market'> = { enterAprPct: 15, exitAprPct: 0, sizeUsd: 10, leverage: 10, stopLossPct: 5 }
+export const DEFAULT_RULE: CarryRule = { enterAprPct: 15, exitAprPct: 0, sizeUsd: 10, leverage: 10, stopLossPct: 5 }
 
 const pct = (n: number) => `${n.toFixed(1)}%`
 
 /** Carry a position on this side collects, % per year. Negative means it pays. */
 export const carryFor = (side: Side, fundingAprPct: number) => (side === 'short' ? fundingAprPct : -fundingAprPct)
 
-export function describeRule(r: CarryRule, symbol: string): string {
-  const what = r.only ? `${r.only} ${symbol}` : `${symbol} position`
+/** The rule in one plain paragraph, for the markets the key is locked to. */
+export function describeRule(r: CarryRule, symbols: string[]): string {
+  const where = symbols.length === 0 ? 'your markets' : symbols.length <= 4 ? symbols.join(', ') : `${symbols.length} markets`
+  const what = r.only ?? 'position'
   const when = r.only ? `when Lighter pays ${r.only}s` : 'on the side Lighter pays'
+  const pick = symbols.length === 1 ? '' : ' on the market that pays most'
   return (
-    `Open a $${r.sizeUsd} ${what} at ${r.leverage}x ${when}, once that pay reaches ` +
-    `${pct(r.enterAprPct)} a year. Close it when the pay falls under ${pct(r.exitAprPct)} a year, ` +
+    `Watch ${where}. Open a $${r.sizeUsd} ${what} at ${r.leverage}x ${when}${pick}, once that pay reaches ` +
+    `${pct(r.enterAprPct)} a year. One position at a time. Close it when the pay falls under ${pct(r.exitAprPct)} a year, ` +
     `or when it is down ${pct(r.stopLossPct)} from entry.`
   )
 }
@@ -85,11 +89,10 @@ export function describeRule(r: CarryRule, symbol: string): string {
 export function carryRuleFrom(v: unknown): { rule: CarryRule } | { error: string } {
   const r = (v && typeof v === 'object' ? v : {}) as Record<string, unknown>
   const nums = ['enterAprPct', 'exitAprPct', 'sizeUsd', 'leverage', 'stopLossPct'] as const
-  if (typeof r.market !== 'number' || !Number.isInteger(r.market) || r.market < 0) return { error: 'rule.market must be a whole number' }
+  // An older client may still send rule.market; the markets now come from the key's lock, so it is ignored.
   for (const k of nums) if (typeof r[k] !== 'number' || !Number.isFinite(r[k])) return { error: `rule.${k} must be a number` }
   if (r.only !== undefined && r.only !== null && r.only !== 'long' && r.only !== 'short') return { error: 'rule.only must be long or short' }
   const rule: CarryRule = {
-    market: r.market,
     enterAprPct: r.enterAprPct as number,
     exitAprPct: r.exitAprPct as number,
     sizeUsd: r.sizeUsd as number,
@@ -100,10 +103,17 @@ export function carryRuleFrom(v: unknown): { rule: CarryRule } | { error: string
   return { rule }
 }
 
+/** Size and leverage against Lighter's minimum, the market's leverage cap and the user's largest position limit. */
+export function orderProblem(sizeUsd: number, leverage: number, m: Pick<MarketSpec, 'minQuote' | 'maxLeverage'>, limits: Limits): string | null {
+  if (!(sizeUsd >= m.minQuote)) return `Size must be at least $${m.minQuote}, Lighter's smallest order.`
+  if (sizeUsd > limits.maxPositionUsd) return `Size is over your largest position limit of $${limits.maxPositionUsd} (step 5).`
+  if (!(leverage >= 1 && leverage <= m.maxLeverage)) return `Leverage must be between 1x and ${m.maxLeverage}x on this market.`
+  return null
+}
+
 export function ruleProblem(r: CarryRule, m: Pick<MarketSpec, 'minQuote' | 'maxLeverage'>, limits: Limits): string | null {
-  if (!(r.sizeUsd >= m.minQuote)) return `Size must be at least $${m.minQuote}, Lighter's smallest order.`
-  if (r.sizeUsd > limits.maxPositionUsd) return `Size is over your largest position limit of $${limits.maxPositionUsd} (step 5).`
-  if (!(r.leverage >= 1 && r.leverage <= m.maxLeverage)) return `Leverage must be between 1x and ${m.maxLeverage}x on this market.`
+  const order = orderProblem(r.sizeUsd, r.leverage, m, limits)
+  if (order) return order
   if (!(r.enterAprPct > 0)) return 'The open level must be above 0% a year.'
   if (!(r.exitAprPct < r.enterAprPct)) return 'The close level must be under the open level.'
   if (!(r.stopLossPct > 0 && r.stopLossPct < 100)) return 'The stop must be between 0% and 100%.'
@@ -150,8 +160,17 @@ export function waitReason(rule: CarryRule, apr: number): string {
   return `Funding is ${pct(apr)} a year. Waiting for ${wait}.`
 }
 
+/** The rule against every market the key may trade: the first problem, with the market it is on, or null. */
+export function ruleProblemAcross(r: CarryRule, specs: MarketSpec[], limits: Limits): string | null {
+  for (const m of specs) {
+    const p = ruleProblem(r, m, limits)
+    if (p) return `${m.symbol}: ${p}`
+  }
+  return null
+}
+
+/** One market: what the rule does there, given its position (or none). */
 export function propose(rule: CarryRule, limits: Limits, m: MarketSpec, position: PositionView | null, account: AccountView): Proposal {
-  if (m.id !== rule.market) return { kind: 'blocked', reason: 'Market data is for a different market than the rule.' }
   if (!(m.mark > 0)) return { kind: 'hold', reason: `No ${m.symbol} price from Lighter yet.` }
   if (m.fundingAprPct === null) return { kind: 'hold', reason: `No ${m.symbol} funding rate from Lighter yet.` }
   const apr = m.fundingAprPct
@@ -174,28 +193,133 @@ export function propose(rule: CarryRule, limits: Limits, m: MarketSpec, position
 
   const problem = ruleProblem(rule, m, limits)
   if (problem) return { kind: 'blocked', reason: problem }
+  return sizedOpen(side, rule.sizeUsd, rule.leverage, limits, m, account, `Funding is ${pct(apr)} a year, so a ${side} collects ${pct(carryFor(side, apr))}. Your open level is ${pct(rule.enterAprPct)}.`)
+}
+
+/** An open order of this size and leverage, after the daily loss limit, the size rounding and the margin check. */
+function sizedOpen(side: Side, sizeUsd: number, leverage: number, limits: Limits, m: MarketSpec, account: AccountView, reason: string): Proposal {
   const floor = account.dayStartEquity * (1 - limits.dailyLossPct / 100)
   if (account.dayStartEquity > 0 && account.equity < floor)
     return { kind: 'blocked', reason: `Today's loss passed your ${pct(limits.dailyLossPct)} limit. No new positions until tomorrow (UTC).` }
 
   // Round the size up so $10 stays at or above Lighter's $10 minimum, but never past the largest-position limit.
   const scale = 10 ** m.sizeDecimals
-  let baseInt = Math.ceil((rule.sizeUsd / m.mark) * scale)
+  let baseInt = Math.ceil((sizeUsd / m.mark) * scale)
   const capped = (baseInt / scale) * m.mark > limits.maxPositionUsd
   if (capped) baseInt = Math.floor((limits.maxPositionUsd / m.mark) * scale)
-  const plan = order('open', side, baseInt, m, rule.leverage, `Funding is ${pct(apr)} a year, so a ${side} collects ${pct(carryFor(side, apr))}. Your open level is ${pct(rule.enterAprPct)}.`)
+  const plan = order('open', side, baseInt, m, leverage, reason)
   if (plan.base < m.minBase || plan.notionalUsd < m.minQuote)
     return {
       kind: 'blocked',
       reason: capped
         ? `Your largest position limit of $${limits.maxPositionUsd} buys only ${plan.base} ${m.symbol}, under Lighter's $${m.minQuote} minimum. Raise the limit in step 5 a little.`
-        : `$${rule.sizeUsd} buys ${plan.base} ${m.symbol}, under Lighter's minimum order. Raise the size a little.`,
+        : `$${sizeUsd} buys ${plan.base} ${m.symbol}, under Lighter's minimum order. Raise the size a little.`,
     }
   // Margin at the higher of mark and worst fill price (a short's worst price is under the mark), rounded up to the cent.
-  const margin = Math.ceil(((plan.base * Math.max(m.mark, plan.worstPrice)) / rule.leverage) * 100) / 100
+  const margin = Math.ceil(((plan.base * Math.max(m.mark, plan.worstPrice)) / leverage) * 100) / 100
   if (margin > account.available)
-    return { kind: 'blocked', reason: `Needs $${margin.toFixed(2)} margin at ${rule.leverage}x; $${account.available.toFixed(2)} is free on Lighter.` }
+    return { kind: 'blocked', reason: `Needs $${margin.toFixed(2)} margin at ${leverage}x; $${account.available.toFixed(2)} is free on Lighter.` }
   return plan
+}
+
+// ---------- many markets: the key's whole lock, one position at a time (PLAN 13: decisions 6 and 7, PLAN 14: 3) ----------
+
+/** "Not now" on a proposal: the same market and side is not proposed again for an hour, or until its pay dips under the open level. */
+export type NotNow = { market: number; side: Side; at: number }
+export const NOT_NOW_MS = 60 * 60 * 1000
+
+/** The "Not now" entries still in force: younger than an hour, and the market still pays that side past the open level. */
+export function activeNotNow(list: NotNow[], rule: CarryRule, specs: MarketSpec[], now: number): NotNow[] {
+  return list.filter((n) => {
+    if (now - n.at >= NOT_NOW_MS) return false
+    const m = specs.find((s) => s.id === n.market)
+    // Without a fresh rate there is nothing to say the opportunity ended, so the entry stays.
+    return !m || m.fundingAprPct === null || entrySide(rule, m.fundingAprPct) === n.side
+  })
+}
+
+const isOpen = (p: PositionView | undefined): p is PositionView => !!p && p.base !== 0
+
+/**
+ * The agent over every market the key may trade. Every position in those markets is the agent's to manage (Lighter does
+ * not say who opened it). While any is open: close it when the rule says so, otherwise hold, and open nothing new. With
+ * none open: open on the market whose side pays most past the open level, skipping what the user put on "Not now".
+ */
+export function proposeAcross(
+  rule: CarryRule,
+  limits: Limits,
+  specs: MarketSpec[],
+  positions: Map<number, PositionView>,
+  account: AccountView,
+  notNow: NotNow[] = [],
+): Proposal {
+  const ranked = specs
+    .flatMap((m) => {
+      const side = m.fundingAprPct === null || !(m.mark > 0) ? null : entrySide(rule, m.fundingAprPct)
+      return side ? [{ m, side, carry: carryFor(side, m.fundingAprPct as number) }] : []
+    })
+    .sort((a, b) => b.carry - a.carry)
+
+  const open = specs.filter((m) => isOpen(positions.get(m.id)))
+  if (open.length) {
+    const held = open.map((m) => ({ m, p: propose(rule, limits, m, positions.get(m.id) ?? null, account) }))
+    const close = held.find((x) => 'side' in x.p)
+    if (close) return close.p
+    const h = { m: held[0].m, reason: held[0].p.reason }
+    const other = ranked.find((c) => !open.includes(c.m))
+    const passed = other ? ` ${other.m.symbol} pays ${other.side}s ${pct(other.carry)} a year, but it is one position at a time, so the agent keeps ${h.m.symbol} until your close rule.` : ''
+    const more = open.length > 1 ? ` ${open.length - 1} more open position${open.length > 2 ? 's' : ''} in your markets ${open.length > 2 ? 'are' : 'is'} watched the same way.` : ''
+    return { kind: 'hold', reason: `${h.reason}${passed}${more}`, market: h.m.id }
+  }
+
+  const skipped = (c: { m: MarketSpec; side: Side }) => notNow.some((n) => n.market === c.m.id && n.side === c.side)
+  const best = ranked.find((c) => !skipped(c))
+  if (best) {
+    const p = propose(rule, limits, best.m, null, account)
+    return 'side' in p ? p : { ...p, market: best.m.id }
+  }
+
+  const skippedNote = ranked.length ? ` ${ranked.length} market${ranked.length === 1 ? '' : 's'} past it ${ranked.length === 1 ? 'is' : 'are'} on Not now.` : ''
+  const funded = specs.filter((m): m is MarketSpec & { fundingAprPct: number } => m.fundingAprPct !== null)
+  if (!funded.length) return { kind: 'hold', reason: 'No funding rates from Lighter yet.' }
+  const closest = funded
+    .map((m) => {
+      const side: Side = rule.only ?? (m.fundingAprPct >= 0 ? 'short' : 'long')
+      return { m, side, carry: carryFor(side, m.fundingAprPct) }
+    })
+    .filter((c) => !ranked.some((r) => r.m.id === c.m.id))
+    .sort((a, b) => b.carry - a.carry)[0]
+  if (!closest) return { kind: 'hold', reason: `Nothing to open right now.${skippedNote}` }
+  return {
+    kind: 'hold',
+    reason: `No market pays past your ${pct(rule.enterAprPct)} open level. Closest: ${closest.m.symbol}, where ${closest.side}s collect ${pct(closest.carry)} a year.${skippedNote}`,
+    market: closest.m.id,
+  }
+}
+
+/**
+ * "Your own order" from the ticket: the user's market, side, size and leverage, through the same hard limits as the
+ * agent (largest position, daily loss, margin, Lighter's minimum) and one position at a time.
+ */
+export function ownOrder(
+  side: Side,
+  sizeUsd: number,
+  leverage: number,
+  limits: Limits,
+  m: MarketSpec,
+  specs: MarketSpec[],
+  positions: Map<number, PositionView>,
+  account: AccountView,
+): Proposal {
+  if (!specs.some((s) => s.id === m.id)) return { kind: 'blocked', reason: `${m.symbol} is not one of the markets your agent key is locked to.`, market: m.id }
+  const open = specs.find((s) => isOpen(positions.get(s.id)))
+  if (open) return { kind: 'blocked', reason: `One position at a time: close the ${open.symbol} position first.`, market: open.id }
+  if (!(m.mark > 0)) return { kind: 'hold', reason: `No ${m.symbol} price from Lighter yet.`, market: m.id }
+  const problem = orderProblem(sizeUsd, leverage, m, limits)
+  if (problem) return { kind: 'blocked', reason: problem, market: m.id }
+  const pay = m.fundingAprPct === null ? 'no funding rate from Lighter yet' : `${side}s ${carryFor(side, m.fundingAprPct) >= 0 ? 'collect' : 'pay'} ${pct(Math.abs(carryFor(side, m.fundingAprPct)))} a year`
+  const p = sizedOpen(side, sizeUsd, leverage, limits, m, account, `Your own order. On ${m.symbol} ${pay}.`)
+  return 'side' in p ? p : { ...p, market: m.id }
 }
 
 /**
@@ -203,5 +327,5 @@ export function propose(rule: CarryRule, limits: Limits, m: MarketSpec, position
  * action on the same side and not bigger than what the user approved.
  */
 export function stillValid(approved: OrderPlan, fresh: Proposal): fresh is OrderPlan {
-  return fresh.kind === approved.kind && 'side' in fresh && fresh.side === approved.side && fresh.baseInt <= approved.baseInt
+  return fresh.kind === approved.kind && 'side' in fresh && fresh.market === approved.market && fresh.side === approved.side && fresh.baseInt <= approved.baseInt
 }

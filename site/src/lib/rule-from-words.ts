@@ -7,7 +7,8 @@ import type { CarryRule } from '@/lib/agent-rule'
 
 export type MarketName = { id: number; symbol: string }
 
-export type RuleFromWords = { rule: CarryRule; heard: string[]; assumed: string[] }
+/** `marketNote`: set when the words name a market, since the markets come from the agent key, not the rule. */
+export type RuleFromWords = { rule: CarryRule; heard: string[]; assumed: string[]; marketNote: string | null }
 
 const STOP_WORDS = /\b(stop|stoploss|rugi|loss|cut)\b/
 const CLOSE_WORDS = /\b(close|tutup|exit|keluar|jual\s+balik)\b/
@@ -41,11 +42,9 @@ export function ruleFromWords(text: string, markets: MarketName[], current: Carr
   const said = new Set<keyof CarryRule>()
 
   const market = findMarket(text, markets)
-  if (market) {
-    rule.market = market.id
-    said.add('market')
-    heard.push(`Market ${market.symbol}`)
-  }
+  const marketNote = market
+    ? `The agent watches every market your key is locked to, so naming ${market.symbol} does not limit it. To trade only ${market.symbol}, lock only ${market.symbol} in step 3.`
+    : null
 
   const lower = text.toLowerCase()
   const short = /\bshort\b/.test(lower)
@@ -88,14 +87,12 @@ export function ruleFromWords(text: string, markets: MarketName[], current: Carr
     }
   }
 
-  const name = markets.find((m) => m.id === rule.market)?.symbol ?? `#${rule.market}`
   const assumed: string[] = []
-  if (!said.has('market')) assumed.push(`Market ${name}`)
   if (!said.has('only')) assumed.push(current.only ? `${current.only} only` : 'Either side')
   if (!said.has('enterAprPct')) assumed.push(`Open at ${rule.enterAprPct}% a year`)
   if (!said.has('exitAprPct')) assumed.push(`Close under ${rule.exitAprPct}% a year`)
   if (!said.has('sizeUsd')) assumed.push(`Size $${rule.sizeUsd}`)
   if (!said.has('leverage')) assumed.push(`Leverage ${rule.leverage}x`)
   if (!said.has('stopLossPct')) assumed.push(`Stop at a loss of ${rule.stopLossPct}%`)
-  return { rule, heard, assumed }
+  return { rule, heard, assumed, marketNote }
 }

@@ -84,9 +84,9 @@ export const recentReceipts = (db: D1Database, account: number, limit = 20) =>
 
 // Telegram. A code lives 15 minutes and works once; making a new one drops the account's older codes.
 
-export const putLinkCode = (db: D1Database, code: string, account: number, expires: number) =>
+export const putLinkCode = (db: D1Database, code: string, account: number, expires: number, now: number) =>
   db.batch([
-    db.prepare('DELETE FROM telegram_links WHERE account = ? OR expires < ?').bind(account, Date.now()),
+    db.prepare('DELETE FROM telegram_links WHERE account = ? OR expires < ?').bind(account, now),
     db.prepare('INSERT INTO telegram_links (code, account, expires) VALUES (?, ?, ?)').bind(code, account, expires),
   ])
 

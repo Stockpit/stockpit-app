@@ -1,4 +1,4 @@
-import { DEFAULT_RULE, type CarryRule, type Limits } from '@/lib/agent-rule'
+import { DEFAULT_RULE, type CarryRule, type Limits, type NotNow } from '@/lib/agent-rule'
 import type { Receipt } from '@/lib/agent-run'
 
 // What "Ask first" keeps in this browser, one set per wallet: limits (step 5), the rule, whether the agent is stopped,
@@ -30,11 +30,16 @@ function write(what: string, wallet: string, value: unknown) {
 export const loadLimits = (wallet: string): Limits => ({ ...DEFAULT_LIMITS, ...read<Partial<Limits>>('limits', wallet) })
 export const saveLimits = (wallet: string, l: Limits) => write('limits', wallet, l)
 
-export const loadRule = (wallet: string, market: number): CarryRule => {
-  const saved = read<CarryRule>('rule', wallet)
-  return saved && saved.market === market ? { ...DEFAULT_RULE, ...saved } : { ...DEFAULT_RULE, market }
+/** The saved rule. A rule saved before 3 Dec 2026 also holds a single `market`; markets now come from the key, so it is dropped. */
+export const loadRule = (wallet: string): CarryRule => {
+  const { market: _old, ...saved } = read<CarryRule & { market?: number }>('rule', wallet) ?? {}
+  return { ...DEFAULT_RULE, ...saved }
 }
 export const saveRule = (wallet: string, r: CarryRule) => write('rule', wallet, r)
+
+/** Proposals the user answered "Not now"; old entries are dropped when read against fresh numbers (activeNotNow). */
+export const loadNotNow = (wallet: string): NotNow[] => read<NotNow[]>('notNow', wallet) ?? []
+export const saveNotNow = (wallet: string, list: NotNow[]) => write('notNow', wallet, list)
 
 /** True after the agent key was handed to the "Run on its own" server; the browser then stops proposing. */
 export const loadOnServer = (wallet: string) => read<boolean>('onServer', wallet) === true

@@ -9,24 +9,24 @@ const markets = [
   { id: 16, symbol: 'TSLA' },
   { id: 1, symbol: 'SPY' },
 ]
-const current: CarryRule = { ...DEFAULT_RULE, market: 1 }
+const current: CarryRule = DEFAULT_RULE
 
 test('PLAN example, Indonesian', () => {
   const r = ruleFromWords('short NVDA kalau carry di atas 15%/tahun, maksimal $500, stop kalau rugi 5%', markets, current)
-  assert.deepEqual(r.rule, { ...current, market: 15, only: 'short', enterAprPct: 15, sizeUsd: 500, stopLossPct: 5 })
-  assert.deepEqual(r.heard, ['Market NVDA', 'Short only', 'Open at 15% a year', 'Size $500', 'Stop at a loss of 5%'])
+  assert.deepEqual(r.rule, { ...current, only: 'short', enterAprPct: 15, sizeUsd: 500, stopLossPct: 5 })
+  assert.match(r.marketNote ?? '', /naming NVDA does not limit it\. To trade only NVDA, lock only NVDA in step 3/)
+  assert.deepEqual(r.heard, ['Short only', 'Open at 15% a year', 'Size $500', 'Stop at a loss of 5%'])
   assert.deepEqual(r.assumed, ['Close under 0% a year', 'Leverage 10x'])
 })
 
 test('English, every field, negative funding for a long', () => {
   const r = ruleFromWords('Long TSLA when funding is below -20% a year, $50 at 5x, close under 2%, stop loss 8%', markets, current)
-  assert.deepEqual(r.rule, { market: 16, only: 'long', enterAprPct: 20, exitAprPct: 2, sizeUsd: 50, leverage: 5, stopLossPct: 8 })
+  assert.deepEqual(r.rule, { only: 'long', enterAprPct: 20, exitAprPct: 2, sizeUsd: 50, leverage: 5, stopLossPct: 8 })
   assert.deepEqual(r.assumed, [])
 })
 
 test('Indonesian words for size and leverage, decimal comma, no side', () => {
   const r = ruleFromWords('buka SPY kalau funding 15,5% setahun, leverage 3, ukuran 100 dolar, tutup kalau di bawah 1%', markets, current)
-  assert.equal(r.rule.market, 1)
   assert.equal(r.rule.enterAprPct, 15.5)
   assert.equal(r.rule.leverage, 3)
   assert.equal(r.rule.sizeUsd, 100)
@@ -35,12 +35,12 @@ test('Indonesian words for size and leverage, decimal comma, no side', () => {
   assert.ok(r.assumed.includes('Either side'))
 })
 
-test('thousands and an unknown market keep the current market', () => {
+test('thousands, and a market outside the key gives no market note', () => {
   const r = ruleFromWords('AAPL at $1,000 and 2x', markets, current)
-  assert.equal(r.rule.market, 1, 'AAPL is not one of the key markets')
   assert.equal(r.rule.sizeUsd, 1000)
   assert.equal(r.rule.leverage, 2)
-  assert.ok(r.assumed.includes('Market SPY'))
+  assert.equal(r.marketNote, null, 'AAPL is not one of the key markets')
+  assert.ok(!('market' in r.rule), 'markets come from the key, never the rule')
 })
 
 test('"long" and "short" together name no side', () => {
@@ -53,4 +53,5 @@ test('words that say nothing change nothing', () => {
   const r = ruleFromWords('hello', markets, current)
   assert.deepEqual(r.rule, current)
   assert.deepEqual(r.heard, [])
+  assert.equal(r.marketNote, null)
 })

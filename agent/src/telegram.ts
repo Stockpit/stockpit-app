@@ -1,7 +1,7 @@
 import type { StockMarket } from '@/data/lighter-markets'
 import type { TradingAccount } from '@/data/lighter-trading'
 import { describeRule } from '@/lib/agent-rule'
-import { describePosition, type Receipt, type ServerAgent } from '@/lib/agent-run'
+import { describePositions, type Receipt, type ServerAgent } from '@/lib/agent-run'
 
 // @stockpitai_bot: commands and the words it sends. Pure, so tests cover every reply without Telegram or Lighter.
 // A chat is linked to one agent only through a one-time code the site makes for the key's owner (POST
@@ -58,14 +58,14 @@ export const NOT_LINKED = 'This chat is not linked to an agent yet. Open the Sto
 const utc = (ms: number) => new Date(ms).toISOString().slice(0, 16).replace('T', ' ') + ' UTC'
 const day = (unix: number) => new Date(unix * 1000).toISOString().slice(0, 10)
 
-export function statusText(a: ServerAgent, symbol: string, account: TradingAccount | null, readAt: Date): string {
+export function statusText(a: ServerAgent, markets: { id: number; symbol: string }[], account: TradingAccount | null, readAt: Date): string {
   return [
     `Agent for Lighter account #${a.account}: ${a.status === 'running' ? 'running on its own' : 'stopped'}.`,
-    `Rule: ${describeRule(a.rule, symbol)}`,
+    `Rule: ${describeRule(a.rule, markets.map((m) => m.symbol))}`,
     `Key #${a.slot} trades only its locked markets until ${day(a.validUntil)}.`,
     a.note ? `Last check: ${a.note}` : 'Last check: no data yet.',
     account
-      ? `Now: ${describePosition(account, a.rule.market, symbol)}, equity $${account.equity.toFixed(2)} (Lighter, ${utc(readAt.getTime())}).`
+      ? `Now: ${describePositions(account, markets)}, equity $${account.equity.toFixed(2)} (Lighter, ${utc(readAt.getTime())}).`
       : 'Now: Lighter did not answer, so no position or equity right now.',
   ].join('\n')
 }

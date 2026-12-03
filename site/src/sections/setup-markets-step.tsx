@@ -29,7 +29,7 @@ export function SetupMarketsStep({ state, markets, picked, onPick, days, onDays 
     <SetupStep
       n={3}
       title="Pick its markets"
-      why={`The key will trade only these, up to ${MAX_KEY_MARKETS}. Anything else is refused by Lighter.`}
+      why={`The key will trade only these, up to ${MAX_KEY_MARKETS}. Anything else is refused by Lighter. The agent watches all of them and treats every position in them as its own, so lock only markets you let the agent manage.`}
       state={state}
     >
       <div className="setup-row">
