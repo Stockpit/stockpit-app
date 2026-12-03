@@ -38,7 +38,7 @@ Rules can be typed in plain words (English or Indonesian) and are read without a
 `site/src/lib/rule-from-words.ts`; the user checks the filled fields before saving.
 
 Fees: 0.01% of each trade as a Lighter integrator fee to account #56922 (`site/src/lib/integrator.ts`). The user
-approves it once in step 4 while the new key is still unlocked, and the account moves to Lighter's Plus tier (Lighter
+approves it once in the Key & start step while the new key is still unlocked, and the account moves to Lighter's Plus tier (Lighter
 charges 0.015% there). Our own account #56922 pays none.
 
 `/mcp` is a read-only MCP server with the same three reads as `/api/v1`. No tool can trade or move money.

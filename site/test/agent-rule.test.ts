@@ -4,7 +4,8 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
-import { toMarketSpec, toTradingAccount } from '../src/data/lighter-trading.ts'
+import { toMarketSpec } from '../src/data/lighter-markets.ts'
+import { toTradingAccount } from '../src/data/lighter-trading.ts'
 import { DEFAULT_RULE, describeRule, entrySide, propose, waitReason, ruleProblem, stillValid, type CarryRule, type OrderPlan } from '../src/lib/agent-rule.ts'
 import { LIGHTER_CHAIN_ID } from '../src/lib/lighter-chain.ts'
 
@@ -58,7 +59,8 @@ test('funding −20% (changed): long, buy no higher than mark + 1%', () => {
 test('5x on the real $2 is refused: $10 needs about $2 margin', () => {
   const p = propose({ ...rule, leverage: 5 }, limits, withFunding(20), null, view)
   assert.equal(p.kind, 'blocked')
-  assert.match(p.reason, /Needs \$2\.01 margin at 5x; \$2\.00 is free/, '0.0631 x $158.64 / 5 = $2.002, at mark, not the lower sell price')
+  assert.match(p.reason, /Needs \$2\.01 margin at 5x, but \$2\.00 is free/, '0.0631 x $158.64 / 5 = $2.002, at mark, not the lower sell price')
+  assert.equal('needsUsd' in p && p.needsUsd, 0.01, 'the page offers Add USDG for the missing cent')
 })
 
 test('5x long on the real $2 is refused too: a buy is checked at its higher worst price', () => {
@@ -95,6 +97,18 @@ test('open short (changed) while funding turns negative: close on carry', () => 
   const p = asPlan(propose(rule, limits, withFunding(-1), shortPos(0.05), view))
   assert.equal(p.kind, 'close')
   assert.match(p.reason, /collects -1\.0% a year, under your close level of 0\.0%/)
+})
+
+test('no funding rate from Lighter: the stop still closes a position past it', () => {
+  const p = asPlan(propose(rule, limits, { ...spec, fundingAprPct: null }, shortPos(-0.61), view))
+  assert.equal(p.kind, 'close')
+  assert.match(p.reason, /Down 6\.1% from entry/)
+})
+
+test('no funding rate from Lighter, under the stop: hold, and say only the stop is checked', () => {
+  const p = propose(rule, limits, { ...spec, fundingAprPct: null }, shortPos(-0.1), view)
+  assert.equal(p.kind, 'hold')
+  assert.match(p.reason, /only your stop is checked/)
 })
 
 test('open short (changed), funding still high, small loss: hold', () => {

@@ -250,7 +250,7 @@ async function route(req: Request, env: Env): Promise<Response> {
     return agentState(env, row.account)
   }
   if (path === '/api/agent/resume') {
-    if (row.valid_until <= now / 1000) throw new KeyCheckError('The key has expired. Lock it again in step 4 and hand it over again.')
+    if (row.valid_until <= now / 1000) throw new KeyCheckError('The key has expired. Lock it again in the Key & start step and hand it over again.')
     await setStatus(env.DB, row.account, 'running', 'Started again by you.', now)
     return agentState(env, row.account)
   }
@@ -274,7 +274,7 @@ async function tick(env: Env, row: AgentRow) {
   const now = Date.now()
   try {
     if (row.valid_until <= now / 1000) {
-      const note = 'The key expired, so the agent stopped. Lock it again in step 4 and hand it over again.'
+      const note = 'The key expired, so the agent stopped. Lock it again in the Key & start step and hand it over again.'
       await setStatus(env.DB, row.account, 'stopped', note, now)
       await tell(env, row.chat_id, pushStopped(note))
       return

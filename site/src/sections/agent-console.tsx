@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { AgentLogView, useAgentLog } from '@/components/agent-loop-log'
 import { AgentCycle, AgentHeadline, MarketLedger, noteSteps, ReadingGuide, useNoteLog, type CycleStep } from '@/components/agent-watch'
 import { StepNote } from '@/components/setup-step'
@@ -8,25 +8,33 @@ import type { StockMarket } from '@/data/lighter-markets'
 import { useMarketNote } from '@/data/market-note'
 import { useAction } from '@/hooks/use-action'
 import type { SavedAgentKey } from '@/lib/agent-key-store'
-import { DEFAULT_RULE, describeRule, ruleProblemAcross, skippedMarkets, type CarryRule, type NotNow, type OrderPlan, type Side } from '@/lib/agent-rule'
+import {
+  DEFAULT_RULE,
+  describeRule,
+  ruleProblemAcross,
+  skippedMarkets,
+  type CarryRule,
+  type Limits,
+  type NotNow,
+  type OrderPlan,
+  type Side,
+} from '@/lib/agent-rule'
 import { describePositions, readAndPropose, readCloseNow, sendApproved, sendCloseNow, stopAll, type Reading, type Receipt } from '@/lib/agent-run'
 import {
   addReceipt,
-  DEFAULT_LIMITS,
   limitsText,
   loadLimits,
   loadNotNow,
   loadOnServer,
   loadReceipts,
-  loadRule,
   loadStopped,
   saveNotNow,
   saveOnServer,
-  saveRule,
   saveStopped,
 } from '@/lib/agent-store'
 import { browserAgentRuntime } from '@/lib/browser-agent-runtime'
 import { usd } from '@/lib/format-number'
+import { staleNote } from '@/lib/stale-read'
 import { scanMarkets, type Scan } from '@/lib/market-scan'
 import { positionFacts } from '@/lib/position-facts'
 import { AgentActionBar } from '@/sections/agent-action-bar'
@@ -37,6 +45,7 @@ import { AgentResults } from '@/sections/agent-results'
 import { AgentRulePanel } from '@/sections/agent-rule-panel'
 import { AgentHandOver, AgentServerPanel, TelegramLogo } from '@/sections/agent-server-panel'
 import { serverStatus } from '@/data/agent-server'
+import { AgentMoneyCard } from '@/sections/agent-money-card'
 import { AgentWithdraw } from '@/sections/agent-withdraw'
 
 type Props = {
@@ -46,13 +55,25 @@ type Props = {
   /** When the market board's latest read came back from Lighter. */
   marketsReadAt: Date | null
   account: LighterAccount | null | undefined
-  nextStep: string | null
+  /** Why the account could not be read, while Lighter does not answer. */
+  accountError: string | null
+  /** The wallet is connected and on Robinhood Chain, so it can sign a deposit. */
+  ready: boolean
+  /** Opens the page's Add USDG panel. */
+  onAddFunds: () => void
+  /** The user's rule (saved per wallet, the default until they change it); the page owns it so setup and agent share one. */
+  rule: CarryRule
+  onSaveRule: (r: CarryRule) => void
+  /** Saves the limits; the page owns them like the rule. */
+  onSaveLimits: (l: Limits) => void
   /** The setup strip, shown under the action bar. */
   setup: ReactNode
 }
 
 /** How often the open page reads Lighter again for a new proposal. */
 const READ_EVERY_MS = 60_000
+/** In plain words; the browser's own error ("Failed to fetch") goes to the log only. */
+const NOT_ANSWERING = 'Lighter is not answering. The agent tries again every minute.'
 /** The market board refreshes this often; the preview reads along with it. */
 const BOARD_EVERY_MS = 30_000
 
@@ -61,16 +82,24 @@ const sidePlural = (s: Side) => (s === 'long' ? 'longs' : 'shorts')
 const capital = (t: string) => t.charAt(0).toUpperCase() + t.slice(1)
 
 // /app as one dashboard (owner's decision, 3 Dec 2026, PLAN 14): the action bar on top (bottom on phones), the setup
-// strip, then the agent on the left and the markets on the right, and below them the results, receipts and withdraw.
-// Before the key is locked it runs as a preview with the default rule; after, "Ask first" reads Lighter while this page is
+// strip, then the agent on the left and the markets on the right, and below them the results and receipts. Money in and
+// out sits on the bar's Money line.
+// Before the key is locked it runs as a preview with the user's rule (the default until they change it); after, "Ask first" reads Lighter while this page is
 // open and nothing is sent until the user approves in the order ticket.
 export function AgentConsole(props: Props) {
-  return props.address && props.agentKey ? <AgentLive {...props} address={props.address} agentKey={props.agentKey} /> : <AgentIdle {...props} />
+  // Keyed by wallet: another wallet is another agent, so its saved state is read fresh at mount.
+  return props.address && props.agentKey ? (
+    <AgentLive key={props.address} {...props} address={props.address} agentKey={props.agentKey} />
+  ) : (
+    <AgentIdle {...props} />
+  )
 }
 
-/** What the default rule makes of one scan, in the words the headline, the steps and the log all use. */
-function previewDecision(scan: Scan) {
-  const r = DEFAULT_RULE
+/** "Holding. …" for the bar, unless the reason already starts with that word (3 Dec 2026: "Holding. Holding the short."). */
+const withLabel = (label: string, reason: string) => (reason.startsWith(label) ? reason : `${label}. ${reason}`)
+
+/** What the rule makes of one scan, in the words the headline, the steps and the log all use. */
+function previewDecision(r: CarryRule, scan: Scan) {
   const open = scan.opening[0]
   const best = scan.best
   if (open?.side && open.carryPct !== null)
@@ -93,17 +122,18 @@ function previewDecision(scan: Scan) {
 }
 
 /**
- * Before setup: the default rule held against every stock perp from the market board, every 30 seconds, so the agent
- * is visible at work from the first second. It decides with the same entrySide as the real agent (scanMarkets), has no
+ * Before setup: under the setup strip, the user's rule (the default until changed) held against every stock perp from the
+ * market board, every 30 seconds, so the agent is visible at work from the first second. It decides with the same entrySide as the real agent (scanMarkets), has no
  * account and sends nothing.
  */
-function AgentIdle({ address, account, nextStep, markets, marketsReadAt, setup }: Props) {
+function AgentIdle({ address, account, accountError, ready, onAddFunds, markets, marketsReadAt, rule, setup }: Props) {
   const { lines, add } = useAgentLog()
+  const [withdrawOpen, setWithdrawOpen] = useState(false)
   const [lastAt, setLastAt] = useState<number | null>(null)
-  const scan = useMemo(() => scanMarkets(DEFAULT_RULE, markets), [markets])
-  const decision = previewDecision(scan)
-  const r = DEFAULT_RULE
-  const idleLimits = address ? loadLimits(address) : DEFAULT_LIMITS
+  const r = rule
+  const isDefault = JSON.stringify(rule) === JSON.stringify(DEFAULT_RULE)
+  const scan = useMemo(() => scanMarkets(rule, markets), [rule, markets])
+  const decision = previewDecision(rule, scan)
   const note = useMarketNote()
   useNoteLog(note, add)
 
@@ -129,7 +159,7 @@ function AgentIdle({ address, account, nextStep, markets, marketsReadAt, setup }
     {
       label: 'Rule check',
       at: marketsReadAt ?? undefined,
-      text: `Default rule: open $${r.sizeUsd} at ${r.leverage}x on the side Lighter pays, once that pay reaches ${r.enterAprPct}% a year. ${scan.opening.length} of ${scan.rows.length} reached it.`,
+      text: `${isDefault ? 'Default rule' : 'Your rule'}: open $${r.sizeUsd} at ${r.leverage}x on the side Lighter pays, once that pay reaches ${r.enterAprPct}% a year. ${scan.opening.length} of ${scan.rows.length} reached it.`,
     },
     {
       label: 'Decision',
@@ -144,22 +174,22 @@ function AgentIdle({ address, account, nextStep, markets, marketsReadAt, setup }
 
   return (
     <>
-      <AgentActionBar
-        status="Not running · preview"
-        tone="idle"
-        now={nextStep ? `Finish setup to start it. Next: ${nextStep}.` : 'Finish setup to start it.'}
-        rule={{ text: `Default until you set yours. ${describeRule(r, [])}` }}
-        mode={{ text: 'Ask first once set up: nothing is sent until you approve it. Run on its own can be picked after setup.' }}
+      {/* The money card stays in sight during setup too (owner, 3 Dec 2026): add or take out USDG at any time. */}
+      <AgentMoneyCard
+        connected={Boolean(address)}
+        ready={ready}
+        money={account && { index: account.index, free: account.available, total: account.collateral }}
+        readAt={null}
+        lighterDown={accountError !== null}
+        onAdd={onAddFunds}
+        onWithdraw={() => setWithdrawOpen(true)}
       />
       {setup}
       <div className="dash-grid">
         <div className="dash-left">
           <Panel title="Agent · preview">
             <AgentHeadline>{markets.length ? decision.headline : 'Reading every stock perp on Lighter…'}</AgentHeadline>
-            <p className="setup-small">
-              A preview with the default rule, live from Lighter, before you set anything up. It has no account and sends nothing. Your own rule and markets
-              come in setup.
-            </p>
+            <PreviewFacts count={scan.rows.length} />
             <AgentCycle title="Latest pass" steps={steps} nextReadAt={lastAt === null ? null : lastAt + BOARD_EVERY_MS} />
             <ReadingGuide />
             <div className="watch-history">
@@ -171,60 +201,43 @@ function AgentIdle({ address, account, nextStep, markets, marketsReadAt, setup }
         <aside className="dash-right" aria-label="Markets">
           <Panel title={`Markets · ${scan.rows.length} stock perps`}>
             <MarketLedger scan={scan} enterAprPct={r.enterAprPct} readAt={marketsReadAt} top={12} />
+            <p className="setup-small">Every stock perp on Lighter, live. After setup this list shows only the markets your key is locked to.</p>
           </Panel>
         </aside>
       </div>
-      <div className="dash-bottom">
-        <Panel title="Your account">
-          {account ? (
-            <dl className="setup-facts is-two">
-              <div>
-                <dt>Collateral</dt>
-                <dd className="num">{usd(account.collateral)}</dd>
-              </div>
-              <div>
-                <dt>Free margin</dt>
-                <dd className="num">{usd(account.available)}</dd>
-              </div>
-              <div>
-                <dt>Open positions</dt>
-                <dd className="num">{account.positions}</dd>
-              </div>
-              <div>
-                <dt>Open orders</dt>
-                <dd className="num">{account.openOrders}</dd>
-              </div>
-            </dl>
-          ) : (
-            <p className="console-empty">
-              {account === null
-                ? 'No Lighter account for this wallet yet. Your first deposit opens one.'
-                : address
-                  ? 'Reading Lighter…'
-                  : 'Connect a wallet to see it.'}
-            </p>
-          )}
-          <p className="setup-small">Your limits: {limitsText(idleLimits)}</p>
-        </Panel>
-      </div>
+      <SidePanel open={withdrawOpen} title="Withdraw" onClose={() => setWithdrawOpen(false)}>
+        <AgentWithdraw free={account?.available ?? null} total={account?.collateral ?? null} readAt={null} />
+      </SidePanel>
     </>
   )
 }
 
 /** Which side panel is open: the order ticket (the agent's proposal or a Close now), the rule editor, or the mode. */
-type Open = { kind: 'ticket' } | { kind: 'close'; plan: OrderPlan; readAt: Date } | { kind: 'rule' } | { kind: 'mode' } | null
+type Open = { kind: 'ticket' } | { kind: 'close'; plan: OrderPlan; readAt: Date } | { kind: 'rule' } | { kind: 'mode' } | { kind: 'withdraw' } | null
 
-function AgentLive({ address, agentKey, markets, setup }: Props & { address: string; agentKey: SavedAgentKey }) {
+function AgentLive({
+  address,
+  agentKey,
+  markets,
+  account,
+  ready,
+  onAddFunds,
+  rule,
+  onSaveRule,
+  onSaveLimits,
+  setup,
+}: Props & { address: string; agentKey: SavedAgentKey }) {
   const name = (id: number) => markets.find((m) => m.id === id)?.symbol ?? `#${id}`
   const symbols = agentKey.markets.map(name)
-  const [notNow, setNotNow] = useState<NotNow[]>([])
-  const [rule, setRule] = useState<CarryRule | null>(null)
+  // Saved state is read at mount, not in an effect after it: that effect changed `read` and fired extra passes at once
+  // (3 Dec 2026: the pass log showed each pass three times), and a stopped agent read once before it knew it was stopped.
+  const [notNow, setNotNow] = useState<NotNow[]>(() => loadNotNow(address))
   const [reading, setReading] = useState<Reading | null>(null)
   const [readError, setReadError] = useState<string | null>(null)
-  const [stopped, setStopped] = useState(false)
+  const [stopped, setStopped] = useState(() => loadStopped(address))
   const [armStop, setArmStop] = useState(false)
-  const [receipts, setReceipts] = useState<Receipt[]>([])
-  const [onServer, setOnServer] = useState(false)
+  const [receipts, setReceipts] = useState<Receipt[]>(() => loadReceipts(address))
+  const [onServer, setOnServer] = useState(() => loadOnServer(address))
   const [lastRead, setLastRead] = useState<number | null>(null)
   const [open, setOpen] = useState<Open>(null)
   const [telegram, setTelegram] = useState<boolean | null>(null)
@@ -232,15 +245,6 @@ function AgentLive({ address, agentKey, markets, setup }: Props & { address: str
   const { lines, add } = useAgentLog()
   const note = useMarketNote()
   useNoteLog(note, add)
-
-  useEffect(() => {
-    if (!address) return
-    setRule(loadRule(address))
-    setNotNow(loadNotNow(address))
-    setStopped(loadStopped(address))
-    setOnServer(loadOnServer(address))
-    setReceipts(loadReceipts(address))
-  }, [address])
 
   const read = useCallback(async () => {
     if (!address || !agentKey || !rule) return
@@ -283,11 +287,20 @@ function AgentLive({ address, agentKey, markets, setup }: Props & { address: str
   useEffect(() => {
     if (stopped) return
     void read()
-    const t = window.setInterval(() => {
-      if (document.visibilityState === 'visible') void read()
-    }, READ_EVERY_MS)
+    // Also in a background tab (owner, 3 Dec 2026: the page stays open for hours behind other tabs). Browsers slow hidden
+    // tabs' timers to about once a minute, the same pace as here.
+    const t = window.setInterval(() => void read(), READ_EVERY_MS)
     return () => window.clearInterval(t)
   }, [read, stopped])
+
+  // A deposit changes the page's account read; read Lighter again now instead of waiting up to a minute.
+  const collateral = account?.collateral
+  const seenCollateral = useRef(collateral)
+  useEffect(() => {
+    if (seenCollateral.current === collateral) return
+    seenCollateral.current = collateral
+    void read()
+  }, [collateral, read])
 
   // While the server runs the agent, the bar says whether a Telegram chat follows it. Read again when a panel closes,
   // since connecting Telegram happens in the server panel.
@@ -307,20 +320,39 @@ function AgentLive({ address, agentKey, markets, setup }: Props & { address: str
   const keyScan = useMemo(
     () =>
       scanMarkets(
-        rule ?? DEFAULT_RULE,
+        rule,
         markets.filter((m) => agentKey.markets.includes(m.id)),
       ),
     [rule, markets, keyIds],
   )
 
-  if (!rule) return <AgentActionBar status="Loading" tone="idle" now="Reading your saved rule…" rule={{ text: '…' }} mode={{ text: '…' }} />
-
   const spec = reading?.spec
   const limits = loadLimits(address)
   const proposal = reading?.proposal
+  // A margin block says how much is missing; the bar's main button becomes Add USDG with that amount.
+  const needsUsd = proposal && 'needsUsd' in proposal ? proposal.needsUsd : undefined
   const order = proposal && 'side' in proposal ? proposal : null
   const record = (r: Receipt) => setReceipts(addReceipt(address, r))
   const close = () => setOpen(null)
+
+  // In "Ask first" this page is the agent: closing it stops the proposals, closes included. The browser asks before it
+  // closes, and the tab title says when an order waits for approval, so a background tab still gets noticed.
+  const askFirstRunning = !onServer && !stopped
+  useEffect(() => {
+    if (!askFirstRunning) return
+    const warn = (e: BeforeUnloadEvent) => e.preventDefault()
+    window.addEventListener('beforeunload', warn)
+    return () => window.removeEventListener('beforeunload', warn)
+  }, [askFirstRunning])
+  const waiting = askFirstRunning && order ? `Approve? ${order.kind} ${order.side} ${order.symbol}` : null
+  useEffect(() => {
+    if (!waiting) return
+    const before = document.title
+    document.title = `${waiting} · Stockpit`
+    return () => {
+      document.title = before
+    }
+  }, [waiting])
 
   // The open position, if any, from the same read (the agent holds at most one; a hand-made second one shows in the log).
   const held = reading?.specs.find((m) => (reading.account.positions.get(m.id)?.base ?? 0) !== 0)
@@ -395,12 +427,13 @@ function AgentLive({ address, agentKey, markets, setup }: Props & { address: str
   }
 
   const saveNewRule = (r: CarryRule) => {
-    saveRule(address, r)
-    setRule(r)
+    onSaveRule(r)
     setReading(null)
     add('ok', `rule saved · ${describeRule(r, symbols)}`)
     close()
   }
+
+  const stale = staleNote(readError, reading?.readAt)
 
   // The latest pass, step by step, from the same reading the bar shows.
   const at = reading?.readAt
@@ -410,25 +443,27 @@ function AgentLive({ address, agentKey, markets, setup }: Props & { address: str
         text: 'Checking again with fresh reads, then signing with the agent key and sending to Lighter.',
         tone: 'act',
       }
-    : order
-      ? {
-          label: 'Decision',
-          at,
-          text: `Proposes: ${order.kind} ${order.side} ${order.base} ${order.symbol} ≈ ${usd(order.notionalUsd)}${order.kind === 'open' ? ` at ${order.leverage}x` : ''}. Waiting for you in the order ticket.`,
-          tone: 'act',
-        }
-      : proposal
+    : stale
+      ? { label: 'Decision', text: stale, tone: 'warn' }
+      : order
         ? {
             label: 'Decision',
             at,
-            text: `${proposal.kind === 'blocked' ? 'Blocked' : 'Hold'}. ${proposal.reason}`,
-            tone: proposal.kind === 'blocked' ? 'warn' : 'hold',
+            text: `Proposes: ${order.kind} ${order.side} ${order.base} ${order.symbol} ≈ ${usd(order.notionalUsd)}${order.kind === 'open' ? ` at ${order.leverage}x` : ''}. Waiting for you in the order ticket.`,
+            tone: 'act',
           }
-        : {
-            label: 'Decision',
-            text: readError ? `Could not read Lighter: ${readError}` : 'Waiting for the first read.',
-            tone: readError ? 'warn' : 'hold',
-          }
+        : proposal
+          ? {
+              label: 'Decision',
+              at,
+              text: `${proposal.kind === 'blocked' ? 'Blocked' : 'Hold'}. ${proposal.reason}`,
+              tone: proposal.kind === 'blocked' ? 'warn' : 'hold',
+            }
+          : {
+              label: 'Decision',
+              text: readError ? NOT_ANSWERING : 'Waiting for the first read.',
+              tone: readError ? 'warn' : 'hold',
+            }
   const liveSteps: CycleStep[] = [
     {
       label: 'Read markets',
@@ -459,18 +494,20 @@ function AgentLive({ address, agentKey, markets, setup }: Props & { address: str
           : 'Reading Lighter…'
 
   const barNow = onServer
-    ? 'Running on our server. It sends orders without asking; its receipts are in the server panel.'
+    ? 'Running on our server. It sends orders without asking. Its receipts are in the server panel.'
     : stopped
       ? 'Stopped. No proposals until you start it again.'
       : act.busy
         ? (act.note ?? 'Working…')
-        : order
-          ? `Proposes: ${order.kind} ${order.side} ${order.symbol} ≈ ${usd(order.notionalUsd)}${order.kind === 'open' ? ` at ${order.leverage}x` : ''}.`
-          : proposal
-            ? `${proposal.kind === 'blocked' ? 'Blocked' : 'Holding'}. ${proposal.reason}`
-            : readError
-              ? `Could not read Lighter: ${readError}`
-              : 'Reading Lighter…'
+        : stale
+          ? stale
+          : order
+            ? `Proposes: ${order.kind} ${order.side} ${order.symbol} ≈ ${usd(order.notionalUsd)}${order.kind === 'open' ? ` at ${order.leverage}x` : ''}.`
+            : proposal
+              ? withLabel(proposal.kind === 'blocked' ? 'Blocked' : 'Holding', proposal.reason)
+              : readError
+                ? NOT_ANSWERING
+                : 'Reading Lighter…'
 
   const barActions = onServer ? (
     <button type="button" className="setup-btn" onClick={() => setOpen({ kind: 'mode' })}>
@@ -485,6 +522,11 @@ function AgentLive({ address, agentKey, markets, setup }: Props & { address: str
       {order && (
         <button type="button" className="setup-btn is-main" disabled={act.busy} onClick={() => setOpen({ kind: 'ticket' })}>
           Review
+        </button>
+      )}
+      {needsUsd && (
+        <button type="button" className="setup-btn is-main" disabled={act.busy || !ready} onClick={onAddFunds}>
+          Add USDG ({usd(needsUsd)} more)
         </button>
       )}
       <button type="button" className={`setup-btn agent-stop ${armStop ? 'is-armed' : ''}`} disabled={act.busy} onClick={stop} onBlur={() => setArmStop(false)}>
@@ -530,16 +572,29 @@ function AgentLive({ address, agentKey, markets, setup }: Props & { address: str
         }
         rule={{
           text: describeRule(rule, symbols),
-          action: onServer ? undefined : { label: 'Edit rule', onClick: () => setOpen({ kind: 'rule' }) },
+          actions: onServer ? [] : [{ label: 'Edit rule', onClick: () => setOpen({ kind: 'rule' }) }],
         }}
         mode={{
           text: onServer
             ? 'Run on its own: our server sends orders every minute, also with this page closed. It still cannot withdraw.'
-            : 'Ask first: this page reads Lighter every minute while open, and nothing is sent until you approve it.',
-          action: { label: onServer ? 'Manage' : 'Change', onClick: () => setOpen({ kind: 'mode' }) },
+            : 'Ask first: runs only while this page is open (behind other tabs is fine). Close it and the agent stops. Nothing is sent until you approve.',
+          actions: [{ label: onServer ? 'Manage' : 'Change', onClick: () => setOpen({ kind: 'mode' }) }],
         }}
       />
       <StepNote note={act.busy ? null : act.note} error={act.error} />
+      <AgentMoneyCard
+        connected
+        ready={ready}
+        money={
+          reading
+            ? { index: agentKey.account, free: reading.account.available, total: reading.account.equity }
+            : account && { index: account.index, free: account.available, total: account.collateral }
+        }
+        readAt={reading?.readAt ?? null}
+        lighterDown={readError !== null}
+        onAdd={onAddFunds}
+        onWithdraw={() => setOpen({ kind: 'withdraw' })}
+      />
       {setup}
 
       <div className="dash-grid">
@@ -550,7 +605,7 @@ function AgentLive({ address, agentKey, markets, setup }: Props & { address: str
           <Panel title="Agent">
             <AgentHeadline>{headline}</AgentHeadline>
             <AgentCycle
-              title={onServer ? 'This page reads along; our server acts on your rule' : stopped ? 'Stopped' : 'Latest pass'}
+              title={onServer ? 'Our server acts on your rule, this page reads along' : stopped ? 'Stopped' : 'Latest pass'}
               steps={liveSteps}
               nextReadAt={stopped || lastRead === null ? null : lastRead + READ_EVERY_MS}
             />
@@ -581,15 +636,7 @@ function AgentLive({ address, agentKey, markets, setup }: Props & { address: str
       </div>
 
       <div className="dash-bottom">
-        <AgentResults
-          accountIndex={agentKey.account}
-          since={agentKey.createdAt}
-          account={reading?.account ?? null}
-          markets={agentKey.markets}
-          readAt={reading?.readAt ?? null}
-          receipts={receipts}
-        />
-        <AgentWithdraw account={reading?.account ?? null} readAt={reading?.readAt ?? null} />
+        <AgentResults accountIndex={agentKey.account} since={agentKey.createdAt} markets={agentKey.markets} receipts={receipts} />
       </div>
 
       <SidePanel open={open?.kind === 'ticket'} title="Order ticket" onClose={close}>
@@ -599,6 +646,7 @@ function AgentLive({ address, agentKey, markets, setup }: Props & { address: str
             source="agent"
             account={agentKey.account}
             stopLossPct={rule.stopLossPct}
+            freeUsd={reading?.account.available ?? null}
             readAt={reading?.readAt ?? null}
             busy={act.busy}
             onApprove={() => void approve()}
@@ -616,6 +664,10 @@ function AgentLive({ address, agentKey, markets, setup }: Props & { address: str
                   close()
                   void read()
                 }}
+                onAddFunds={() => {
+                  close()
+                  onAddFunds()
+                }}
               />
             }
           />
@@ -631,11 +683,20 @@ function AgentLive({ address, agentKey, markets, setup }: Props & { address: str
             source="close-now"
             account={agentKey.account}
             stopLossPct={rule.stopLossPct}
+            freeUsd={reading?.account.available ?? null}
             readAt={open.readAt}
             busy={act.busy}
             onApprove={() => void confirmCloseNow(open.plan)}
           />
         )}
+      </SidePanel>
+
+      <SidePanel open={open?.kind === 'withdraw'} title="Withdraw" onClose={close}>
+        <AgentWithdraw
+          free={reading?.account.available ?? account?.available ?? null}
+          total={reading?.account.equity ?? account?.collateral ?? null}
+          readAt={reading?.readAt ?? null}
+        />
       </SidePanel>
 
       <SidePanel open={open?.kind === 'rule'} title="Edit rule" onClose={close}>
@@ -648,6 +709,7 @@ function AgentLive({ address, agentKey, markets, setup }: Props & { address: str
           limitsLine={limitsText(limits)}
           busy={act.busy}
           onSave={saveNewRule}
+          onSaveLimits={onSaveLimits}
         />
       </SidePanel>
 
@@ -683,6 +745,31 @@ function AgentLive({ address, agentKey, markets, setup }: Props & { address: str
         )}
       </SidePanel>
     </>
+  )
+}
+
+/**
+ * What in the preview is already real and what setup changes (owner's request, 3 Dec 2026: people must see the preview
+ * is live data, not a placeholder, and that it becomes theirs once the wallet and key are in).
+ */
+function PreviewFacts({ count }: { count: number }) {
+  return (
+    <dl className="preview-facts">
+      <div>
+        <dt>Live now</dt>
+        <dd>
+          Real prices and funding from Lighter for {count || 'every'} stock perps, read every 30 seconds. The agent runs your rule (Rule & limits step) on them.
+          It has no account yet, so it sends nothing.
+        </dd>
+      </div>
+      <div>
+        <dt>After setup</dt>
+        <dd>
+          Your markets (Markets step) replace this list, the rule stays yours to change any time (Edit rule), and your account, positions and results show here
+          (Key & start step). From then on it proposes real orders, and nothing is sent until you approve.
+        </dd>
+      </div>
+    </dl>
   )
 }
 

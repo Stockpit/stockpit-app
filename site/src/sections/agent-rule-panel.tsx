@@ -1,35 +1,62 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import type { StockMarket } from '@/data/lighter-markets'
 import { describeRule, ruleProblemAcross, skippedMarkets, type CarryRule, type Limits, type MarketSpec, type Side } from '@/lib/agent-rule'
 import { scanMarkets } from '@/lib/market-scan'
-import { ruleFromWords, type RuleFromWords } from '@/lib/rule-from-words'
+import { ruleFromWords, WORDS_EXAMPLE, type RuleFromWords } from '@/lib/rule-from-words'
 
 // Edit rule (owner's decision, 3 Dec 2026, PLAN 14.7): words on top, numbers below, and a live preview of what the draft
-// would do on the latest market read, before anything is saved.
+// would do on the latest market read, before anything is saved. In setup it also holds the limits and saves as the user
+// types (owner, 3 Dec 2026: one place to edit, no jumping between steps and panels).
 
 type Props = {
   rule: CarryRule
-  /** The markets the key is locked to, with their symbols. */
+  /** The markets the key is locked to, with their symbols; before the key exists, the ones picked in setup. */
   keyMarkets: { id: number; symbol: string }[]
+  /** False before the key is locked: the markets are only picked, not locked yet. Defaults to true. */
+  locked?: boolean
   /** The latest board read: every stock perp with its funding rate. */
   board: StockMarket[]
   /** Fresh specs of the key's markets, for the hard checks (size, leverage cap); null until the first read. */
   specs: MarketSpec[] | null
   limits: Limits
-  /** The limits from setup step 5, in plain words. */
+  /** The limits in plain words, shown when they are not edited here. */
   limitsLine: string
   busy: boolean
   onSave: (r: CarryRule) => void
+  /** When given, the limits are edited here too and saved with the rule. */
+  onSaveLimits?: (l: Limits) => void
+  /** Save each valid change as it is typed, with no Save button (setup, before the agent runs). */
+  autoSave?: boolean
 }
 
-export function AgentRulePanel({ rule, keyMarkets, board, specs, limits, limitsLine, busy, onSave }: Props) {
+/** Lighter's smallest order is $10, so a smaller largest position could never trade. */
+const limitsValid = (l: Limits) => l.maxPositionUsd >= 10 && l.dailyLossPct > 0 && l.dailyLossPct <= 100
+
+export function AgentRulePanel({ rule, keyMarkets, locked = true, board, specs, limits, limitsLine, busy, onSave, onSaveLimits, autoSave }: Props) {
   const [draft, setDraft] = useState<CarryRule>(rule)
   const [words, setWords] = useState('')
   const [understood, setUnderstood] = useState<RuleFromWords | null>(null)
   const symbols = keyMarkets.map((m) => m.symbol)
-  const changed = JSON.stringify(draft) !== JSON.stringify(rule)
-  const problem = specs ? ruleProblemAcross(draft, specs, limits) : null
-  const skips = specs ? skippedMarkets(draft, specs, limits) : []
+  const [draftLimits, setDraftLimits] = useState<Limits>(limits)
+  const editLimits = Boolean(onSaveLimits)
+  const limitsChanged = editLimits && JSON.stringify(draftLimits) !== JSON.stringify(limits)
+  const changed = JSON.stringify(draft) !== JSON.stringify(rule) || limitsChanged
+  const problem = !limitsValid(draftLimits)
+    ? "Largest position must be at least $10 (Lighter's smallest order), and the day's loss between 1 and 100%."
+    : specs
+      ? ruleProblemAcross(draft, specs, draftLimits)
+      : null
+  const skips = specs ? skippedMarkets(draft, specs, draftLimits) : []
+  const save = () => {
+    onSave(draft)
+    if (limitsChanged) onSaveLimits?.(draftLimits)
+  }
+
+  // In setup every valid change is kept at once; a draft with a problem waits until it is fixed.
+  useEffect(() => {
+    if (autoSave && changed && !problem) save()
+    // save reads the same draft and limits; running on those two is enough.
+  }, [autoSave, draft, draftLimits])
 
   // Two scans of at most a few dozen markets per keystroke: cheap, so no memo.
   const mine = scanMarkets(
@@ -52,16 +79,11 @@ export function AgentRulePanel({ rule, keyMarkets, board, specs, limits, limitsL
 
   return (
     <div className="rule-panel">
-      <p className="setup-small">Your limits, set in setup step 5: {limitsLine}</p>
+      {!editLimits && <p className="setup-small">Your limits: {limitsLine}</p>}
       <form className="agent-words" onSubmit={readWords}>
         <label className="setup-field">
-          <span>Say it in your own words (English or Indonesian)</span>
-          <textarea
-            rows={3}
-            value={words}
-            placeholder="short kalau funding di atas 15% setahun, maksimal $50, stop kalau rugi 5%"
-            onChange={(e) => setWords(e.target.value)}
-          />
+          <span>Say it in your own words</span>
+          <textarea rows={3} value={words} placeholder={WORDS_EXAMPLE} onChange={(e) => setWords(e.target.value)} />
         </label>
         <button type="submit" className="setup-btn" disabled={!words.trim()}>
           Fill the rule from these words
@@ -90,9 +112,25 @@ export function AgentRulePanel({ rule, keyMarkets, board, specs, limits, limitsL
         <NumberField label="Size, $" value={draft.sizeUsd} onChange={setField('sizeUsd')} />
         <NumberField label="Leverage, x" value={draft.leverage} onChange={setField('leverage')} />
         <NumberField label="Stop at a loss of, %" value={draft.stopLossPct} onChange={setField('stopLossPct')} />
+        {editLimits && (
+          <>
+            <NumberField
+              label="Largest position, $"
+              value={draftLimits.maxPositionUsd}
+              onChange={(e) => setDraftLimits({ ...draftLimits, maxPositionUsd: Number(e.target.value) })}
+            />
+            <NumberField
+              label="No new trades after a day's loss of, %"
+              value={draftLimits.dailyLossPct}
+              onChange={(e) => setDraftLimits({ ...draftLimits, dailyLossPct: Number(e.target.value) })}
+            />
+          </>
+        )}
       </fieldset>
       <p className="setup-small">
-        Markets: the {symbols.length} your key is locked to ({symbols.join(', ')}). To change them, pick markets in setup step 3 and lock a new key.
+        {locked
+          ? `Markets: the ${symbols.length} your key is locked to (${symbols.join(', ')}). To change them, pick markets in the Markets step of setup and lock a new key.`
+          : `Markets: the ${symbols.length} you picked in the Markets step (${symbols.join(', ') || 'none yet'}), not locked yet. Change them there.`}
       </p>
 
       <div className="rule-preview" aria-live="polite">
@@ -116,16 +154,29 @@ export function AgentRulePanel({ rule, keyMarkets, board, specs, limits, limitsL
         </p>
       )}
 
-      <div className="setup-row">
-        <button type="button" className="setup-btn is-main" disabled={!changed || Boolean(problem) || busy} onClick={() => onSave(draft)}>
-          Save rule
-        </button>
-        {changed && (
-          <button type="button" className="setup-link" onClick={() => setDraft(rule)}>
-            Undo changes
+      {autoSave ? (
+        <p className="setup-note" role="status">
+          {problem ? 'Not saved until this is fixed.' : 'Saved in this browser as you type.'}
+        </p>
+      ) : (
+        <div className="setup-row">
+          <button type="button" className="setup-btn is-main" disabled={!changed || Boolean(problem) || busy} onClick={save}>
+            {editLimits ? 'Save rule and limits' : 'Save rule'}
           </button>
-        )}
-      </div>
+          {changed && (
+            <button
+              type="button"
+              className="setup-link"
+              onClick={() => {
+                setDraft(rule)
+                setDraftLimits(limits)
+              }}
+            >
+              Undo changes
+            </button>
+          )}
+        </div>
+      )}
     </div>
   )
 }

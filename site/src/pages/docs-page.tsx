@@ -84,7 +84,7 @@ export function DocsPage() {
           </p>
           <Code>{`npx skills add ${REPO} --skill stockpit -g -a claude-code -a cursor -a codex -a hermes-agent`}</Code>
           <p className="text-muted">
-            The skills.sh CLI needs Node 22.20 or newer. <C>-g</C> installs into your home folder; without it the skill goes
+            The skills.sh CLI needs Node 22.20 or newer. <C>-g</C> installs into your home folder. Without it the skill goes
             into the current project. The skill tells your agent which call answers which question and what each number means.
           </p>
         </Block>

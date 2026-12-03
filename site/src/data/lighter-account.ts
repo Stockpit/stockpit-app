@@ -8,26 +8,43 @@ export type LighterAccount = { index: number; collateral: number; available: num
 
 async function getJson<T>(path: string): Promise<T> {
   const r = await fetch(LIGHTER_API + path)
-  return (await r.json()) as T
+  // Lighter's own answers are JSON, also its errors (21100 "account not found"). Anything else, like the plain
+  // "404 page not found" it gave while down on 3 Dec 2026, means no answer: thrown, never read as "no account".
+  try {
+    return (await r.json()) as T
+  } catch {
+    throw new Error(`Lighter is not answering (HTTP ${r.status}).`)
+  }
 }
 
 type RawSub = { index: number; account_type: number; collateral: string; available_balance: string; pending_order_count: number; total_order_count?: number }
+type RawFull = { accounts?: { collateral?: string; available_balance?: string; positions?: { position: string }[] }[] }
+
+/** The wallet's main account from the lookup by address (the first deposit creates it). */
+export const mainSub = (subs: RawSub[]) => subs.find((a) => a.account_type === 0) ?? subs[0]
+
+/**
+ * One account from both reads. The lookup by address leaves available_balance empty (seen 3 Dec 2026: "" for #56922 while
+ * /account said "2.000000"), so money figures come from /account, the same read the agent trades on.
+ */
+export function toLighterAccount(main: RawSub, full: RawFull): LighterAccount {
+  const a = full.accounts?.[0]
+  return {
+    index: main.index,
+    collateral: Number(a?.collateral ?? main.collateral),
+    available: Number(a?.available_balance ?? main.available_balance),
+    openOrders: main.pending_order_count ?? 0,
+    positions: (a?.positions ?? []).filter((p) => Number(p.position) !== 0).length,
+  }
+}
 
 /** The main Lighter account for a wallet, or null when it has none yet (its first deposit creates it). */
 export async function findAccount(l1Address: string): Promise<LighterAccount | null> {
   const j = await getJson<{ code: number; sub_accounts?: RawSub[] }>(`/accountsByL1Address?l1_address=${l1Address}`)
   if (j.code === 21100) return null // "account not found"
-  const subs = j.sub_accounts ?? []
-  const main = subs.find((a) => a.account_type === 0) ?? subs[0]
+  const main = mainSub(j.sub_accounts ?? [])
   if (!main) return null
-  const full = await getJson<{ accounts?: { positions?: { position: string }[] }[] }>(`/account?by=index&value=${main.index}`)
-  return {
-    index: main.index,
-    collateral: Number(main.collateral),
-    available: Number(main.available_balance),
-    openOrders: main.pending_order_count ?? 0,
-    positions: (full.accounts?.[0]?.positions ?? []).filter((p) => Number(p.position) !== 0).length,
-  }
+  return toLighterAccount(main, await getJson<RawFull>(`/account?by=index&value=${main.index}`))
 }
 
 export type LighterKey = { slot: number; publicKey: string; nonce: number }

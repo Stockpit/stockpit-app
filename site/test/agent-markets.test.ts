@@ -6,7 +6,8 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
-import { toMarketSpec, toTradingAccount } from '../src/data/lighter-trading.ts'
+import { toMarketSpec } from '../src/data/lighter-markets.ts'
+import { toTradingAccount } from '../src/data/lighter-trading.ts'
 import {
   activeNotNow,
   DEFAULT_RULE,

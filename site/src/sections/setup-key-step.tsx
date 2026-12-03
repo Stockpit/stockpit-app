@@ -23,7 +23,7 @@ type Props = {
 
 const date = (unix: number) => new Date(unix * 1000).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })
 
-// Step 4: a new Lighter API key made in this browser, registered with one wallet signature, then locked with a second
+// Step 4, the last: a new Lighter API key made in this browser, registered with one wallet signature, then locked with a second
 // one to the picked markets and an expiry. The lock is signed by the wallet, so whoever holds the key cannot loosen it:
 // Lighter refuses withdrawals, transfers and any market outside the list (error 71003).
 export function SetupKeyStep({ state, address, account, picked, days, markets, saved, onSaved }: Props) {
@@ -33,6 +33,9 @@ export function SetupKeyStep({ state, address, account, picked, days, markets, s
   const locked = saved !== null && saved.validUntil > Date.now() / 1000
   // Before the account is known, show the fee everyone else pays; our own account pays none.
   const fee = account ? integratorFor(account.index) : INTEGRATOR
+  // What the next signature locks the key to, said before the wallet asks (the wallet's own text is hard to read).
+  const same = (a: number[], b: number[]) => [...a].sort().join() === [...b].sort().join()
+  const willLock = picked.length > 0 && !(locked && saved && same(picked, saved.markets))
 
   const lock = async (key: SavedAgentKey, say: (s: string) => void) => {
     if (!address) throw new Error('Connect a wallet first.')
@@ -65,8 +68,8 @@ export function SetupKeyStep({ state, address, account, picked, days, markets, s
 
   const create = () =>
     act.run(async (say) => {
-      if (!address || !account) throw new Error('Fund your Lighter account first.')
-      if (picked.length === 0) throw new Error('Pick at least one market in step 3.')
+      if (!address || !account) throw new Error('Add USDG in the Wallet & USDG step first: the first deposit opens your Lighter account.')
+      if (picked.length === 0) throw new Error('Pick at least one market in the Markets step.')
       say("Loading Lighter's signer (7.7 MB, only the first time)…")
       await loadSigner()
 
@@ -121,7 +124,7 @@ export function SetupKeyStep({ state, address, account, picked, days, markets, s
   }
 
   return (
-    <SetupStep n={4} title="Create and lock the agent key" why={`A separate trading key, kept in this browser. Locked by your wallet: it can trade, it can't withdraw.${fee ? ` Fee: ${feePct(fee.takerFee)} per trade to Stockpit, plus ${feePct(LIGHTER_PLUS_FEE)} to Lighter.` : ''}`} state={state}>
+    <SetupStep n={4} title="Lock the agent key and start" why={`A separate trading key, kept in this browser. Locked by your wallet: it can trade, it can't withdraw.${fee ? ` Fee: ${feePct(fee.takerFee)} per trade to Stockpit, plus ${feePct(LIGHTER_PLUS_FEE)} to Lighter.` : ''}`} state={state}>
       {saved && (
         <dl className="setup-facts">
           <div>
@@ -149,6 +152,12 @@ export function SetupKeyStep({ state, address, account, picked, days, markets, s
           moves to the Plus tier.
         </p>
       )}
+      {willLock && (
+        <p className="setup-why">
+          {locked ? 'Lock again to change it to' : 'The key will be locked to'} {picked.length} market{picked.length === 1 ? '' : 's'}: {names(picked)}. Change
+          them in the Markets step.
+        </p>
+      )}
       <div className="setup-row">
         {!saved && (
           <button type="button" className="setup-btn is-main" disabled={act.busy || picked.length === 0} onClick={() => void create()}>
@@ -157,7 +166,7 @@ export function SetupKeyStep({ state, address, account, picked, days, markets, s
         )}
         {saved && (
           <button type="button" className={`setup-btn ${locked ? '' : 'is-main'}`} disabled={act.busy || picked.length === 0} onClick={() => void relock()}>
-            {locked ? 'Lock again with step 3 markets' : 'Lock the key'}
+            {locked ? 'Lock again with the picked markets' : 'Lock the key'}
           </button>
         )}
         {saved && (
@@ -174,7 +183,7 @@ export function SetupKeyStep({ state, address, account, picked, days, markets, s
       <StepNote note={checked ?? act.note} error={act.error} />
       <p className="setup-small">
         {fee ? 'You sign three times: to add the key, to approve the fee, and to lock it.' : 'You sign twice: once to add the key to your Lighter account, once to lock it.'} Forgetting it here only removes
-        this browser's copy; the locked key on Lighter stays harmless and expires on its date.
+        this browser's copy. The locked key on Lighter stays harmless and expires on its date.
       </p>
     </SetupStep>
   )

@@ -119,8 +119,8 @@ export function SecurityPage() {
         <section className="sec-block" aria-labelledby="sec-check">
           <h2 id="sec-check" className="setup-title">Check any account</h2>
           <p className="setup-why">
-            Lighter shows which keys an account has to anyone. The lock on a key is shown only to someone holding it; in
-            /app, step 4 has "Check on Lighter" for yours.
+            Lighter shows which keys an account has to anyone. The lock on a key is shown only to someone holding it. In
+            /app, the Key & start step has "Check on Lighter" for yours.
           </p>
           <form className="setup-row" onSubmit={check}>
             <label className="setup-field is-wide">
