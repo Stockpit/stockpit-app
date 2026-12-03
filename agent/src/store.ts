@@ -106,3 +106,25 @@ export const linkChat = (db: D1Database, account: number, chatId: string) =>
   ])
 
 export const agentByChat = (db: D1Database, chatId: string) => db.prepare('SELECT * FROM agents WHERE chat_id = ?').bind(chatId).first<AgentRow>()
+
+// The shared market note: one row, and the neurons spent on it per UTC day.
+
+export type NoteRow = { text: string; source: 'ai' | 'code'; paused: number; facts: string; snapshot: string; read_at: number; made_at: number }
+
+export const getNote = (db: D1Database) => db.prepare('SELECT * FROM market_note WHERE id = 1').first<NoteRow>()
+
+export const neuronsOn = (db: D1Database, day: string) =>
+  db.prepare('SELECT neurons FROM ai_budget WHERE day = ?').bind(day).first<{ neurons: number }>().then((r) => r?.neurons ?? 0)
+
+/** Stores the note and books its neurons in one batch; the budget row is written only when neurons were spent. */
+export function putNote(db: D1Database, n: Omit<NoteRow, 'made_at'>, neurons: number, day: string, now: number) {
+  const note = db
+    .prepare(
+      `INSERT INTO market_note (id, text, source, paused, facts, snapshot, read_at, made_at) VALUES (1, ?1, ?2, ?3, ?4, ?5, ?6, ?7)
+       ON CONFLICT (id) DO UPDATE SET text = ?1, source = ?2, paused = ?3, facts = ?4, snapshot = ?5, read_at = ?6, made_at = ?7`,
+    )
+    .bind(n.text, n.source, n.paused, n.facts, n.snapshot, n.read_at, now)
+  if (!(neurons > 0)) return db.batch([note])
+  const book = db.prepare('INSERT INTO ai_budget (day, neurons) VALUES (?1, ?2) ON CONFLICT (day) DO UPDATE SET neurons = neurons + ?2').bind(day, neurons)
+  return db.batch([note, book])
+}

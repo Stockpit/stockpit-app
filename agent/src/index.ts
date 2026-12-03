@@ -7,15 +7,18 @@ import { isRestrictedCountry } from '@/lib/lighter-restricted'
 import { activateAgentKey, createAuthToken } from '@/lib/lighter-signer'
 import { courierSend, type CourierEnv } from './courier'
 import { KeyCheckError, readKeyLock } from './lighter-key-check'
+import { makeNote, NOTE_EVERY_MIN, NOTE_MODEL, type AskModel } from './market-note'
 import { openSeed, sealSeed } from './seal'
 import { bootSigner } from './signer-boot'
-import { addReceipt, agentByChat, dayStart, forgetAgent, getAgent, linkChat, noteIfChanged, putAgent, putLinkCode, recentReceipts, runningAgents, setStatus, takeLinkCode, toView, type AgentRow } from './store'
+import { addReceipt, agentByChat, dayStart, forgetAgent, getAgent, getNote, linkChat, neuronsOn, noteIfChanged, putAgent, putLinkCode, putNote, recentReceipts, runningAgents, setStatus, takeLinkCode, toView, type AgentRow } from './store'
 import { HELP, LINK_TTL_MS, linkUrl, marketsText, newLinkCode, NOT_LINKED, parseCommand, pushReceipt, pushStopped, receiptsText, statusText } from './telegram'
 
 // "Run on its own": /api/agent/* for the site, and a cron tick every minute that runs each running agent's rule.
 
 type Env = CourierEnv & {
   DB: D1Database
+  /** Workers AI, for the shared market note only. */
+  AI: Ai
   AGENT_SEAL_KEY: string
   /** @stockpitai_bot. Without both, the bot is off: no webhook, no messages, everything else works. */
   TELEGRAM_BOT_TOKEN?: string
@@ -193,8 +196,45 @@ async function telegramWebhook(req: Request, env: Env): Promise<Response> {
   return json(200, { method: 'sendMessage', chat_id: chat.id, text: reply, disable_web_page_preview: true })
 }
 
+/**
+ * The shared market note for /app: the same for everyone, so anyone may read it. Cached for a minute at the edge; the
+ * note itself changes every 15 minutes.
+ */
+async function marketNote(env: Env): Promise<Response> {
+  const n = await getNote(env.DB)
+  const note = n && { text: n.text, source: n.source, paused: n.paused === 1, facts: JSON.parse(n.facts) as string[], readAt: n.read_at, madeAt: n.made_at }
+  return Response.json({ note }, { headers: { 'cache-control': 'public, max-age=60' } })
+}
+
+/** Workers AI, asked once per note: thinking off (it spent all 1,500 tokens thinking on 3 Dec) and a short answer. */
+const askWorkersAi =
+  (ai: Ai): AskModel =>
+  async (messages) => {
+    const out = (await ai.run(NOTE_MODEL as Parameters<Ai['run']>[0], { messages, max_tokens: 200, chat_template_kwargs: { enable_thinking: false } } as never)) as {
+      choices?: { message?: { content?: string | null } }[]
+      response?: string
+      usage?: { neurons?: number }
+    }
+    return { text: out.choices?.[0]?.message?.content ?? out.response ?? null, neurons: out.usage?.neurons ?? null }
+  }
+
+/** Every 15 minutes: read every stock perp, write the shared note, book its neurons. Never throws into the agent ticks. */
+async function writeMarketNote(env: Env, now: number) {
+  try {
+    const day = new Date(now).toISOString().slice(0, 10)
+    const [{ markets, readAt }, prevRow, used] = await Promise.all([readStockMarkets(), getNote(env.DB), neuronsOn(env.DB, day)])
+    const prev = prevRow && { snapshot: JSON.parse(prevRow.snapshot) as Record<string, number>, readAt: prevRow.read_at }
+    const n = await makeNote(markets, readAt.getTime(), prev, used, askWorkersAi(env.AI))
+    await putNote(env.DB, { text: n.text, source: n.source, paused: n.paused ? 1 : 0, facts: JSON.stringify(n.facts), snapshot: JSON.stringify(n.snapshot), read_at: n.readAt }, n.neurons, day, Date.now())
+    console.log(JSON.stringify({ note: n.source, paused: n.paused, neurons: n.neurons, usedToday: used + n.neurons }))
+  } catch (e) {
+    console.log(JSON.stringify({ note: 'failed', error: e instanceof Error ? e.message : String(e) }))
+  }
+}
+
 async function route(req: Request, env: Env): Promise<Response> {
   const path = new URL(req.url).pathname
+  if (req.method === 'GET' && path === '/api/agent/market-note') return marketNote(env)
   if (req.method !== 'POST') return json(405, { error: 'POST only' })
   if (path === '/api/agent/hand-over') return handOver(req, env)
   if (path === '/telegram') return telegramWebhook(req, env)
@@ -269,7 +309,9 @@ export default {
     }
   },
 
-  async scheduled(_event: ScheduledController, env: Env, ctx: ExecutionContext) {
+  async scheduled(event: ScheduledController, env: Env, ctx: ExecutionContext) {
+    // The note runs beside the agents, so a slow model answer never delays a trade.
+    if (new Date(event.scheduledTime).getUTCMinutes() % NOTE_EVERY_MIN === 0) ctx.waitUntil(writeMarketNote(env, event.scheduledTime))
     const rows = await runningAgents(env.DB)
     // One at a time: the signer holds one active key per account and each tick reads Lighter a few times.
     ctx.waitUntil((async () => {

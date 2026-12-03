@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { AgentLogView, useAgentLog } from '@/components/agent-loop-log'
-import { AgentCycle, AgentHeadline, MarketLedger, ReadingGuide, type CycleStep } from '@/components/agent-watch'
+import { AgentCycle, AgentHeadline, MarketLedger, noteSteps, ReadingGuide, useNoteLog, type CycleStep } from '@/components/agent-watch'
 import { AgentReceiptList } from '@/components/agent-receipt-list'
 import { StepNote } from '@/components/setup-step'
 import type { LighterAccount } from '@/data/lighter-account'
+import { useMarketNote } from '@/data/market-note'
 import type { StockMarket } from '@/data/lighter-markets'
 import { useAction } from '@/hooks/use-action'
 import type { SavedAgentKey } from '@/lib/agent-key-store'
@@ -130,6 +131,8 @@ function AgentPreview({ markets, readAt }: { markets: StockMarket[]; readAt: Dat
   const scan = useMemo(() => scanMarkets(DEFAULT_RULE, markets), [markets])
   const decision = previewDecision(scan)
   const r = DEFAULT_RULE
+  const note = useMarketNote()
+  useNoteLog(note, add)
 
   // A new board read is a new array, so this runs once per read (every 30 seconds).
   useEffect(() => {
@@ -155,6 +158,7 @@ function AgentPreview({ markets, readAt }: { markets: StockMarket[]; readAt: Dat
       at: readAt ?? undefined,
       text: `${markets.length} stock perps from Lighter, with the funding each side pays.${scan.noData ? ` ${scan.noData} had no funding rate.` : ''}`,
     },
+    ...noteSteps(note),
     {
       label: 'Rule check',
       at: readAt ?? undefined,
@@ -196,6 +200,8 @@ function AgentLive({ address, agentKey, markets }: Props & { address: string; ag
   const [lastRead, setLastRead] = useState<number | null>(null)
   const act = useAction()
   const { lines, add } = useAgentLog()
+  const note = useMarketNote()
+  useNoteLog(note, add)
 
   useEffect(() => {
     if (!address || firstMarket === undefined) return
@@ -347,6 +353,7 @@ function AgentLive({ address, agentKey, markets }: Props & { address: string; ag
       at,
       text: reading ? `Account #${agentKey.account}: free margin ${usd(reading.account.available)}, ${describePosition(reading.account, rule.market, reading.spec.symbol)}.` : 'Reading Lighter…',
     },
+    ...noteSteps(note),
     { label: 'Rule check', at, text: describeRule(rule, name(rule.market)) },
     decisionStep,
   ]

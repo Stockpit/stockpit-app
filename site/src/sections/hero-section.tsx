@@ -98,8 +98,8 @@ export function HeroSection({ board }: { board: MarketsState }) {
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 1, ease: EASE_OUT_EXPO, delay: INTRO_DELAY + 1.05 }}
           >
-            Write your rule in plain words. The agent trades {n > 0 ? `${n} stock perps` : 'stock perps'} day and night,
-            weekends included. <strong>It can open and close positions. It can never withdraw your money.</strong>
+            An AI agent that watches {n > 0 ? `all ${n} stock perps` : 'every stock perp'} on Lighter and tells you what it sees. Your rule,
+            in plain words, decides every trade, day and night, weekends included. <strong>It can open and close positions. It can never withdraw your money.</strong>
           </motion.p>
         </div>
 

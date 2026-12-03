@@ -1,4 +1,6 @@
-import { useCountdown } from '@/components/agent-loop-log'
+import { useEffect } from 'react'
+import { useCountdown, type LogKind } from '@/components/agent-loop-log'
+import { noteLabel, type SharedNote } from '@/data/market-note'
 import { clock } from '@/lib/format-number'
 import { towardOpen, type Scan, type ScanRow } from '@/lib/market-scan'
 
@@ -6,11 +8,25 @@ import { towardOpen, type Scan, type ScanRow } from '@/lib/market-scan'
 // pass (read, rule check, decision) with their times, and the ledger of every stock perp against the rule's open level.
 // Every number comes from a Lighter read; the components only lay it out.
 
-export type CycleTone = 'done' | 'hold' | 'act' | 'warn'
+export type CycleTone = 'done' | 'ai' | 'hold' | 'act' | 'warn'
 export type CycleStep = { label: string; at?: Date; text: React.ReactNode; tone?: CycleTone }
 
 const pct = (n: number) => `${n.toFixed(1)}%`
 const sideText = (r: ScanRow) => (r.side === 'long' ? 'Longs' : r.side === 'short' ? 'Shorts' : '')
+
+/** The shared market note as a step of the pass, labelled by who wrote it. No step before the first note. */
+export function noteSteps(note: SharedNote | null): CycleStep[] {
+  if (!note) return []
+  const why = note.paused ? ' AI note paused for today (daily limit), so code wrote this one.' : note.source === 'code' ? ' Written by code this time: the AI note could not be used.' : ''
+  return [{ label: noteLabel(note), at: new Date(note.madeAt), text: `${note.text}${why}`, tone: 'ai' }]
+}
+
+/** Puts each new market note into the pass log once. */
+export function useNoteLog(note: SharedNote | null, add: (kind: LogKind, text: string, at?: Date) => void) {
+  useEffect(() => {
+    if (note) add('ai', `${noteLabel(note)} · ${note.text}`, new Date(note.madeAt))
+  }, [note, add])
+}
 
 /** The one sentence a newcomer reads first: what the agent is doing now and why. */
 export function AgentHeadline({ children }: { children: React.ReactNode }) {
@@ -139,6 +155,13 @@ export function ReadingGuide() {
         <div>
           <dt>To your level</dt>
           <dd>How many points of yearly pay are still missing before your rule would open. A full gold bar means reached.</dd>
+        </div>
+        <div>
+          <dt>AI note</dt>
+          <dd>
+            Every 15 minutes an AI model reads the market and writes what it sees, from facts our code picked with their numbers. It only explains: your rule
+            decides every trade. When the AI note cannot be used, code writes a plain market note instead and says so.
+          </dd>
         </div>
         <div>
           <dt>Pass</dt>
