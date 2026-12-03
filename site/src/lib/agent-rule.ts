@@ -140,7 +140,7 @@ export function closeOrder(m: MarketSpec, positionBase: number, leverage: number
 }
 
 /** With no position open: the side the rule would open at this funding rate, or null to wait. */
-export function entrySide(rule: CarryRule, apr: number): Side | null {
+export function entrySide(rule: Pick<CarryRule, 'enterAprPct' | 'only'>, apr: number): Side | null {
   const paid: Side | null = apr >= rule.enterAprPct ? 'short' : apr <= -rule.enterAprPct ? 'long' : null
   return rule.only && paid !== rule.only ? null : paid
 }

@@ -99,7 +99,7 @@ export function AppPage() {
         <h1 className="console-title">Agent console</h1>
         <div className={`console-grid ${setupDone ? 'is-set' : ''}`}>
           <div className="console-main">
-            <AgentConsole address={wallet.address} agentKey={keyLocked ? key : null} markets={board.markets} account={account} nextStep={nextStep} />
+            <AgentConsole address={wallet.address} agentKey={keyLocked ? key : null} markets={board.markets} marketsReadAt={board.readAt} account={account} nextStep={nextStep} />
           </div>
           <aside className="console-side" aria-label="Setup">
             {setupDone ? (
