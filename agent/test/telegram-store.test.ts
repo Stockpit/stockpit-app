@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 import { readdirSync, readFileSync } from 'node:fs'
 import { DatabaseSync } from 'node:sqlite'
 import { test } from 'node:test'
-import { agentByChat, forgetAgent, linkChat, putAgent, putLinkCode, takeLinkCode } from '../src/store.ts'
+import { agentByChat, forgetAgent, getAgent, linkChat, outageIfChanged, putAgent, putLinkCode, takeLinkCode } from '../src/store.ts'
 
 type Arg = string | number | null
 
@@ -104,4 +104,23 @@ test('forgetting an agent ends its chat link', async () => {
   await linkChat(db, 1000, ALICE)
   await forgetAgent(db, 1000)
   assert.equal(await agentByChat(db, ALICE), null)
+})
+
+test('outage state: written only when it changes, and cleared by a new hand-over', async () => {
+  const db = memoryD1()
+  await putAgent(db, agent(1000), NOW)
+  const row = (await getAgent(db, 1000))!
+  assert.equal(row.failing_since, null)
+  assert.equal(row.failing_told, 0)
+
+  await outageIfChanged(db, row, NOW, false)
+  await outageIfChanged(db, row, NOW, true)
+  const stored = (await getAgent(db, 1000))!
+  assert.equal(stored.failing_since, NOW)
+  assert.equal(stored.failing_told, 1)
+
+  await putAgent(db, agent(1000), NOW + 1)
+  const again = (await getAgent(db, 1000))!
+  assert.equal(again.failing_since, null, 'a fresh hand-over starts with no outage')
+  assert.equal(again.failing_told, 0)
 })

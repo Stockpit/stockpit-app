@@ -18,6 +18,9 @@ export type AgentRow = {
   updated_at: number
   /** Telegram chat linked through @stockpitai_bot, or null. */
   chat_id: string | null
+  /** First failed tick in a row (unix ms), null while it runs; and whether the chat was told (0 or 1). */
+  failing_since: number | null
+  failing_told: number
 }
 
 /** What the site may see: everything except the sealed seed. */
@@ -38,13 +41,17 @@ export const getAgent = (db: D1Database, account: number) => db.prepare('SELECT 
 
 export const runningAgents = (db: D1Database) => db.prepare("SELECT * FROM agents WHERE status = 'running'").all<AgentRow>().then((r) => r.results)
 
-export function putAgent(db: D1Database, a: Omit<AgentRow, 'note' | 'day' | 'day_equity' | 'created_at' | 'updated_at' | 'chat_id'>, now: number) {
+export function putAgent(
+  db: D1Database,
+  a: Omit<AgentRow, 'note' | 'day' | 'day_equity' | 'created_at' | 'updated_at' | 'chat_id' | 'failing_since' | 'failing_told'>,
+  now: number,
+) {
   return db
     .prepare(
       `INSERT INTO agents (account, wallet, slot, pubkey, seed_sealed, markets, valid_until, rule, limits, status, created_at, updated_at)
        VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?11)
        ON CONFLICT (account) DO UPDATE SET wallet = ?2, slot = ?3, pubkey = ?4, seed_sealed = ?5, markets = ?6,
-         valid_until = ?7, rule = ?8, limits = ?9, status = ?10, note = NULL, updated_at = ?11`,
+         valid_until = ?7, rule = ?8, limits = ?9, status = ?10, note = NULL, failing_since = NULL, failing_told = 0, updated_at = ?11`,
     )
     .bind(a.account, a.wallet, a.slot, a.pubkey, a.seed_sealed, a.markets, a.valid_until, a.rule, a.limits, a.status, now)
     .run()
@@ -58,6 +65,14 @@ export async function noteIfChanged(db: D1Database, row: AgentRow, note: string,
   if (row.note === note) return
   await db.prepare('UPDATE agents SET note = ?2, updated_at = ?3 WHERE account = ?1').bind(row.account, note, now).run()
   row.note = note
+}
+
+/** Saves the outage state, only when it changed (D1 write budget: at most three writes per outage). */
+export async function outageIfChanged(db: D1Database, row: AgentRow, since: number | null, told: boolean) {
+  if (row.failing_since === since && (row.failing_told === 1) === told) return
+  await db.prepare('UPDATE agents SET failing_since = ?2, failing_told = ?3 WHERE account = ?1').bind(row.account, since, told ? 1 : 0).run()
+  row.failing_since = since
+  row.failing_told = told ? 1 : 0
 }
 
 /** Equity at the first tick of each UTC day; one write per agent per day. */
