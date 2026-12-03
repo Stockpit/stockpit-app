@@ -34,7 +34,7 @@ export function SetupLimitsStep({ state, address }: { state: StepState; address?
           />
         </label>
         <label className="setup-field">
-          <span>Stop after a day's loss of, %</span>
+          <span>No new trades after a day's loss of, %</span>
           <input
             type="number"
             inputMode="decimal"
