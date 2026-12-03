@@ -3,7 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 // The agent's pass log: one line for each read and decision, with the numbers it read. Every line comes from a real
 // read or a real reply; nothing is made up. The log lives in this page only and starts empty on reload.
 
-export type LogKind = 'read' | 'rule' | 'act' | 'hold' | 'warn' | 'ok'
+export type LogKind = 'read' | 'ai' | 'rule' | 'act' | 'hold' | 'warn' | 'ok'
 export type LogLine = { id: number; at: Date; kind: LogKind; text: string }
 
 const MAX_LINES = 80

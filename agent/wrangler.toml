@@ -34,3 +34,8 @@ migrations_dir = "migrations"
 type = "CompiledWasm"
 globs = ["**/*.wasm"]
 fallthrough = false
+
+# Workers AI for the shared market note (src/market-note.ts). Capped in code at 1,500 neurons a day, since Cloudflare's
+# Workers spend limit does not cover Workers AI.
+[ai]
+binding = "AI"

@@ -561,6 +561,8 @@ fieldset.setup-row:disabled { opacity: 0.6; }
 .watch-step { position: relative; display: grid; gap: 3px; }
 .watch-step::before { content: ''; position: absolute; left: -24px; top: 4px; width: 10px; height: 10px; border: 2px solid var(--color-accent); background: var(--color-paper); }
 .watch-step.is-act::before { background: var(--color-accent); }
+.watch-step.is-ai::before { border-radius: 50%; background: var(--color-accent-soft); }
+.watch-step.is-ai .watch-step-text { font-family: var(--font-serif); font-style: italic; font-size: 17px; }
 .watch-step.is-warn::before { border-color: #b4532a; }
 .watch-step-label { font-family: var(--font-mono); font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--color-accent-deep); }
 .watch-step-label time { color: var(--color-muted); }
@@ -601,6 +603,7 @@ fieldset.setup-row:disabled { opacity: 0.6; }
 .agent-log-time { color: var(--color-muted); }
 .agent-log-line.is-rule span, .agent-log-line.is-hold span { color: #4a463f; }
 .agent-log-line.is-act span { color: var(--color-accent-deep); font-weight: 600; }
+.agent-log-line.is-ai span { color: var(--color-ink); font-style: italic; }
 .agent-log-line.is-ok span { color: #2f6b3c; }
 .agent-log-line.is-warn span { color: #9a3f1c; }
 .agent-log-cursor { display: inline-block; width: 7px; height: 13px; margin-top: 4px; background: var(--color-accent); animation: agent-blink 1s steps(1) infinite; }
