@@ -1,12 +1,14 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
-import { AgentLogView, AgentLoop, useAgentLog, type LoopStage } from '@/components/agent-loop-log'
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import { AgentLogView, useAgentLog } from '@/components/agent-loop-log'
+import { AgentCycle, AgentHeadline, MarketLedger, ReadingGuide, type CycleStep } from '@/components/agent-watch'
 import { AgentReceiptList } from '@/components/agent-receipt-list'
 import { StepNote } from '@/components/setup-step'
 import type { LighterAccount } from '@/data/lighter-account'
 import type { StockMarket } from '@/data/lighter-markets'
 import { useAction } from '@/hooks/use-action'
 import type { SavedAgentKey } from '@/lib/agent-key-store'
-import { DEFAULT_RULE, describeRule, entrySide, ruleProblem, waitReason, type CarryRule, type Side } from '@/lib/agent-rule'
+import { DEFAULT_RULE, describeRule, ruleProblem, type CarryRule, type Side } from '@/lib/agent-rule'
+import { scanMarkets, type Scan } from '@/lib/market-scan'
 import { ruleFromWords, type RuleFromWords } from '@/lib/rule-from-words'
 import { AgentHandOver, AgentServerPanel } from '@/sections/agent-server-panel'
 import { describePosition, readAndPropose, sendApproved, stopAll, type Reading, type Receipt } from '@/lib/agent-run'
@@ -14,14 +16,21 @@ import { browserAgentRuntime } from '@/lib/browser-agent-runtime'
 import { addReceipt, DEFAULT_LIMITS, loadLimits, loadOnServer, loadReceipts, loadRule, loadStopped, saveOnServer, saveRule, saveStopped } from '@/lib/agent-store'
 import { clock, usd } from '@/lib/format-number'
 
-type Props = { address?: string; agentKey: SavedAgentKey | null; markets: StockMarket[]; account: LighterAccount | null | undefined; nextStep: string | null }
+type Props = {
+  address?: string
+  agentKey: SavedAgentKey | null
+  markets: StockMarket[]
+  /** When the market board's latest read came back from Lighter. */
+  marketsReadAt: Date | null
+  account: LighterAccount | null | undefined
+  nextStep: string | null
+}
 type Fact = [string, React.ReactNode]
 
 /** How often the open page reads Lighter again for a new proposal. */
 const READ_EVERY_MS = 60_000
 /** The market board refreshes this often; the preview reads along with it. */
 const BOARD_EVERY_MS = 30_000
-const PREVIEW_MARKET = 'NVDA'
 
 const day = (unix: number) => new Date(unix * 1000).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })
 const limitsText = (address?: string) => {
@@ -38,7 +47,7 @@ export function AgentConsole(props: Props) {
   return props.address && props.agentKey ? <AgentLive {...props} address={props.address} agentKey={props.agentKey} /> : <AgentIdle {...props} />
 }
 
-function AgentIdle({ address, account, nextStep, markets }: Props) {
+function AgentIdle({ address, account, nextStep, markets, marketsReadAt }: Props) {
   return (
     <>
       <AgentCard
@@ -53,7 +62,7 @@ function AgentIdle({ address, account, nextStep, markets }: Props) {
       >
         <p className="agent-card-next">{nextStep ? `Finish setup to start it. Next: ${nextStep}.` : 'Finish setup to start it.'}</p>
       </AgentCard>
-      <AgentPreview markets={markets} />
+      <AgentPreview markets={markets} readAt={marketsReadAt} />
       <div className="console-panels">
         <ConsolePanel title="Your account">
           {account ? (
@@ -87,40 +96,86 @@ function AgentIdle({ address, account, nextStep, markets }: Props) {
   )
 }
 
-/**
- * Before setup: the default rule run against live NVDA reads from the market board, so the loop is visible from the
- * first second. It decides with the same entrySide/waitReason as the real agent, has no account and sends nothing.
- */
-function AgentPreview({ markets }: { markets: StockMarket[] }) {
-  const { lines, add } = useAgentLog()
-  const [stage, setStage] = useState<LoopStage | null>(null)
-  const [lastAt, setLastAt] = useState<number | null>(null)
-  const ruleLogged = useRef(false)
-  const m = markets.find((x) => x.symbol === PREVIEW_MARKET) ?? markets[0]
+const sidePlural = (s: Side) => (s === 'long' ? 'longs' : 'shorts')
+const capital = (t: string) => t.charAt(0).toUpperCase() + t.slice(1)
 
-  // A new board read is a new array, so m is a new object every 30 seconds.
-  useEffect(() => {
-    if (!m) return
-    const rule: CarryRule = { ...DEFAULT_RULE, market: m.id }
-    add('read', `read ${m.symbol} · price ${usd(m.price)} · funding ${yearPct(m.fundingAprPct)}`)
-    if (m.fundingAprPct === null) {
-      add('hold', `hold · no ${m.symbol} funding rate from Lighter yet`)
-      setStage('check')
-    } else {
-      if (!ruleLogged.current) add('rule', `rule · open $${rule.sizeUsd} at ${rule.leverage}x once funding reaches ${rule.enterAprPct}% a year`)
-      ruleLogged.current = true
-      const side = entrySide(rule, m.fundingAprPct)
-      add(side ? 'act' : 'hold', side ? `→ would propose: open ${side} ${m.symbol}. Preview only, nothing sent.` : `hold · ${waitReason(rule, m.fundingAprPct)}`)
-      setStage(side ? 'propose' : 'check')
+/** What the default rule makes of one scan, in the words the headline, the steps and the log all use. */
+function previewDecision(scan: Scan) {
+  const r = DEFAULT_RULE
+  const open = scan.opening[0]
+  const best = scan.best
+  if (open?.side && open.carryPct !== null)
+    return {
+      opens: true,
+      text: `Would propose: open a $${r.sizeUsd} ${open.side} on ${open.symbol} at ${r.leverage}x. ${capital(sidePlural(open.side))} there collect ${open.carryPct.toFixed(1)}% a year, past the ${r.enterAprPct}% open level.`,
+      headline: `${scan.opening.length} of ${scan.rows.length} stock perps pay past the ${r.enterAprPct}% open level. Best: ${open.symbol}, where ${sidePlural(open.side)} collect ${open.carryPct.toFixed(1)}% a year.`,
     }
+  if (best?.side && best.carryPct !== null && best.toOpenPct !== null)
+    return {
+      opens: false,
+      text: `Hold. Closest is ${best.symbol}: ${sidePlural(best.side)} collect ${best.carryPct.toFixed(1)}% a year, ${best.toOpenPct.toFixed(1)}% short of ${r.enterAprPct}%.`,
+      headline: `Watching ${scan.rows.length} stock perps. Best pay right now: ${best.symbol}, where ${sidePlural(best.side)} collect ${best.carryPct.toFixed(1)}% a year. The rule opens at ${r.enterAprPct}%, so the agent waits.`,
+    }
+  return { opens: false, text: 'Hold. Lighter gave no funding rates in this read.', headline: 'Lighter gave no funding rates in this read, so the agent waits.' }
+}
+
+/**
+ * Before setup: the default rule held against every stock perp from the market board, every 30 seconds, so the agent
+ * is visible at work from the first second. It decides with the same entrySide as the real agent (scanMarkets), has no
+ * account and sends nothing.
+ */
+function AgentPreview({ markets, readAt }: { markets: StockMarket[]; readAt: Date | null }) {
+  const { lines, add } = useAgentLog()
+  const [lastAt, setLastAt] = useState<number | null>(null)
+  const scan = useMemo(() => scanMarkets(DEFAULT_RULE, markets), [markets])
+  const decision = previewDecision(scan)
+  const r = DEFAULT_RULE
+
+  // A new board read is a new array, so this runs once per read (every 30 seconds).
+  useEffect(() => {
+    if (!markets.length) return
+    const at = readAt ?? new Date()
+    add('read', `read ${markets.length} stock perps from Lighter`, at)
+    add(decision.opens ? 'act' : 'hold', `${decision.opens ? '→ ' : ''}${decision.text}${decision.opens ? ' Preview only, nothing sent.' : ''}`, at)
     setLastAt(Date.now())
-  }, [m, add])
+    // decision is derived from markets, so markets alone marks a new read.
+  }, [markets, add])
+
+  if (!markets.length) {
+    return (
+      <ConsolePanel title="Agent · preview">
+        <AgentHeadline>Reading every stock perp on Lighter…</AgentHeadline>
+      </ConsolePanel>
+    )
+  }
+
+  const steps: CycleStep[] = [
+    {
+      label: 'Read',
+      at: readAt ?? undefined,
+      text: `${markets.length} stock perps from Lighter, with the funding each side pays.${scan.noData ? ` ${scan.noData} had no funding rate.` : ''}`,
+    },
+    {
+      label: 'Rule check',
+      at: readAt ?? undefined,
+      text: `Default rule: open $${r.sizeUsd} at ${r.leverage}x on the side Lighter pays, once that pay reaches ${r.enterAprPct}% a year. ${scan.opening.length} of ${scan.rows.length} reached it.`,
+    },
+    { label: 'Decision', text: <>{decision.text} {decision.opens && <strong>Preview only, nothing is sent.</strong>}</>, tone: decision.opens ? 'act' : 'hold' },
+  ]
 
   return (
-    <ConsolePanel title="Agent loop · preview">
-      <AgentLoop stage={stage} upTo="propose" nextReadAt={lastAt === null ? null : lastAt + BOARD_EVERY_MS} label={`Default rule on ${m?.symbol ?? PREVIEW_MARKET}, live from Lighter`} />
-      <AgentLogView lines={lines} empty="reading Lighter…" />
-      <p className="setup-small">The agent's rule check on live prices, before you set anything up. It has no account and sends nothing.</p>
+    <ConsolePanel title="Agent · preview">
+      <AgentHeadline>{decision.headline}</AgentHeadline>
+      <p className="setup-small">
+        A preview with the default rule, live from Lighter, before you set anything up. It has no account and sends nothing. Your own rule and markets come in setup.
+      </p>
+      <AgentCycle title="Latest pass" steps={steps} nextReadAt={lastAt === null ? null : lastAt + BOARD_EVERY_MS} />
+      <MarketLedger scan={scan} enterAprPct={r.enterAprPct} readAt={readAt} />
+      <ReadingGuide />
+      <div className="watch-history">
+        <h3 className="watch-history-title">Pass log</h3>
+        <AgentLogView lines={lines} empty="reading Lighter…" />
+      </div>
     </ConsolePanel>
   )
 }
@@ -138,7 +193,6 @@ function AgentLive({ address, agentKey, markets }: Props & { address: string; ag
   const [armStop, setArmStop] = useState(false)
   const [receipts, setReceipts] = useState<Receipt[]>([])
   const [onServer, setOnServer] = useState(false)
-  const [stage, setStage] = useState<LoopStage | null>(null)
   const [lastRead, setLastRead] = useState<number | null>(null)
   const act = useAction()
   const { lines, add } = useAgentLog()
@@ -157,7 +211,6 @@ function AgentLive({ address, agentKey, markets }: Props & { address: string; ag
 
   const read = useCallback(async () => {
     if (!address || !agentKey || !rule) return
-    setStage('read')
     try {
       const r = await readAndPropose(agentKey.account, rule, loadLimits(address), browserAgentRuntime(address))
       setReading(r)
@@ -167,16 +220,13 @@ function AgentLive({ address, agentKey, markets }: Props & { address: string; ag
       const p = r.proposal
       if ('side' in p) {
         add('act', `→ propose ${p.kind} ${p.side} ${p.base} ${p.symbol} ≈ ${usd(p.notionalUsd)}${p.kind === 'open' ? ` at ${p.leverage}x` : ''} · waiting for your approve`, r.readAt)
-        setStage('approve')
       } else {
         add(p.kind === 'blocked' ? 'warn' : 'hold', `${p.kind} · ${p.reason}`, r.readAt)
-        setStage('check')
       }
     } catch (e) {
       const msg = e instanceof Error ? e.message : String(e)
       setReadError(msg)
       add('warn', `could not read Lighter · ${msg}`)
-      setStage(null)
     }
     setLastRead(Date.now())
   }, [address, agentKey, rule, add])
@@ -272,6 +322,44 @@ function AgentLive({ address, agentKey, markets }: Props & { address: string; ag
   ]
   const status = onServer ? 'Running on our server' : stopped ? 'Stopped' : 'Running while this page is open'
 
+  // The latest pass, step by step, from the same reading the Now panel shows.
+  const at = reading?.readAt
+  const decisionStep: CycleStep = act.busy
+    ? { label: 'Sending', text: 'Checking again with fresh reads, then signing with the agent key and sending to Lighter.', tone: 'act' }
+    : order
+      ? {
+          label: 'Decision',
+          at,
+          text: `Proposes: ${order.kind} ${order.side} ${order.base} ${order.symbol} ≈ ${usd(order.notionalUsd)}${order.kind === 'open' ? ` at ${order.leverage}x` : ''}. Waiting for you to approve.`,
+          tone: 'act',
+        }
+      : proposal
+        ? { label: 'Decision', at, text: `${proposal.kind === 'blocked' ? 'Blocked' : 'Hold'}. ${proposal.reason}`, tone: proposal.kind === 'blocked' ? 'warn' : 'hold' }
+        : { label: 'Decision', text: readError ? `Could not read Lighter: ${readError}` : 'Waiting for the first read.', tone: readError ? 'warn' : 'hold' }
+  const liveSteps: CycleStep[] = [
+    {
+      label: 'Read market',
+      at,
+      text: spec ? `${spec.symbol}: price ${usd(spec.mark)}, funding ${yearPct(spec.fundingAprPct)}.` : 'Reading Lighter…',
+    },
+    {
+      label: 'Read account',
+      at,
+      text: reading ? `Account #${agentKey.account}: free margin ${usd(reading.account.available)}, ${describePosition(reading.account, rule.market, reading.spec.symbol)}.` : 'Reading Lighter…',
+    },
+    { label: 'Rule check', at, text: describeRule(rule, name(rule.market)) },
+    decisionStep,
+  ]
+  const liveHeadline = onServer
+    ? 'Our server reads Lighter every minute and acts on your rule. This page reads along.'
+    : stopped
+      ? 'Stopped. The agent makes no proposals until you start it again.'
+      : order
+        ? `The agent proposes to ${order.kind} a ${order.side} on ${order.symbol}. Nothing is sent until you approve.`
+        : proposal
+          ? proposal.reason
+          : 'Reading Lighter…'
+
   return (
     <>
       <AgentCard status={status} tone={onServer ? 'live' : stopped ? 'stopped' : 'live'} facts={keyFacts}>
@@ -291,13 +379,18 @@ function AgentLive({ address, agentKey, markets }: Props & { address: string; ag
         )}
       </AgentCard>
 
-      <ConsolePanel title="Agent loop">
-        <AgentLoop
-          stage={stopped ? null : act.busy ? 'send' : stage}
+      <ConsolePanel title="Agent">
+        <AgentHeadline>{liveHeadline}</AgentHeadline>
+        <AgentCycle
+          title={onServer ? 'This page reads along; our server acts on your rule' : stopped ? 'Stopped' : 'Latest pass'}
+          steps={liveSteps}
           nextReadAt={stopped || lastRead === null ? null : lastRead + READ_EVERY_MS}
-          label={onServer ? 'Our server acts on your rule; this page reads along' : stopped ? 'Stopped' : `Rule on ${name(rule.market)}, reading Lighter every minute`}
         />
-        <AgentLogView lines={lines} empty="starting…" />
+        <ReadingGuide />
+        <div className="watch-history">
+          <h3 className="watch-history-title">Pass log</h3>
+          <AgentLogView lines={lines} empty="starting…" />
+        </div>
       </ConsolePanel>
 
       <div className="console-panels">
