@@ -153,7 +153,7 @@ async function answer(env: Env, chatId: string, text: string): Promise<string> {
   if (c.cmd === 'help' || (c.cmd === 'start' && !c.code)) return HELP
   if (c.cmd === 'start' && c.code) {
     const account = await takeLinkCode(env.DB, c.code, Date.now())
-    if (account === null) return 'This link has expired or was already used. Make a new one in the app, step 6.'
+    if (account === null) return 'This link has expired or was already used. Make a new one in the app: Server and Telegram, then Connect Telegram.'
     if (!(await getAgent(env.DB, account))) return 'That agent is no longer on the server, so there is nothing to follow.'
     await linkChat(env.DB, account, chatId)
     return `Linked to the agent for Lighter account #${account}. You will get a message whenever it sends orders or stops.\n\nSend /status to see it now.`
