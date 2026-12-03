@@ -11,6 +11,7 @@ import { SetupDepositStep } from '@/sections/setup-deposit-step'
 import { SetupKeyStep } from '@/sections/setup-key-step'
 import { SetupLimitsStep } from '@/sections/setup-limits-step'
 import { SetupMarketsStep } from '@/sections/setup-markets-step'
+import { SetupStrip } from '@/sections/setup-strip'
 import { SetupWalletStep } from '@/sections/setup-wallet-step'
 import { SiteFooter } from '@/sections/site-footer'
 import { SiteHeader } from '@/sections/site-header'
@@ -18,8 +19,8 @@ import { SiteHeader } from '@/sections/site-header'
 const NVDA = 15
 const stepState = (done: boolean, open: boolean): StepState => (done ? 'done' : open ? 'now' : 'later')
 
-// /app: the agent console. Main column: the agent card, its proposal, position, feed and rule. Side: the five setup
-// steps, each unlocked by the one before, folded away once done. Everything that moves money or touches the key is signed
+// /app: the agent dashboard (PLAN 14). The action bar, then the five setup steps as one strip (folded away once done),
+// then the agent, the markets, results and withdraw. Everything that moves money or touches the key is signed
 // in the user's own wallet; Stockpit's code here only reads Lighter and prepares what the wallet signs.
 export function AppPage() {
   const wallet = useWallet()
@@ -61,34 +62,50 @@ export function AppPage() {
     ['create and lock the agent key', keyLocked],
     ['set its limits', keyLocked],
   ]
-  const done = steps.filter(([, d]) => d).length
   const nextStep = steps.find(([, d]) => !d)?.[0] ?? null
-  const setupDone = nextStep === null
 
   const setup = (
-    <ol className="setup">
-      <SetupWalletStep state={stepState(ready, true)} />
-      <SetupDepositStep state={stepState(funded, ready)} address={wallet.address} account={account} onAccount={setAccount} />
-      <SetupMarketsStep
-        state={stepState(funded && picked.length > 0 && keyLocked, funded)}
-        markets={board.markets}
-        picked={picked}
-        onPick={setPicked}
-        days={days}
-        onDays={setDays}
-      />
-      <SetupKeyStep
-        state={stepState(keyLocked, funded && picked.length > 0)}
-        address={wallet.address}
-        account={account}
-        picked={picked}
-        days={days}
-        markets={board.markets}
-        saved={key}
-        onSaved={setSaved}
-      />
-      <SetupLimitsStep state={keyLocked ? 'done' : 'later'} address={wallet.address} />
-    </ol>
+    <SetupStrip
+      steps={[
+        { title: 'Wallet', done: ready, node: <SetupWalletStep state={stepState(ready, true)} /> },
+        {
+          title: 'Fund',
+          done: funded,
+          node: <SetupDepositStep state={stepState(funded, ready)} address={wallet.address} account={account} onAccount={setAccount} />,
+        },
+        {
+          title: 'Markets',
+          done: keyLocked,
+          node: (
+            <SetupMarketsStep
+              state={stepState(funded && picked.length > 0 && keyLocked, funded)}
+              markets={board.markets}
+              picked={picked}
+              onPick={setPicked}
+              days={days}
+              onDays={setDays}
+            />
+          ),
+        },
+        {
+          title: 'Key',
+          done: keyLocked,
+          node: (
+            <SetupKeyStep
+              state={stepState(keyLocked, funded && picked.length > 0)}
+              address={wallet.address}
+              account={account}
+              picked={picked}
+              days={days}
+              markets={board.markets}
+              saved={key}
+              onSaved={setSaved}
+            />
+          ),
+        },
+        { title: 'Limits', done: keyLocked, node: <SetupLimitsStep state={keyLocked ? 'done' : 'later'} address={wallet.address} /> },
+      ]}
+    />
   )
 
   return (
@@ -97,35 +114,15 @@ export function AppPage() {
       <SiteHeader home={false} />
       <main className="wrap app-main console">
         <h1 className="console-title">Agent console</h1>
-        <div className={`console-grid ${setupDone ? 'is-set' : ''}`}>
-          <div className="console-main">
-            <AgentConsole address={wallet.address} agentKey={keyLocked ? key : null} markets={board.markets} marketsReadAt={board.readAt} account={account} nextStep={nextStep} />
-          </div>
-          <aside className="console-side" aria-label="Setup">
-            {setupDone ? (
-              <details className="console-setup">
-                <summary>
-                  <span className="console-setup-title">Setup</span>
-                  <span className="console-setup-count">Done · change it</span>
-                </summary>
-                {setup}
-              </details>
-            ) : (
-              <div className="console-setup">
-                <p className="console-setup-head">
-                  <span className="console-setup-title">Setup</span>
-                  <span className="console-setup-count">
-                    {done} of {steps.length}
-                  </span>
-                </p>
-                <div className="console-progress" aria-hidden>
-                  <span style={{ width: `${(done / steps.length) * 100}%` }} />
-                </div>
-                {setup}
-              </div>
-            )}
-          </aside>
-        </div>
+        <AgentConsole
+          address={wallet.address}
+          agentKey={keyLocked ? key : null}
+          markets={board.markets}
+          marketsReadAt={board.readAt}
+          account={account}
+          nextStep={nextStep}
+          setup={setup}
+        />
       </main>
       <SiteFooter home={false} />
     </MotionConfig>

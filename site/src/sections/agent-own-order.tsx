@@ -48,8 +48,9 @@ export function AgentOwnOrder({ agentKey, address, markets, start, busy, run, on
     })
 
   return (
-    <details className="console-edit agent-own">
-      <summary>Your own order</summary>
+    <div className="agent-own">
+      <h3 className="setup-legend">Your own order</h3>
+      <p className="setup-small">Starts from the agent's proposal. Change what you like, check it with Lighter, then send.</p>
       <div className="setup-row">
         <label className="setup-field">
           <span>Market</span>
@@ -96,6 +97,6 @@ export function AgentOwnOrder({ agentKey, address, markets, start, busy, run, on
         </p>
       )}
       <p className="setup-small">Same hard limits as the agent: your largest position, today's loss limit, Lighter's minimum, and one position at a time.</p>
-    </details>
+    </div>
   )
 }

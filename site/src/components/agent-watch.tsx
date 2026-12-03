@@ -17,7 +17,11 @@ const sideText = (r: ScanRow) => (r.side === 'long' ? 'Longs' : r.side === 'shor
 /** The shared market note as a step of the pass, labelled by who wrote it. No step before the first note. */
 export function noteSteps(note: SharedNote | null): CycleStep[] {
   if (!note) return []
-  const why = note.paused ? ' AI note paused for today (daily limit), so code wrote this one.' : note.source === 'code' ? ' Written by code this time: the AI note could not be used.' : ''
+  const why = note.paused
+    ? ' AI note paused for today (daily limit), so code wrote this one.'
+    : note.source === 'code'
+      ? ' Written by code this time: the AI note could not be used.'
+      : ''
   return [{ label: noteLabel(note), at: new Date(note.madeAt), text: `${note.text}${why}`, tone: 'ai' }]
 }
 
@@ -61,10 +65,10 @@ export function AgentCycle({ title, steps, nextReadAt }: { title: string; steps:
   )
 }
 
-function LedgerRow({ r, enterAprPct }: { r: ScanRow; enterAprPct: number }) {
+function LedgerRow({ r, enterAprPct, skip }: { r: ScanRow; enterAprPct: number; skip?: string }) {
   const fill = towardOpen(r, enterAprPct)
   return (
-    <tr className={r.opens ? 'is-open' : undefined}>
+    <tr className={skip ? 'is-skipped' : r.opens ? 'is-open' : undefined} title={skip ? `Skipped: ${skip}` : undefined}>
       <th scope="row">{r.symbol}</th>
       <td>{r.carryPct === null ? 'no data yet' : r.carryPct > 0 ? sideText(r) : `${sideText(r)} pay`}</td>
       <td className="num">{r.carryPct === null ? '' : pct(r.carryPct)}</td>
@@ -74,7 +78,7 @@ function LedgerRow({ r, enterAprPct }: { r: ScanRow; enterAprPct: number }) {
             <span className="watch-bar" aria-hidden>
               <span style={{ width: `${fill * 100}%` }} />
             </span>
-            <span className="num">{r.opens ? 'reached' : `${pct(r.toOpenPct ?? 0)} to go`}</span>
+            <span className="num">{skip ? 'skipped, Lighter limit' : r.opens ? 'reached' : `${pct(r.toOpenPct ?? 0)} to go`}</span>
           </>
         )}
       </td>
@@ -83,7 +87,20 @@ function LedgerRow({ r, enterAprPct }: { r: ScanRow; enterAprPct: number }) {
 }
 
 /** Every stock perp ranked by what the rule's side collects, with a gold bar toward the open level. */
-export function MarketLedger({ scan, enterAprPct, readAt, top = 8 }: { scan: Scan; enterAprPct: number; readAt: Date | null; top?: number }) {
+/** `skipped`: markets the rule passes over because of Lighter's limits there (leverage cap, smallest size), by id. */
+export function MarketLedger({
+  scan,
+  enterAprPct,
+  readAt,
+  top = 8,
+  skipped,
+}: {
+  scan: Scan
+  enterAprPct: number
+  readAt: Date | null
+  top?: number
+  skipped?: Map<number, string>
+}) {
   const head = (
     <thead>
       <tr>
@@ -106,7 +123,7 @@ export function MarketLedger({ scan, enterAprPct, readAt, top = 8 }: { scan: Sca
           {head}
           <tbody>
             {first.map((r) => (
-              <LedgerRow key={r.id} r={r} enterAprPct={enterAprPct} />
+              <LedgerRow key={r.id} r={r} enterAprPct={enterAprPct} skip={skipped?.get(r.id)} />
             ))}
           </tbody>
         </table>
@@ -119,7 +136,7 @@ export function MarketLedger({ scan, enterAprPct, readAt, top = 8 }: { scan: Sca
               {head}
               <tbody>
                 {rest.map((r) => (
-                  <LedgerRow key={r.id} r={r} enterAprPct={enterAprPct} />
+                  <LedgerRow key={r.id} r={r} enterAprPct={enterAprPct} skip={skipped?.get(r.id)} />
                 ))}
               </tbody>
             </table>

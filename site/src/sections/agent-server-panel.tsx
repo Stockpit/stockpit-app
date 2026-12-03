@@ -27,7 +27,7 @@ export function AgentHandOver({ agentKey, rule, limits, markets, disabled, onDon
   }
   return (
     <div className="agent-mode">
-      <h3 className="setup-legend">Or run on its own</h3>
+      <h3 className="setup-legend">What changes</h3>
       <p className="setup-why">
         Our server keeps a sealed copy of the agent key and runs this rule every minute, also when this page is closed. It
         sends orders without asking. The key still cannot withdraw or transfer. If our server were broken into, someone

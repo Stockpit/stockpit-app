@@ -132,6 +132,22 @@ export const sendApproved = (
   say: (s: string) => void = () => {},
 ) => sendChecked(key, approved, async () => (await readAndPropose(key, rule, limits, rt, notNow)).proposal, rt, say)
 
+/** "Close now" from the position card: a reduce-only order for the whole position as Lighter reads it now. */
+export async function readCloseNow(key: KeyMarkets, market: number): Promise<{ proposal: Proposal; readAt: Date }> {
+  const [specs, account] = await Promise.all([readMarketSpecs(key.markets), readTradingAccount(key.account)])
+  const m = specs.find((s) => s.id === market)
+  const p = account.positions.get(market)
+  const proposal: Proposal =
+    !m || !p || p.base === 0
+      ? { kind: 'hold', reason: `No open position on ${m?.symbol ?? `#${market}`} now.`, market }
+      : closeOrder(m, p.base, p.leverage ?? 1, `Closed by you from the position card.`)
+  return { proposal, readAt: new Date() }
+}
+
+/** Sends a "Close now" after a second read; the size may only be the same or smaller than the one shown. */
+export const sendCloseNow = (key: AgentKey, market: number, approved: OrderPlan, rt: AgentRuntime, say: (s: string) => void = () => {}) =>
+  sendChecked(key, approved, async () => (await readCloseNow(key, market)).proposal, rt, say)
+
 /** Sends the user's own order, through the same second read and the same hard limits. */
 export const sendOwnOrder = (key: AgentKey, limits: Limits, own: OwnOrder, approved: OrderPlan, rt: AgentRuntime, say: (s: string) => void = () => {}) =>
   sendChecked(key, approved, async () => (await readOwnOrder(key, limits, own, rt)).proposal, rt, say)

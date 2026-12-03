@@ -24,6 +24,9 @@ type RawPosition = {
   unrealized_pnl: string
   liquidation_price: string
   open_order_count: number
+  /** Margin fraction in percent, "10.00" is 10%, so 10x. */
+  initial_margin_fraction?: string
+  realized_pnl?: string
 }
 
 export type RawTradingAccount = {
@@ -71,7 +74,8 @@ export async function readMarketSpecs(markets: number[]): Promise<MarketSpec[]> 
   })
 }
 
-export type AccountPosition = PositionView & { symbol: string; openOrders: number }
+/** `leverage` from the position's margin fraction (null when Lighter gave none); `realizedPnl` is Lighter's own count. */
+export type AccountPosition = PositionView & { symbol: string; openOrders: number; leverage: number | null; realizedPnl: number }
 
 export type TradingAccount = {
   /** The wallet that owns the account. */
@@ -91,6 +95,8 @@ export function toTradingAccount(a: RawTradingAccount): TradingAccount {
       unrealizedPnl: Number(p.unrealized_pnl),
       liquidationPrice: Number(p.liquidation_price),
       openOrders: p.open_order_count,
+      leverage: Number(p.initial_margin_fraction) > 0 ? Math.round(100 / Number(p.initial_margin_fraction)) : null,
+      realizedPnl: Number(p.realized_pnl ?? 0) || 0,
     })
   }
   return { wallet: a.l1_address ?? '', equity: Number(a.total_asset_value), available: Number(a.available_balance), positions }
@@ -121,3 +127,16 @@ export const accountView = (a: TradingAccount, dayStartEquity: number): AccountV
   available: a.available,
   dayStartEquity,
 })
+
+/** A fill on Lighter, only the fields we read: when it happened (ms). */
+type RawTrade = { trade_id: number; timestamp: number; type: string }
+
+/**
+ * Fills of this account since `sinceMs`, newest first, from Lighter's public /trades (no login needed). Reads one page of
+ * 100; `more` says the page was full, so the count is at least that.
+ */
+export async function readAccountTrades(account: number, sinceMs: number): Promise<{ count: number; more: boolean; readAt: Date }> {
+  const j = await getJson<{ trades?: RawTrade[] }>(`/trades?account_index=${account}&market_type=perp&sort_by=timestamp&sort_dir=desc&limit=100`)
+  const list = j.trades ?? []
+  return { count: list.filter((t) => t.timestamp >= sinceMs).length, more: list.length === 100 && list[99].timestamp >= sinceMs, readAt: new Date() }
+}
