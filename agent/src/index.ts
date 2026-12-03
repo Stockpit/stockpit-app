@@ -10,7 +10,8 @@ import { KeyCheckError, readKeyLock } from './lighter-key-check'
 import { makeNote, NOTE_EVERY_MIN, NOTE_MODEL, type AskModel } from './market-note'
 import { openSeed, sealSeed } from './seal'
 import { bootSigner } from './signer-boot'
-import { addReceipt, agentByChat, dayStart, forgetAgent, getAgent, getNote, linkChat, neuronsOn, noteIfChanged, putAgent, putLinkCode, putNote, recentReceipts, runningAgents, setStatus, takeLinkCode, toView, type AgentRow } from './store'
+import { outageStep, pushBack, pushDown } from './outage'
+import { addReceipt, agentByChat, dayStart, forgetAgent, getAgent, getNote, linkChat, neuronsOn, noteIfChanged, outageIfChanged, putAgent, putLinkCode, putNote, recentReceipts, runningAgents, setStatus, takeLinkCode, toView, type AgentRow } from './store'
 import { HELP, LINK_TTL_MS, linkUrl, marketsText, newLinkCode, NOT_LINKED, parseCommand, pushReceipt, pushStopped, receiptsText, statusText } from './telegram'
 
 // "Run on its own": /api/agent/* for the site, and a cron tick every minute that runs each running agent's rule.
@@ -153,7 +154,7 @@ async function answer(env: Env, chatId: string, text: string): Promise<string> {
   if (c.cmd === 'help' || (c.cmd === 'start' && !c.code)) return HELP
   if (c.cmd === 'start' && c.code) {
     const account = await takeLinkCode(env.DB, c.code, Date.now())
-    if (account === null) return 'This link has expired or was already used. Make a new one in the app, step 6.'
+    if (account === null) return 'This link has expired or was already used. Make a new one in the app: Server and Telegram, then Connect Telegram.'
     if (!(await getAgent(env.DB, account))) return 'That agent is no longer on the server, so there is nothing to follow.'
     await linkChat(env.DB, account, chatId)
     return `Linked to the agent for Lighter account #${account}. You will get a message whenever it sends orders or stops.\n\nSend /status to see it now.`
@@ -250,7 +251,7 @@ async function route(req: Request, env: Env): Promise<Response> {
     return agentState(env, row.account)
   }
   if (path === '/api/agent/resume') {
-    if (row.valid_until <= now / 1000) throw new KeyCheckError('The key has expired. Lock it again in step 4 and hand it over again.')
+    if (row.valid_until <= now / 1000) throw new KeyCheckError('The key has expired. Lock it again in the Key & start step and hand it over again.')
     await setStatus(env.DB, row.account, 'running', 'Started again by you.', now)
     return agentState(env, row.account)
   }
@@ -269,17 +270,31 @@ async function route(req: Request, env: Env): Promise<Response> {
   return json(404, { error: 'unknown path' })
 }
 
+/** Tracks whether the agent could run this minute and tells the chat when that changes for long enough. Never throws. */
+async function trackOutage(env: Env, row: AgentRow, ok: boolean, now: number, why = '') {
+  try {
+    const since = row.failing_since
+    const step = outageStep({ since, told: row.failing_told === 1 }, ok, now)
+    await outageIfChanged(env.DB, row, step.next.since, step.next.told)
+    if (step.tell === 'down' && since !== null) await tell(env, row.chat_id, pushDown(since, now, why))
+    if (step.tell === 'back' && since !== null) await tell(env, row.chat_id, pushBack(since, now))
+  } catch (e) {
+    console.log(JSON.stringify({ outage: e instanceof Error ? e.message : String(e) }))
+  }
+}
+
 /** One tick for one agent. Never throws: whatever happens ends up in the agent's note. */
 async function tick(env: Env, row: AgentRow) {
   const now = Date.now()
   try {
     if (row.valid_until <= now / 1000) {
-      const note = 'The key expired, so the agent stopped. Lock it again in step 4 and hand it over again.'
+      const note = 'The key expired, so the agent stopped. Lock it again in the Key & start step and hand it over again.'
       await setStatus(env.DB, row.account, 'stopped', note, now)
       await tell(env, row.chat_id, pushStopped(note))
       return
     }
     const { reading, receipt } = await runOnce(await agentKey(env, row), JSON.parse(row.rule), JSON.parse(row.limits), runtime(env, row))
+    await trackOutage(env, row, true, now)
     if (!receipt) return await noteIfChanged(env.DB, row, reading.proposal.reason, now)
     await addReceipt(env.DB, row.account, receipt)
     await tell(env, row.chat_id, pushReceipt(receipt))
@@ -290,7 +305,9 @@ async function tick(env: Env, row: AgentRow) {
     await setStatus(env.DB, row.account, 'stopped', note, now)
     await tell(env, row.chat_id, pushStopped(note))
   } catch (e) {
-    await noteIfChanged(env.DB, row, `Could not run this minute: ${e instanceof Error ? e.message : String(e)}`, now)
+    const why = e instanceof Error ? e.message : String(e)
+    await noteIfChanged(env.DB, row, `Could not run this minute: ${why}`, now)
+    await trackOutage(env, row, false, now, why)
   }
 }
 

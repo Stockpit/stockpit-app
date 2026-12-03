@@ -168,7 +168,7 @@ export function MarketsPage() {
         </div>
         <p className="mt-4 max-w-2xl text-xs leading-relaxed text-muted">
           {board.readAt ? `Read from api.rh.lighter.xyz at ${clock(board.readAt)}, refreshed every 30 seconds. ` : ''}
-          Funding / yr: Lighter's current rate over a year; positive means longs pay shorts. Data, not investment advice.
+          Funding / yr: Lighter's current rate over a year. Positive means longs pay shorts. Data, not investment advice.
         </p>
       </main>
       <SiteFooter home={false} />

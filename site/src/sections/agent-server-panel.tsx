@@ -161,7 +161,9 @@ export function AgentServerPanel({ agentKey, onLeave }: { agentKey: AgentKey; on
         <div className="setup-row telegram-row">
           <span className="setup-small telegram-status">
             <TelegramLogo />
-            {agent.telegramLinked ? 'A Telegram chat follows this agent (orders sent, stops).' : 'Telegram is not connected.'}
+            {agent.telegramLinked
+              ? 'A Telegram chat follows this agent: orders sent, stops, and when it cannot run for 5 minutes.'
+              : 'Telegram is not connected.'}
           </span>
           {tgUrl ? (
             <a className="setup-btn telegram-go" href={tgUrl} target="_blank" rel="noreferrer">

@@ -57,7 +57,8 @@ export type OrderPlan = {
 }
 
 /** A hold or block names the market it is about when there is one (the open position, or the closest market). */
-export type Proposal = OrderPlan | { kind: 'hold' | 'blocked'; reason: string; market?: number }
+export type Proposal =
+  OrderPlan | { kind: 'hold' | 'blocked'; reason: string; market?: number; /** Dollars of margin missing, on a margin block. */ needsUsd?: number }
 
 /** A market order may fill up to this far from the mark price, or Lighter cancels it. */
 export const SLIPPAGE = 0.01
@@ -106,7 +107,7 @@ export function carryRuleFrom(v: unknown): { rule: CarryRule } | { error: string
 /** Size and leverage against Lighter's minimum, the market's leverage cap and the user's largest position limit. */
 export function orderProblem(sizeUsd: number, leverage: number, m: Pick<MarketSpec, 'minQuote' | 'maxLeverage'>, limits: Limits): string | null {
   if (!(sizeUsd >= m.minQuote)) return `Size must be at least $${m.minQuote}, Lighter's smallest order.`
-  if (sizeUsd > limits.maxPositionUsd) return `Size is over your largest position limit of $${limits.maxPositionUsd} (step 5).`
+  if (sizeUsd > limits.maxPositionUsd) return `Size is over your largest position limit of $${limits.maxPositionUsd} (Rule & limits).`
   if (!(leverage >= 1 && leverage <= m.maxLeverage)) return `Leverage must be between 1x and ${m.maxLeverage}x on this market.`
   return null
 }
@@ -170,28 +171,33 @@ export function ruleProblemAcross(r: CarryRule, specs: MarketSpec[], limits: Lim
   if (wide) return wide
   const skips = skippedMarkets(r, specs, limits)
   if (specs.length && skips.length === specs.length)
-    return `No market your key is locked to can take this order: ${skips.map((x) => `${x.symbol} ${x.why}`).join('; ')}.`
+    return `No market your key is locked to can take this order: ${skips.map((x) => `${x.symbol} ${x.why}`).join('. ')}.`
   return null
 }
 
 /** One market: what the rule does there, given its position (or none). */
 export function propose(rule: CarryRule, limits: Limits, m: MarketSpec, position: PositionView | null, account: AccountView): Proposal {
   if (!(m.mark > 0)) return { kind: 'hold', reason: `No ${m.symbol} price from Lighter yet.` }
-  if (m.fundingAprPct === null) return { kind: 'hold', reason: `No ${m.symbol} funding rate from Lighter yet.` }
-  const apr = m.fundingAprPct
 
   if (position && position.base !== 0) {
     const side: Side = position.base > 0 ? 'long' : 'short'
     const close = (reason: string) => closeOrder(m, position.base, rule.leverage, reason)
     const entryValue = Math.abs(position.base) * position.entry
     const lossPct = entryValue > 0 ? (-position.unrealizedPnl / entryValue) * 100 : 0
+    const down = lossPct > 0 ? `down ${pct(lossPct)}` : 'not down'
+    // The stop needs no funding rate, so it is checked first (3 Dec 2026: with no rate the agent skipped the stop too).
     if (lossPct >= rule.stopLossPct)
       return close(`Down ${pct(lossPct)} from entry. Your stop is ${pct(rule.stopLossPct)}.`)
-    const carry = carryFor(side, apr)
+    if (m.fundingAprPct === null)
+      return { kind: 'hold', reason: `Holding the ${side}, ${down} from entry. No ${m.symbol} funding rate from Lighter right now, so only your stop is checked.` }
+    const carry = carryFor(side, m.fundingAprPct)
     if (carry < rule.exitAprPct)
       return close(`The ${side} now collects ${pct(carry)} a year, under your close level of ${pct(rule.exitAprPct)}.`)
-    return { kind: 'hold', reason: `Holding the ${side}. It collects ${pct(carry)} a year and is ${lossPct > 0 ? `down ${pct(lossPct)}` : 'not down'} from entry.` }
+    return { kind: 'hold', reason: `Holding the ${side}. It collects ${pct(carry)} a year and is ${down} from entry.` }
   }
+
+  if (m.fundingAprPct === null) return { kind: 'hold', reason: `No ${m.symbol} funding rate from Lighter yet.` }
+  const apr = m.fundingAprPct
 
   const side = entrySide(rule, apr)
   if (!side) return { kind: 'hold', reason: waitReason(rule, apr) }
@@ -243,13 +249,17 @@ function sizedOpen(side: Side, sizeUsd: number, leverage: number, limits: Limits
     return {
       kind: 'blocked',
       reason: capped
-        ? `Your largest position limit of $${limits.maxPositionUsd} buys only ${plan.base} ${m.symbol}, under Lighter's $${m.minQuote} minimum. Raise the limit in step 5 a little.`
+        ? `Your largest position limit of $${limits.maxPositionUsd} buys only ${plan.base} ${m.symbol}, under Lighter's $${m.minQuote} minimum. Raise it a little in Rule & limits.`
         : `$${sizeUsd} buys ${plan.base} ${m.symbol}, under Lighter's minimum order. Raise the size a little.`,
     }
   // Margin at the higher of mark and worst fill price (a short's worst price is under the mark), rounded up to the cent.
   const margin = Math.ceil(((plan.base * Math.max(m.mark, plan.worstPrice)) / leverage) * 100) / 100
   if (margin > account.available)
-    return { kind: 'blocked', reason: `Needs $${margin.toFixed(2)} margin at ${leverage}x; $${account.available.toFixed(2)} is free on Lighter.` }
+    return {
+      kind: 'blocked',
+      reason: `Needs $${margin.toFixed(2)} margin at ${leverage}x, but $${account.available.toFixed(2)} is free on Lighter.`,
+      needsUsd: Math.ceil((margin - account.available) * 100) / 100,
+    }
   return plan
 }
 

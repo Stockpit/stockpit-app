@@ -5,6 +5,9 @@ import type { CarryRule } from '@/lib/agent-rule'
 // exactly what was understood before saving. The server may try a model first; this parser is the fallback and the
 // check, so the same words always give the same rule here.
 
+/** The example in the words box. The page is in English (owner, 3 Dec 2026); Indonesian words are still read. */
+export const WORDS_EXAMPLE = 'short when funding is over 15% a year, at most $50, stop at a 5% loss'
+
 export type MarketName = { id: number; symbol: string }
 
 /** `marketNote`: set when the words name a market, since the markets come from the agent key, not the rule. */
@@ -43,7 +46,7 @@ export function ruleFromWords(text: string, markets: MarketName[], current: Carr
 
   const market = findMarket(text, markets)
   const marketNote = market
-    ? `The agent watches every market your key is locked to, so naming ${market.symbol} does not limit it. To trade only ${market.symbol}, lock only ${market.symbol} in step 3.`
+    ? `The agent watches every market your key is locked to, so naming ${market.symbol} does not limit it. To trade only ${market.symbol}, lock only ${market.symbol} in the Markets step.`
     : null
 
   const lower = text.toLowerCase()

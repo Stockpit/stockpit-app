@@ -14,7 +14,7 @@ const current: CarryRule = DEFAULT_RULE
 test('PLAN example, Indonesian', () => {
   const r = ruleFromWords('short NVDA kalau carry di atas 15%/tahun, maksimal $500, stop kalau rugi 5%', markets, current)
   assert.deepEqual(r.rule, { ...current, only: 'short', enterAprPct: 15, sizeUsd: 500, stopLossPct: 5 })
-  assert.match(r.marketNote ?? '', /naming NVDA does not limit it\. To trade only NVDA, lock only NVDA in step 3/)
+  assert.match(r.marketNote ?? '', /naming NVDA does not limit it\. To trade only NVDA, lock only NVDA in the Markets step/)
   assert.deepEqual(r.heard, ['Short only', 'Open at 15% a year', 'Size $500', 'Stop at a loss of 5%'])
   assert.deepEqual(r.assumed, ['Close under 0% a year', 'Leverage 10x'])
 })

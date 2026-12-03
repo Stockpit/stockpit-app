@@ -3,6 +3,8 @@
 
 export const LIGHTER_API = 'https://api.rh.lighter.xyz/api/v1'
 
+import type { MarketSpec } from '@/lib/agent-rule'
+
 export type RawMarket = {
   symbol: string
   market_id: number
@@ -16,6 +18,11 @@ export type RawMarket = {
   daily_quote_token_volume: number
   open_interest: number
   market_config?: { hidden?: boolean }
+  size_decimals: number
+  price_decimals: number
+  min_base_amount: string
+  min_quote_amount: string
+  min_initial_margin_fraction: number
 }
 
 export type RawFunding = { market_id: number; exchange: string; symbol: string; rate: number }
@@ -29,6 +36,8 @@ export type StockMarket = {
   openInterestUsd: number
   /** Lighter funding for one year at the current hourly rate, in percent. Positive: longs pay shorts. */
   fundingAprPct: number | null
+  /** The same market as the agent sees it, with Lighter's limits there (leverage cap, smallest order). */
+  spec: MarketSpec
 }
 
 // On 1 Dec 2026 every real-world-asset perp on Lighter RH carried base_interest_rate 0.0032 and every crypto perp
@@ -59,6 +68,22 @@ export const hourlyPctFromRate8h = (rate8h: number): number => (rate8h / 8) * 10
 /** Yearly funding in percent from a `/funding-rates` rate. */
 export const fundingAprPct = (rate8h: number): number => hourlyPctFromRate8h(rate8h) * 24 * 365
 
+export function toMarketSpec(d: RawMarket, fundings: RawFunding[]): MarketSpec {
+  const rate = fundings.find((f) => f.exchange === 'lighter' && f.market_id === d.market_id)?.rate
+  return {
+    id: d.market_id,
+    symbol: d.symbol,
+    mark: Number(d.mark_price) || d.last_trade_price,
+    fundingAprPct: rate === undefined ? null : fundingAprPct(rate),
+    sizeDecimals: d.size_decimals,
+    priceDecimals: d.price_decimals,
+    minBase: Number(d.min_base_amount),
+    minQuote: Number(d.min_quote_amount),
+    // Lighter keeps margin fractions in 1e4 units: 500 is 5%, which is 20x.
+    maxLeverage: Math.floor(10000 / d.min_initial_margin_fraction),
+  }
+}
+
 export function toStockMarkets(details: RawMarket[], fundings: RawFunding[]): StockMarket[] {
   const lighterRate = new Map(fundings.filter((f) => f.exchange === 'lighter').map((f) => [f.market_id, f.rate]))
   return details
@@ -74,6 +99,7 @@ export function toStockMarkets(details: RawMarket[], fundings: RawFunding[]): St
         volumeUsd: m.daily_quote_token_volume,
         openInterestUsd: m.open_interest * mark,
         fundingAprPct: rate === undefined ? null : fundingAprPct(rate),
+        spec: toMarketSpec(m, fundings),
       }
     })
     .sort((a, b) => b.volumeUsd - a.volumeUsd)

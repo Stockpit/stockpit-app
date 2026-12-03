@@ -30,8 +30,9 @@ export default defineConfig({
   server: {
     proxy: {
       // "Run on its own" lives in the agent Worker (../agent, `npm run dev` there). In production it is routed under the
-      // site's own domain, so the browser only ever calls its own origin.
-      '/api/agent': { target: 'http://localhost:8797', changeOrigin: true },
+      // site's own domain, so the browser only ever calls its own origin. STOCKPIT_AGENT_API points dev at the live site
+      // instead (e.g. https://stockpit-49n.pages.dev) to test the new page against the deployed Worker.
+      '/api/agent': { target: process.env.STOCKPIT_AGENT_API ?? 'http://localhost:8797', changeOrigin: true },
       '/lighter': {
         target: 'https://api.rh.lighter.xyz',
         changeOrigin: true,

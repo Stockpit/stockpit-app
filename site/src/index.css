@@ -123,6 +123,11 @@ html.lenis, html.lenis body { height: auto; }
 
 /* ---------- cursor ---------- */
 html.has-custom-cursor, html.has-custom-cursor a, html.has-custom-cursor button { cursor: none; }
+/* A modal <dialog> (the side panels) sits in the browser's top layer, above any z-index, so the dot would be hidden
+   behind it while the real pointer is off. While one is open, the real pointer comes back and the dot steps aside. */
+html.has-custom-cursor:has(dialog[open]) { cursor: auto; }
+html.has-custom-cursor:has(dialog[open]) :is(a, button):not(:disabled) { cursor: pointer; }
+html:has(dialog[open]) .cursor { display: none; }
 .cursor { position: fixed; top: 0; left: 0; z-index: 400; pointer-events: none; mix-blend-mode: difference; }
 .cursor-disc {
   display: grid; place-items: center; translate: -50% -50%; border-radius: 50%; background: #fff;
@@ -382,7 +387,7 @@ html.has-custom-cursor, html.has-custom-cursor a, html.has-custom-cursor button 
 .setup-facts > div { padding: 14px 16px; border-right: 1px solid var(--color-line); border-bottom: 1px solid var(--color-line); }
 .setup-facts dt { font-family: var(--font-mono); font-size: 10px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--color-muted); }
 .setup-facts dd { margin-top: 4px; font-size: 16px; font-weight: 600; overflow-wrap: anywhere; }
-.setup-markets { display: grid; grid-template-columns: repeat(auto-fill, minmax(124px, 1fr)); gap: 8px; max-height: 340px; overflow-y: auto; overscroll-behavior: contain; padding: 2px; }
+.setup-markets { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; max-height: 340px; overflow-y: auto; overscroll-behavior: contain; padding: 2px; }
 .setup-market {
   display: grid; gap: 2px; padding: 12px; text-align: left; border: 1px solid var(--color-line); font-size: 12px;
   transition: border-color 200ms ease, background 200ms ease;
@@ -390,6 +395,12 @@ html.has-custom-cursor, html.has-custom-cursor a, html.has-custom-cursor button 
 .setup-market:hover:not(:disabled) { border-color: var(--color-accent); }
 .setup-market.is-on { border-color: var(--color-accent); background: var(--color-accent-soft); }
 .setup-market-sym { font-family: var(--font-mono); font-size: 14px; font-weight: 600; }
+.setup-market-pay { font-size: 12px; color: var(--color-ink); }
+.setup-market-pay .num { font-size: 15px; font-weight: 700; }
+.setup-market-status { font-family: var(--font-mono); font-size: 10px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--color-muted); min-height: 14px; }
+.setup-market-status.is-opens { color: var(--color-accent-deep); font-weight: 600; }
+.setup-market-status.is-skip { color: #a1321f; }
+.setup-market-price { font-size: 11px; color: var(--color-muted); }
 .setup-market.is-on .setup-market-sym::before { content: '✓ '; color: var(--color-accent-deep); }
 .setup-choice { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 14px; border: 1px solid var(--color-line); font-size: 14px; cursor: pointer; }
 .setup-choice.is-on { border-color: var(--color-accent); background: var(--color-accent-soft); }
@@ -515,8 +526,9 @@ fieldset.setup-row:disabled { opacity: 0.6; }
 .console-setup-count { font-family: var(--font-mono); font-size: 12px; color: var(--color-muted); }
 
 /* ---------- /app dashboard (PLAN 14): action bar, setup strip, two columns, panels ---------- */
-.console { --bar-top: 81px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px; padding-bottom: 248px; }
-@media (min-width: 900px) { .console { padding-bottom: 96px; } }
+.console { --bar-top: 81px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px; padding-bottom: 96px; }
+/* On phones the action bar sits at the bottom; keep room for it, only while it is there (not during setup). */
+@media (max-width: 899px) { .console:has(> .action-bar) { padding-bottom: 248px; } }
 
 /* Action bar: stuck under the site header on wide screens, fixed to the bottom on phones. */
 .action-bar { z-index: 150; display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; padding: 14px 16px; border: 1px solid var(--color-ink); background: var(--color-paper); }
@@ -541,6 +553,7 @@ fieldset.setup-row:disabled { opacity: 0.6; }
 .action-line + .action-line { border-top: 1px solid var(--color-line); }
 .action-line-label { font-family: var(--font-mono); font-size: 10.5px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--color-accent-deep); }
 .action-line-text { min-width: 0; font-size: 14px; line-height: 1.45; color: var(--color-ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.action-line-act { display: flex; gap: 16px; }
 .action-line-act .setup-link { min-height: 36px; }
 @media (max-width: 899px) {
   .action-line { min-height: 32px; gap: 8px; grid-template-columns: 40px minmax(0, 1fr) auto; }
@@ -553,13 +566,14 @@ fieldset.setup-row:disabled { opacity: 0.6; }
 .action-telegram { margin-left: 6px; padding-left: 12px; border-left: 1px solid var(--color-line); color: var(--color-muted); }
 .setup-btn.telegram-go:hover:not(:disabled) .telegram-logo { filter: invert(1); }
 
-/* Setup strip: five steps in a row, one open below. */
+/* Setup strip: the steps in a row, one open below. */
 .strip-wrap, .strip-done { border: 1px solid var(--color-line); padding: 16px 20px; }
 .strip-wrap > .console-setup-head { margin-bottom: 12px; }
 .strip-done > summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .strip-done[open] > summary { margin-bottom: 12px; }
 .strip { display: grid; gap: 16px; }
-.strip-steps { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); border: 1px solid var(--color-line); }
+/* As many equal columns as there are steps, so removing or adding a step never leaves an empty column. */
+.strip-steps { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); border: 1px solid var(--color-line); }
 .strip-steps li + li { border-left: 1px solid var(--color-line); }
 .strip-step { width: 100%; min-height: 64px; display: grid; gap: 2px; align-content: center; padding: 10px 12px; text-align: left; background: var(--color-paper); }
 .strip-step:hover { background: var(--color-accent-soft); }
@@ -568,6 +582,7 @@ fieldset.setup-row:disabled { opacity: 0.6; }
 .strip-title { font-size: 15px; font-weight: 700; line-height: 1.2; }
 .strip-state { font-family: var(--font-mono); font-size: 10px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--color-muted); }
 .strip-step.is-done .strip-state { color: #2f6b3c; }
+.strip-step.is-ready .strip-state { color: var(--color-accent-deep); }
 .strip-step.is-now .strip-state { color: var(--color-accent-deep); font-weight: 600; }
 @media (max-width: 600px) {
   .strip-step { min-height: 56px; padding: 8px 6px; text-align: center; justify-items: center; }
@@ -575,6 +590,8 @@ fieldset.setup-row:disabled { opacity: 0.6; }
   .strip-state { display: none; }
 }
 .strip-open { border-top: 0; }
+.strip-next { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; justify-content: flex-end; padding-top: 16px; border-top: 1px solid var(--color-line); }
+.strip-next .setup-btn { min-height: 44px; }
 .strip-open .setup-step { border-bottom: 0; padding-block: 4px 0; }
 
 /* Two columns: the agent on the left, the markets on the right (its own scroll). */
@@ -585,7 +602,7 @@ fieldset.setup-row:disabled { opacity: 0.6; }
   .dash-right { position: sticky; top: calc(var(--bar-top) + 150px); max-height: calc(100vh - var(--bar-top) - 170px); overflow-y: auto; overscroll-behavior: contain; }
 }
 .dash-bottom { display: grid; gap: 24px; align-items: start; }
-@media (min-width: 1100px) { .dash-bottom { grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); } }
+@media (min-width: 1100px) { .dash-bottom:has(> :nth-child(2)) { grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); } }
 
 /* Position card. */
 .position-card { display: grid; gap: 16px; padding: 20px; border: 1px solid var(--color-ink); border-top: 3px solid var(--color-accent); }
@@ -647,7 +664,8 @@ fieldset.setup-row:disabled { opacity: 0.6; }
 .rule-preview-text { font-size: 14px; line-height: 1.45; }
 
 /* Results, receipts and withdraw. */
-.results, .withdraw { display: grid; gap: 14px; align-content: start; padding: 20px; border: 1px solid var(--color-line); min-width: 0; }
+.results { display: grid; gap: 14px; align-content: start; padding: 20px; border: 1px solid var(--color-line); min-width: 0; }
+.withdraw { display: grid; gap: 14px; align-content: start; min-width: 0; }
 .results-strip { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); border: 1px solid var(--color-line); }
 @media (min-width: 700px) { .results-strip { grid-template-columns: repeat(auto-fit, minmax(128px, 1fr)); } }
 .results-strip > div { padding: 12px 14px; border-right: 1px solid var(--color-line); border-bottom: 1px solid var(--color-line); }
@@ -663,6 +681,26 @@ fieldset.setup-row:disabled { opacity: 0.6; }
 .receipts-table td.is-refused { color: #9a3f1c; }
 .receipts-table td.is-unknown { color: var(--color-accent-deep); }
 .withdraw-lead { font-size: 17px; font-weight: 700; }
+/* Money card: the balance and its two actions, like a wallet app's balance card (owner's decision, 3 Dec 2026). */
+.money-card { display: grid; gap: 16px; align-items: center; padding: 20px; border: 1px solid var(--color-line); background: var(--color-paper); }
+@media (min-width: 700px) { .money-card { grid-template-columns: minmax(0, 1fr) auto; gap: 24px; } }
+.money-card-main { display: grid; gap: 4px; min-width: 0; }
+.money-card-label { font-family: var(--font-mono); font-size: 10.5px; font-weight: 500; letter-spacing: 0.12em; text-transform: uppercase; color: var(--color-accent-deep); }
+.money-card-total { font-size: 36px; line-height: 1.1; font-weight: 700; letter-spacing: -0.02em; }
+.money-card-sub { font-size: 14px; color: var(--color-muted); }
+.money-card-actions { display: flex; gap: 8px; }
+.money-card-actions .setup-btn { min-height: 44px; }
+@media (max-width: 699px) { .money-card-actions .setup-btn { flex: 1 1 0; } }
+.wallet-usdg { display: grid; gap: 12px; margin-top: 8px; padding-top: 16px; border-top: 1px solid var(--color-line); }
+.wallet-usdg-title { font-family: var(--font-mono); font-size: 10.5px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--color-accent-deep); }
+
+/* Preview: what is live now and what setup changes, as two labelled lines like the rule and mode lines. */
+.preview-facts { display: grid; border-top: 1px solid var(--color-line); border-bottom: 1px solid var(--color-line); }
+.preview-facts > div { display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 12px; padding: 10px 0; }
+.preview-facts > div + div { border-top: 1px solid var(--color-line); }
+.preview-facts dt { font-family: var(--font-mono); font-size: 10.5px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--color-accent-deep); padding-top: 3px; }
+.preview-facts dd { font-size: 14px; line-height: 1.5; min-width: 0; }
+@media (max-width: 599px) { .preview-facts > div { grid-template-columns: minmax(0, 1fr); gap: 4px; } }
 .withdraw-steps { display: grid; gap: 8px; padding-left: 20px; list-style: decimal; font-size: 14px; line-height: 1.5; }
 .withdraw-go { display: inline-flex; align-items: center; gap: 12px; justify-self: start; }
 .withdraw-go img { display: block; height: 20px; width: auto; }

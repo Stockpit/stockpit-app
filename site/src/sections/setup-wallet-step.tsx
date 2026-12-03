@@ -1,11 +1,17 @@
 import { useEffect, useState } from 'react'
 import { SetupStep, StepNote, type StepState } from '@/components/setup-step'
+import type { LighterAccount } from '@/data/lighter-account'
 import { useAction } from '@/hooks/use-action'
 import { connect, disconnect, switchToRobinhood, useWallet, walletRequest } from '@/lib/browser-wallet'
 import { encBalanceOf, shortAddress, USDG, usdgFromUnits } from '@/lib/lighter-chain'
+import { DepositForm } from '@/sections/deposit-form'
 
-// Step 1: pick an installed wallet, move it to Robinhood Chain, show its ETH (for gas) and USDG.
-export function SetupWalletStep({ state }: { state: StepState }) {
+type Props = { state: StepState; account: LighterAccount | null | undefined; onAccount: (a: LighterAccount | null) => void }
+
+// Step 1, Wallet & USDG (owner's decision, 3 Dec 2026): pick an installed wallet, move it to Robinhood Chain, show its ETH
+// (for gas) and USDG, then put USDG into the Lighter account. The first deposit opens that account, and the agent key
+// needs it, so both belong to the first step. Later top-ups use Add USDG on the action bar's Money line.
+export function SetupWalletStep({ state, account, onAccount }: Props) {
   const w = useWallet()
   const act = useAction()
   const [bal, setBal] = useState<{ eth: number; usdg: number } | null>(null)
@@ -26,7 +32,12 @@ export function SetupWalletStep({ state }: { state: StepState }) {
   }, [w.address, w.onRobinhood])
 
   return (
-    <SetupStep n={1} title="Connect your wallet" why="Your wallet signs every step. Stockpit never sees its key." state={state}>
+    <SetupStep
+      n={1}
+      title="Connect your wallet and add USDG"
+      why="Your wallet signs every step. Stockpit never sees its key. Your USDG goes into your own Lighter account, and Stockpit cannot withdraw it."
+      state={state}
+    >
       {!w.address && (
         <>
           {w.wallets.length === 0 ? (
@@ -59,16 +70,22 @@ export function SetupWalletStep({ state }: { state: StepState }) {
             {bal && (
               <>
                 <div>
-                  <dt>USDG</dt>
+                  <dt>USDG in wallet</dt>
                   <dd className="num">{bal.usdg.toFixed(2)}</dd>
                 </div>
                 <div>
-                  <dt>ETH for gas</dt>
+                  <dt>ETH in wallet</dt>
                   <dd className="num">{bal.eth.toFixed(5)}</dd>
                 </div>
               </>
             )}
           </dl>
+          {bal && (
+            <p className="setup-small">
+              What your wallet holds, not a fee. ETH pays the network fee when your wallet sends a transaction here (approve, deposit). Trades on Lighter use no
+              ETH.
+            </p>
+          )}
           <div className="setup-row">
             {!w.onRobinhood && (
               <button type="button" className="setup-btn is-main" disabled={act.busy} onClick={() => void act.run(async () => switchToRobinhood())}>
@@ -80,6 +97,12 @@ export function SetupWalletStep({ state }: { state: StepState }) {
             </button>
           </div>
           <StepNote note={null} error={act.error} />
+          {w.onRobinhood && (
+            <div className="wallet-usdg">
+              <h3 className="wallet-usdg-title">USDG on Lighter</h3>
+              <DepositForm address={w.address} account={account} onAccount={onAccount} />
+            </div>
+          )}
         </>
       )}
     </SetupStep>

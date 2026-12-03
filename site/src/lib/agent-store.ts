@@ -1,7 +1,7 @@
 import { DEFAULT_RULE, type CarryRule, type Limits, type NotNow } from '@/lib/agent-rule'
 import type { Receipt } from '@/lib/agent-run'
 
-// What "Ask first" keeps in this browser, one set per wallet: limits (step 5), the rule, whether the agent is stopped,
+// What "Ask first" keeps in this browser, one set per wallet: limits (the Rule & limits step), the rule, whether the agent is stopped,
 // the day's starting equity for the daily loss limit, and receipts of what was sent to Lighter.
 
 /** The limits in plain words (wording from PR #13, 3 Dec 2026). */
@@ -40,6 +40,10 @@ export const loadRule = (wallet: string): CarryRule => {
   return { ...DEFAULT_RULE, ...saved }
 }
 export const saveRule = (wallet: string, r: CarryRule) => write('rule', wallet, r)
+
+/** The markets last picked in setup, kept so a reload before the key is locked does not lose them. */
+export const loadPicked = (wallet: string) => read<number[]>('picked', wallet)
+export const savePicked = (wallet: string, ids: number[]) => write('picked', wallet, ids)
 
 /** Proposals the user answered "Not now"; old entries are dropped when read against fresh numbers (activeNotNow). */
 export const loadNotNow = (wallet: string): NotNow[] => read<NotNow[]>('notNow', wallet) ?? []

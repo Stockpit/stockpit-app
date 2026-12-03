@@ -18,9 +18,11 @@ type Props = {
   busy: boolean
   run: (job: (say: (line: string) => void) => Promise<void>) => Promise<void>
   onSent: (r: Receipt) => void
+  /** Opens Add USDG, offered when the check finds too little free margin. */
+  onAddFunds: () => void
 }
 
-export function AgentOwnOrder({ agentKey, address, markets, start, busy, run, onSent }: Props) {
+export function AgentOwnOrder({ agentKey, address, markets, start, busy, run, onSent, onAddFunds }: Props) {
   const [own, setOwn] = useState<OwnOrder>(start)
   const [checked, setChecked] = useState<{ proposal: Proposal; readAt: Date; for: OwnOrder } | null>(null)
   // A check counts only for the exact order on screen; any edit asks for a new check.
@@ -96,6 +98,11 @@ export function AgentOwnOrder({ agentKey, address, markets, start, busy, run, on
           <span className="setup-small">Read at {clock(current.readAt)}.</span>
         </p>
       )}
+      {current && 'needsUsd' in current.proposal && current.proposal.needsUsd ? (
+        <button type="button" className="setup-btn is-main" disabled={busy} onClick={onAddFunds}>
+          Add USDG (at least {usd(current.proposal.needsUsd)})
+        </button>
+      ) : null}
       <p className="setup-small">Same hard limits as the agent: your largest position, today's loss limit, Lighter's minimum, and one position at a time.</p>
     </div>
   )

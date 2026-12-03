@@ -2,10 +2,10 @@ import type { ReactNode } from 'react'
 
 // The action bar (owner's decision, 3 Dec 2026, PLAN 14.1, 14.7, 14.8): stuck to the top on wide screens and to the
 // bottom on phones, so the agent's state, what it proposes now and the one button that matters are always in reach.
-// Under it, two quiet lines that change rarely: the rule and the mode, each with its own link (owner's decision, 3 Dec
-// 2026: the mode is a line like the rule, not a switch in the top row).
+// Under it, two quiet lines with their own links: the rule and the mode (owner's decision, 3 Dec 2026: a line like the
+// rule, not a switch in the top row). Money has its own card under the bar.
 
-type Line = { text: string; action?: { label: string; onClick: () => void } }
+export type ActionLine = { text: string; actions?: { label: string; onClick: () => void }[] }
 
 type Props = {
   /** The agent's state with its mode, e.g. "Running · Ask first". */
@@ -18,9 +18,9 @@ type Props = {
   /** A short extra beside the status, e.g. whether Telegram follows the server agent. */
   aside?: ReactNode
   /** The rule in one line, and Edit rule. */
-  rule: Line
+  rule: ActionLine
   /** What the mode means in one line, and Change. */
-  mode: Line
+  mode: ActionLine
 }
 
 export function AgentActionBar({ status, tone, now, actions, aside, rule, mode }: Props) {
@@ -44,18 +44,22 @@ export function AgentActionBar({ status, tone, now, actions, aside, rule, mode }
   )
 }
 
-function BarLine({ label, line }: { label: string; line: Line }) {
+function BarLine({ label, line }: { label: string; line: ActionLine }) {
   return (
     <div className="action-line">
       <dt className="action-line-label">{label}</dt>
-      <dd className="action-line-text">{line.text}</dd>
-      {line.action && (
+      <dd className="action-line-text" title={line.text}>
+        {line.text}
+      </dd>
+      {line.actions?.length ? (
         <dd className="action-line-act">
-          <button type="button" className="setup-link" onClick={line.action.onClick}>
-            {line.action.label}
-          </button>
+          {line.actions.map((a) => (
+            <button key={a.label} type="button" className="setup-link" onClick={a.onClick}>
+              {a.label}
+            </button>
+          ))}
         </dd>
-      )}
+      ) : null}
     </div>
   )
 }

@@ -1,0 +1,47 @@
+{
+ "note": "Lighter RH /trades for account 56922, read 3 Dec 2026 19:20 WIB: open short 0.39 SMCI, closed in two fills. Collateral went 2.000000 -> 2.077755 (+0.000039 funding).",
+ "trades": [
+  {
+   "trade_id": 5000012294,
+   "market_id": 53,
+   "size": "0.388",
+   "price": "25.426",
+   "usd_amount": "9.865288",
+   "ask_account_id": 281474976710654,
+   "bid_account_id": 56922,
+   "is_maker_ask": true,
+   "taker_fee": null,
+   "maker_fee": null,
+   "timestamp": 1796300369693,
+   "type": "trade"
+  },
+  {
+   "trade_id": 5000012293,
+   "market_id": 53,
+   "size": "0.002",
+   "price": "25.373",
+   "usd_amount": "0.050746",
+   "ask_account_id": 281474976710256,
+   "bid_account_id": 56922,
+   "is_maker_ask": true,
+   "taker_fee": null,
+   "maker_fee": null,
+   "timestamp": 1796300369693,
+   "type": "trade"
+  },
+  {
+   "trade_id": 4421739531,
+   "market_id": 53,
+   "size": "0.390",
+   "price": "25.625",
+   "usd_amount": "9.993750",
+   "ask_account_id": 56922,
+   "bid_account_id": 15613,
+   "is_maker_ask": false,
+   "taker_fee": null,
+   "maker_fee": null,
+   "timestamp": 1796296891004,
+   "type": "trade"
+  }
+ ]
+}

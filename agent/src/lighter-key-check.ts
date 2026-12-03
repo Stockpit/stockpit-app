@@ -24,8 +24,8 @@ export function lockFromReply(reply: { code?: number; message?: string; api_keys
   const r = k.restrictions
   if (!r) throw new KeyCheckError('Lighter did not show the key lock, so the login was not accepted.')
   const markets = r.market_ids ?? []
-  if (markets.length === 0) throw new KeyCheckError('The key is not locked to markets. Lock it in step 4 first.')
-  if (!r.valid_until || r.valid_until <= nowSec) throw new KeyCheckError('The key has no expiry or has expired. Lock it again in step 4.')
+  if (markets.length === 0) throw new KeyCheckError('The key is not locked to markets. Lock it in the Key & start step first.')
+  if (!r.valid_until || r.valid_until <= nowSec) throw new KeyCheckError('The key has no expiry or has expired. Lock it again in the Key & start step.')
   return { pubkey: k.public_key.replace(/^0x/, '').toLowerCase(), markets, validUntil: r.valid_until, allowedIps: r.allowed_ips ?? [] }
 }
 

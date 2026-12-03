@@ -1,18 +1,30 @@
 import { useState } from 'react'
-import { SetupStep, StepNote, type StepState } from '@/components/setup-step'
+import { StepNote } from '@/components/setup-step'
 import { findAccount, type LighterAccount } from '@/data/lighter-account'
 import { useAction } from '@/hooks/use-action'
 import { waitForReceipt, walletRequest } from '@/lib/browser-wallet'
-import { encAllowance, encApprove, encBalanceOf, encDeposit, LIGHTER_CONTRACT, MIN_DEPOSIT_USDG, ROBINHOOD_CHAIN, USDG, usdgFromUnits, usdgUnits } from '@/lib/lighter-chain'
+import {
+  encAllowance,
+  encApprove,
+  encBalanceOf,
+  encDeposit,
+  LIGHTER_CONTRACT,
+  MIN_DEPOSIT_USDG,
+  ROBINHOOD_CHAIN,
+  USDG,
+  usdgFromUnits,
+  usdgUnits,
+} from '@/lib/lighter-chain'
 import { usd } from '@/lib/format-number'
 
-type Props = { state: StepState; address?: string; account: LighterAccount | null | undefined; onAccount: (a: LighterAccount | null) => void }
+type Props = { address?: string; account: LighterAccount | null | undefined; onAccount: (a: LighterAccount | null) => void }
 
 const tx = (hash: string) => `${ROBINHOOD_CHAIN.explorer}/tx/${hash}`
 
-// Step 2: show the wallet's Lighter account, and move USDG into it. The deposit is simulated first with eth_call
-// (no money moves); if the simulation fails nothing is sent. The first deposit is what opens a Lighter account.
-export function SetupDepositStep({ state, address, account, onAccount }: Props) {
+// The wallet's Lighter account, and moving USDG into it, opened from Add USDG (owner's decisions, 3 Dec 2026: deposits
+// are not a setup step). The first deposit opens the Lighter account. The deposit is simulated first with eth_call (no
+// money moves); if the simulation fails nothing is sent. The wallet signs each step.
+export function DepositForm({ address, account, onAccount }: Props) {
   const act = useAction()
   const [amount, setAmount] = useState('5')
   const [lastTx, setLastTx] = useState<string | null>(null)
@@ -51,7 +63,8 @@ export function SetupDepositStep({ state, address, account, onAccount }: Props) 
       const before = account?.collateral ?? 0
       say('Deposit sent. Waiting for Lighter to credit it (usually a few minutes)…')
       for (let i = 0; i < 40; i++) {
-        const a = await findAccount(address)
+        // A read that fails while waiting is skipped, not the end of the wait.
+        const a = await findAccount(address).catch(() => null)
         if (a && a.collateral > before) {
           onAccount(a)
           say(`Lighter credited it. Account #${a.index} now holds ${usd(a.collateral)}.`)
@@ -70,7 +83,7 @@ export function SetupDepositStep({ state, address, account, onAccount }: Props) 
     })
 
   return (
-    <SetupStep n={2} title="Fund your Lighter account" why="Your USDG sits in your own Lighter account. Stockpit cannot withdraw it." state={state}>
+    <>
       {account === undefined ? (
         <p className="setup-why">Reading Lighter…</p>
       ) : account ? (
@@ -115,6 +128,6 @@ export function SetupDepositStep({ state, address, account, onAccount }: Props) 
           See the last transaction on the explorer ↗
         </a>
       )}
-    </SetupStep>
+    </>
   )
 }

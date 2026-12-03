@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { readAccountTrades, type TradingAccount } from '@/data/lighter-trading'
+import { readAccountTrades, tradeResults, type Fill } from '@/data/lighter-trading'
 import type { Receipt } from '@/lib/agent-run'
 import { clock, signedUsd } from '@/lib/format-number'
 
@@ -7,22 +7,18 @@ import { clock, signedUsd } from '@/lib/format-number'
 // Funding received and fees paid stay "no data yet": Lighter's API docs do not say which /positionFunding field holds the
 // amount (or its sign), nor the unit of a trade's fee fields, and we do not guess money numbers. Net needs both.
 
-type Trades = { count: number; more: boolean; readAt: Date }
+type Trades = { fills: Fill[]; more: boolean; readAt: Date }
 
 export function AgentResults({
   accountIndex,
   since,
-  account,
   markets,
-  readAt,
   receipts,
 }: {
   accountIndex: number
   /** When the agent key was made (ms): trades are counted from here. */
   since: number
-  account: TradingAccount | null
   markets: number[]
-  readAt: Date | null
   receipts: Receipt[]
 }) {
   const [trades, setTrades] = useState<Trades | null | 'error'>(null)
@@ -38,14 +34,19 @@ export function AgentResults({
     }
   }, [accountIndex, since, last])
 
-  const realized = account ? markets.reduce((sum, id) => sum + (account.positions.get(id)?.realizedPnl ?? 0), 0) : null
+  const got = trades && trades !== 'error' ? trades : null
+  const sum = got ? tradeResults(got.fills.filter((f) => markets.includes(f.market))) : null
   const cells: [string, string, string | null][] = [
     [
       'Trades',
-      trades === null ? '…' : trades === 'error' ? 'no data yet' : `${trades.count}${trades.more ? '+' : ''}`,
-      trades && trades !== 'error' ? `since the key was made · ${clock(trades.readAt)}` : null,
+      trades === null ? '…' : !sum || !got ? 'no data yet' : `${sum.trades}${got.more ? '+' : ''}`,
+      got ? `since the key was made · ${clock(got.readAt)}` : null,
     ],
-    ['Realized P&L', realized === null ? '…' : signedUsd(realized), readAt ? `Lighter's count on your markets · ${clock(readAt)}` : null],
+    [
+      'Realized P&L',
+      trades === null ? '…' : !sum || !got || got.more ? 'no data yet' : signedUsd(sum.realizedPnl),
+      got ? `from your fills on Lighter · ${clock(got.readAt)}` : null,
+    ],
     ['Funding received', 'no data yet', null],
     ['Fees paid', 'no data yet', null],
     ['Net', 'no data yet', 'needs funding and fees'],
@@ -98,7 +99,7 @@ export function AgentResults({
                     <td className={ok ? 'is-ok' : unknown ? 'is-unknown' : r.sent.length ? 'is-refused' : ''}>
                       {r.sent.length === 0
                         ? 'nothing sent'
-                        : r.sent.map((s) => `${s.what}: ${s.code === 200 ? 'accepted' : s.code === 0 ? 'no answer' : `refused ${s.code}`}`).join('; ')}
+                        : r.sent.map((s) => `${s.what}: ${s.code === 200 ? 'accepted' : s.code === 0 ? 'no answer' : `refused ${s.code}`}`).join(', ')}
                     </td>
                     <td>{r.after ?? ''}</td>
                   </tr>

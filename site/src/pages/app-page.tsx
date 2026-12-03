@@ -5,12 +5,14 @@ import type { StepState } from '@/components/setup-step'
 import { findAccount, type LighterAccount } from '@/data/lighter-account'
 import { useStockMarkets } from '@/data/use-stock-markets'
 import { loadAgentKey, type SavedAgentKey } from '@/lib/agent-key-store'
+import { DEFAULT_RULE, ruleProblemAcross, type CarryRule, type Limits } from '@/lib/agent-rule'
+import { DEFAULT_LIMITS, loadLimits, loadPicked, loadRule, saveLimits, savePicked, saveRule } from '@/lib/agent-store'
 import { useWallet } from '@/lib/browser-wallet'
+import { AddFundsPanel } from '@/sections/add-funds-panel'
 import { AgentConsole } from '@/sections/agent-console'
-import { SetupDepositStep } from '@/sections/setup-deposit-step'
 import { SetupKeyStep } from '@/sections/setup-key-step'
-import { SetupLimitsStep } from '@/sections/setup-limits-step'
 import { SetupMarketsStep } from '@/sections/setup-markets-step'
+import { SetupRuleStep } from '@/sections/setup-rule-step'
 import { SetupStrip } from '@/sections/setup-strip'
 import { SetupWalletStep } from '@/sections/setup-wallet-step'
 import { SiteFooter } from '@/sections/site-footer'
@@ -19,80 +21,139 @@ import { SiteHeader } from '@/sections/site-header'
 const NVDA = 15
 const stepState = (done: boolean, open: boolean): StepState => (done ? 'done' : open ? 'now' : 'later')
 
-// /app: the agent dashboard (PLAN 14). The action bar, then the five setup steps as one strip (folded away once done),
-// then the agent, the markets, results and withdraw. Everything that moves money or touches the key is signed
+// /app: the agent dashboard (PLAN 14). The action bar, the money card (Add USDG, Withdraw), then the setup steps as one
+// strip (folded away once done), then the agent, the markets and the results. Everything that moves money or touches the key is signed
 // in the user's own wallet; Stockpit's code here only reads Lighter and prepares what the wallet signs.
 export function AppPage() {
   const wallet = useWallet()
   const board = useStockMarkets()
   const [account, setAccount] = useState<LighterAccount | null | undefined>(undefined)
+  // Set while Lighter does not answer the account read; the read is tried again every 30 seconds until it does.
+  const [accountError, setAccountError] = useState<string | null>(null)
   const [saved, setSaved] = useState<SavedAgentKey | null>(null)
   const [picked, setPicked] = useState<number[]>([NVDA])
   const [days, setDays] = useState(30)
+  const [fundsOpen, setFundsOpen] = useState(false)
+  const [rule, setRule] = useState<CarryRule>(DEFAULT_RULE)
+  const [limits, setLimits] = useState<Limits>(DEFAULT_LIMITS)
 
   const ready = Boolean(wallet.address && wallet.onRobinhood)
 
   useEffect(() => {
     setAccount(undefined)
+    setAccountError(null)
     if (!ready || !wallet.address) return
+    const address = wallet.address
     let alive = true
-    findAccount(wallet.address)
-      .then((a) => alive && setAccount(a))
-      .catch(() => alive && setAccount(null))
+    let retry: number | undefined
+    // A failed read is not "no account" (3 Dec 2026: while Lighter was down the page said "No Lighter account yet" and
+    // hid a running agent with an open position). Keep it unknown and try again.
+    const load = () =>
+      findAccount(address)
+        .then((a) => {
+          if (!alive) return
+          setAccount(a)
+          setAccountError(null)
+        })
+        .catch((e: unknown) => {
+          if (!alive) return
+          setAccountError(e instanceof Error ? e.message : String(e))
+          retry = window.setTimeout(load, 30_000)
+        })
+    void load()
     return () => {
       alive = false
+      window.clearTimeout(retry)
     }
   }, [ready, wallet.address])
+
+  // One rule for the whole page (owner, 3 Dec 2026: editable from the start, not only after setup): saved per wallet.
+  useEffect(() => {
+    setRule(wallet.address ? loadRule(wallet.address) : DEFAULT_RULE)
+    setLimits(wallet.address ? loadLimits(wallet.address) : DEFAULT_LIMITS)
+  }, [wallet.address])
+  const saveNewRule = (r: CarryRule) => {
+    if (wallet.address) saveRule(wallet.address, r)
+    setRule(r)
+  }
+  const saveNewLimits = (l: Limits) => {
+    if (wallet.address) saveLimits(wallet.address, l)
+    setLimits(l)
+  }
 
   useEffect(() => {
     const k = wallet.address ? loadAgentKey(wallet.address) : null
     setSaved(k)
-    if (k?.markets.length) setPicked(k.markets)
+    // The picks are kept per wallet (3 Dec 2026: 16 were picked, the page lost them, and the key was locked to NVDA alone).
+    const last = wallet.address ? loadPicked(wallet.address) : null
+    if (last?.length) setPicked(last)
+    else if (k?.markets.length) setPicked(k.markets)
   }, [wallet.address])
+  const pickMarkets = (ids: number[]) => {
+    if (wallet.address) savePicked(wallet.address, ids)
+    setPicked(ids)
+  }
 
-  // A key saved for another Lighter account (the wallet was used elsewhere) is not this account's key.
-  const key = saved && account && saved.account === account.index ? saved : null
+  // A key saved for another Lighter account (the wallet was used elsewhere) is not this account's key. While Lighter does
+  // not answer, the saved key for this wallet is kept, so a running agent stays on screen with its last read.
+  const key = saved && (account ? saved.account === account.index : account === undefined && accountError !== null) ? saved : null
   const funded = Boolean(account && account.collateral > 0)
   const keyLocked = Boolean(key && key.validUntil > Date.now() / 1000)
 
-  const steps: [string, boolean][] = [
-    ['connect your wallet', ready],
-    ['fund your Lighter account', funded],
-    ['pick its markets', keyLocked],
-    ['create and lock the agent key', keyLocked],
-    ['set its limits', keyLocked],
-  ]
-  const nextStep = steps.find(([, d]) => !d)?.[0] ?? null
+  // The rule fits the picked markets and Lighter's limits there (the same check as at hand-over), so the key may be made.
+  const pickedSpecs = board.markets.filter((m) => picked.includes(m.id)).map((m) => m.spec)
+  const ruleProblem = picked.length ? ruleProblemAcross(rule, pickedSpecs, limits) : 'Pick at least one market in the Markets step.'
 
   const setup = (
     <SetupStrip
       steps={[
-        { title: 'Wallet', done: ready, node: <SetupWalletStep state={stepState(ready, true)} /> },
         {
-          title: 'Fund',
-          done: funded,
-          node: <SetupDepositStep state={stepState(funded, ready)} address={wallet.address} account={account} onAccount={setAccount} />,
+          title: 'Wallet & USDG',
+          done: ready && funded,
+          notReady: ready ? 'Add USDG first: the first deposit opens your Lighter account.' : 'Connect your wallet first.',
+          node: <SetupWalletStep state={stepState(ready && funded, true)} account={account} onAccount={setAccount} />,
         },
         {
           title: 'Markets',
           done: keyLocked,
+          ready: picked.length > 0,
+          notReady: 'Pick at least one market.',
           node: (
             <SetupMarketsStep
-              state={stepState(funded && picked.length > 0 && keyLocked, funded)}
+              state={stepState(keyLocked, ready)}
               markets={board.markets}
+              rule={rule}
+              limits={limits}
               picked={picked}
-              onPick={setPicked}
+              onPick={pickMarkets}
               days={days}
               onDays={setDays}
             />
           ),
         },
         {
-          title: 'Key',
+          title: 'Rule & limits',
+          done: keyLocked,
+          ready: !ruleProblem,
+          notReady: ruleProblem ?? undefined,
+          node: (
+            <SetupRuleStep
+              state={stepState(keyLocked, ready)}
+              rule={rule}
+              limits={limits}
+              picked={picked}
+              board={board.markets}
+              onSaveRule={saveNewRule}
+              onSaveLimits={saveNewLimits}
+            />
+          ),
+        },
+        {
+          title: 'Key & start',
           done: keyLocked,
           node: (
             <SetupKeyStep
-              state={stepState(keyLocked, funded && picked.length > 0)}
+              state={stepState(keyLocked, funded && !ruleProblem)}
               address={wallet.address}
               account={account}
               picked={picked}
@@ -103,7 +164,6 @@ export function AppPage() {
             />
           ),
         },
-        { title: 'Limits', done: keyLocked, node: <SetupLimitsStep state={keyLocked ? 'done' : 'later'} address={wallet.address} /> },
       ]}
     />
   )
@@ -120,9 +180,15 @@ export function AppPage() {
           markets={board.markets}
           marketsReadAt={board.readAt}
           account={account}
-          nextStep={nextStep}
-          setup={setup}
+          accountError={accountError}
+          ready={ready}
+          onAddFunds={() => setFundsOpen(true)}
+          rule={rule}
+          onSaveRule={saveNewRule}
+          onSaveLimits={saveNewLimits}
+          setup={accountError && account === undefined ? null : setup}
         />
+        <AddFundsPanel open={fundsOpen} onClose={() => setFundsOpen(false)} address={wallet.address} account={account} onAccount={setAccount} />
       </main>
       <SiteFooter home={false} />
     </MotionConfig>

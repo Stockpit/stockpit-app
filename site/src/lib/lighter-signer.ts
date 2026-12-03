@@ -33,7 +33,7 @@ export async function signChangePubKey(account: number, walletSig: string, nonce
   return String((await call('_signChangePubKey', account, walletSig, nonce, slot)).txInfo)
 }
 
-// Agent key signing. The key's seed was made in this browser in step 4; Lighter only accepts what it signs inside the
+// Agent key signing. The key's seed was made in this browser in the Key & start step; Lighter only accepts what it signs inside the
 // key's lock (picked markets, expiry), so withdrawals and transfers signed with it fail with 71003.
 // Values are from lighter-go v1.0.13 types/txtypes/constants.go: order type 1 = market, time in force 0 = immediate or
 // cancel, which needs order expiry 0. Margin mode 0 = cross.
