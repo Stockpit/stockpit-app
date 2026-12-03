@@ -8,16 +8,7 @@ import type { StockMarket } from '@/data/lighter-markets'
 import { useMarketNote } from '@/data/market-note'
 import { useAction } from '@/hooks/use-action'
 import type { SavedAgentKey } from '@/lib/agent-key-store'
-import {
-  DEFAULT_RULE,
-  describeRule,
-  ruleProblemAcross,
-  skippedMarkets,
-  type CarryRule,
-  type NotNow,
-  type OrderPlan,
-  type Side,
-} from '@/lib/agent-rule'
+import { DEFAULT_RULE, describeRule, ruleProblemAcross, skippedMarkets, type CarryRule, type NotNow, type OrderPlan, type Side } from '@/lib/agent-rule'
 import { describePositions, readAndPropose, readCloseNow, sendApproved, sendCloseNow, stopAll, type Reading, type Receipt } from '@/lib/agent-run'
 import {
   addReceipt,
@@ -44,7 +35,8 @@ import { AgentOwnOrder } from '@/sections/agent-own-order'
 import { AgentPositionCard } from '@/sections/agent-position-card'
 import { AgentResults } from '@/sections/agent-results'
 import { AgentRulePanel } from '@/sections/agent-rule-panel'
-import { AgentHandOver, AgentServerPanel } from '@/sections/agent-server-panel'
+import { AgentHandOver, AgentServerPanel, TelegramLogo } from '@/sections/agent-server-panel'
+import { serverStatus } from '@/data/agent-server'
 import { AgentWithdraw } from '@/sections/agent-withdraw'
 
 type Props = {
@@ -213,9 +205,7 @@ function AgentIdle({ address, account, nextStep, markets, marketsReadAt, setup }
                   : 'Connect a wallet to see it.'}
             </p>
           )}
-          <p className="setup-small">
-            Your limits: {limitsText(idleLimits)}
-          </p>
+          <p className="setup-small">Your limits: {limitsText(idleLimits)}</p>
         </Panel>
       </div>
     </>
@@ -238,6 +228,7 @@ function AgentLive({ address, agentKey, markets, setup }: Props & { address: str
   const [onServer, setOnServer] = useState(false)
   const [lastRead, setLastRead] = useState<number | null>(null)
   const [open, setOpen] = useState<Open>(null)
+  const [telegram, setTelegram] = useState<boolean | null>(null)
   const act = useAction()
   const { lines, add } = useAgentLog()
   const note = useMarketNote()
@@ -298,6 +289,20 @@ function AgentLive({ address, agentKey, markets, setup }: Props & { address: str
     }, READ_EVERY_MS)
     return () => window.clearInterval(t)
   }, [read, stopped])
+
+  // While the server runs the agent, the bar says whether a Telegram chat follows it. Read again when a panel closes,
+  // since connecting Telegram happens in the server panel.
+  useEffect(() => {
+    if (!onServer) return setTelegram(null)
+    if (open) return
+    let alive = true
+    serverStatus(agentKey)
+      .then((s) => alive && setTelegram(s.agent?.telegramLinked ?? null))
+      .catch(() => alive && setTelegram(null))
+    return () => {
+      alive = false
+    }
+  }, [onServer, open, agentKey])
 
   const keyIds = agentKey.markets.join(',')
   const keyScan = useMemo(
@@ -522,6 +527,14 @@ function AgentLive({ address, agentKey, markets, setup }: Props & { address: str
         onMode={onMode}
         now={barNow}
         actions={barActions}
+        aside={
+          onServer && telegram !== null ? (
+            <span className="action-telegram">
+              <TelegramLogo />
+              {telegram ? 'Telegram on' : 'Telegram off'}
+            </span>
+          ) : undefined
+        }
         rule={describeRule(rule, symbols)}
         onEditRule={onServer ? undefined : () => setOpen({ kind: 'rule' })}
       />

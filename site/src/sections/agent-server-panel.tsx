@@ -13,7 +13,21 @@ const day = (unix: number) => new Date(unix * 1000).toLocaleDateString('en-GB', 
  * "Run on its own", before hand-over: what changes and what the risk is, then a two-press button. The seed leaves this
  * browser only here, and the server keeps it only after Lighter confirms the key is registered and locked.
  */
-export function AgentHandOver({ agentKey, rule, limits, markets, disabled, onDone }: { agentKey: AgentKey & { validUntil: number }; rule: CarryRule; limits: Limits; markets: string; disabled: boolean; onDone: (s: ServerState) => void }) {
+export function AgentHandOver({
+  agentKey,
+  rule,
+  limits,
+  markets,
+  disabled,
+  onDone,
+}: {
+  agentKey: AgentKey & { validUntil: number }
+  rule: CarryRule
+  limits: Limits
+  markets: string
+  disabled: boolean
+  onDone: (s: ServerState) => void
+}) {
   const act = useAction()
   const [armed, setArmed] = useState(false)
   const [notRestricted, setNotRestricted] = useState(false)
@@ -29,9 +43,9 @@ export function AgentHandOver({ agentKey, rule, limits, markets, disabled, onDon
     <div className="agent-mode">
       <h3 className="setup-legend">What changes</h3>
       <p className="setup-why">
-        Our server keeps a sealed copy of the agent key and runs this rule every minute, also when this page is closed. It
-        sends orders without asking. The key still cannot withdraw or transfer. If our server were broken into, someone
-        could make bad trades in {markets} until {day(agentKey.validUntil)}, when the key expires.
+        Our server keeps a sealed copy of the agent key and runs this rule every minute, also when this page is closed. It sends orders without asking. The key
+        still cannot withdraw or transfer. If our server were broken into, someone could make bad trades in {markets} until {day(agentKey.validUntil)}, when the
+        key expires.
       </p>
       <label className="agent-confirm">
         <input type="checkbox" checked={notRestricted} onChange={(e) => setNotRestricted(e.target.checked)} />
@@ -44,7 +58,13 @@ export function AgentHandOver({ agentKey, rule, limits, markets, disabled, onDon
         </span>
       </label>
       <div className="setup-row">
-        <button type="button" className={`setup-btn ${armed ? 'is-main' : ''}`} disabled={disabled || act.busy || !notRestricted} onClick={go} onBlur={() => setArmed(false)}>
+        <button
+          type="button"
+          className={`setup-btn ${armed ? 'is-main' : ''}`}
+          disabled={disabled || act.busy || !notRestricted}
+          onClick={go}
+          onBlur={() => setArmed(false)}
+        >
           {armed ? 'Press again: hand the key to the server' : 'Run on its own'}
         </button>
       </div>
@@ -52,6 +72,9 @@ export function AgentHandOver({ agentKey, rule, limits, markets, disabled, onDon
     </div>
   )
 }
+
+/** Telegram's official mark (Simple Icons 16.39.0), beside words that already name it, so it carries no alt text. */
+export const TelegramLogo = () => <img className="telegram-logo" src="/logos/telegram.svg" alt="" width={16} height={16} />
 
 /** "Run on its own", after hand-over: the server's status, its note, Stop, Start again, and taking the key back. */
 export function AgentServerPanel({ agentKey, onLeave }: { agentKey: AgentKey; onLeave: () => void }) {
@@ -105,12 +128,19 @@ export function AgentServerPanel({ agentKey, onLeave }: { agentKey: AgentKey; on
       </p>
       {agent && (
         <p className="setup-small">
-          Server checked at {new Date(agent.updatedAt).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}. Key expires {day(agent.validUntil)}.
+          Server checked at {new Date(agent.updatedAt).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}. Key expires {day(agent.validUntil)}
+          .
         </p>
       )}
       <div className="setup-row">
         {agent?.status === 'running' ? (
-          <button type="button" className={`setup-btn agent-stop ${armStop ? 'is-armed' : ''}`} disabled={act.busy} onClick={stop} onBlur={() => setArmStop(false)}>
+          <button
+            type="button"
+            className={`setup-btn agent-stop ${armStop ? 'is-armed' : ''}`}
+            disabled={act.busy}
+            onClick={stop}
+            onBlur={() => setArmStop(false)}
+          >
             {armStop ? 'Press again: cancel orders and close all' : 'Stop'}
           </button>
         ) : (
@@ -128,16 +158,19 @@ export function AgentServerPanel({ agentKey, onLeave }: { agentKey: AgentKey; on
         </button>
       </div>
       {agent && (
-        <div className="setup-row">
-          <span className="setup-small">
-            Telegram: {agent.telegramLinked ? 'a chat follows this agent (orders sent, stops).' : 'not connected.'}
+        <div className="setup-row telegram-row">
+          <span className="setup-small telegram-status">
+            <TelegramLogo />
+            {agent.telegramLinked ? 'A Telegram chat follows this agent (orders sent, stops).' : 'Telegram is not connected.'}
           </span>
           {tgUrl ? (
-            <a className="setup-btn" href={tgUrl} target="_blank" rel="noreferrer">
+            <a className="setup-btn telegram-go" href={tgUrl} target="_blank" rel="noreferrer">
+              <TelegramLogo />
               Open @stockpitai_bot (works once, 15 minutes)
             </a>
           ) : (
-            <button type="button" className="setup-link" disabled={act.busy} onClick={() => void connectTelegram()}>
+            <button type="button" className="setup-btn telegram-go" disabled={act.busy} onClick={() => void connectTelegram()}>
+              <TelegramLogo />
               {agent.telegramLinked ? 'Move to another chat' : 'Connect Telegram'}
             </button>
           )}
