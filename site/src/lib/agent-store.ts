@@ -4,6 +4,10 @@ import type { Receipt } from '@/lib/agent-run'
 // What "Ask first" keeps in this browser, one set per wallet: limits (step 5), the rule, whether the agent is stopped,
 // the day's starting equity for the daily loss limit, and receipts of what was sent to Lighter.
 
+/** The limits in plain words (wording from PR #13, 3 Dec 2026). */
+export const limitsText = (l: Limits) =>
+  `Positions up to $${l.maxPositionUsd.toLocaleString('en-US')}. No new trades after a ${l.dailyLossPct}% loss in a day.`
+
 export const DEFAULT_LIMITS: Limits = { maxPositionUsd: 100, dailyLossPct: 5 }
 
 

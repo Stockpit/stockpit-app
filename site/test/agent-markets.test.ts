@@ -13,6 +13,8 @@ import {
   NOT_NOW_MS,
   ownOrder,
   proposeAcross,
+  ruleProblemAcross,
+  skippedMarkets,
   stillValid,
   type MarketSpec,
   type OrderPlan,
@@ -154,4 +156,37 @@ test('regression: the second read must use the same Not now list, or an approved
   const approved = asPlan(proposeAcross(rule, limits, specs, none, view, passed))
   assert.equal(stillValid(approved, proposeAcross(rule, limits, specs, none, view, passed)), true, 'same list: sent')
   assert.equal(stillValid(approved, proposeAcross(rule, limits, specs, none, view)), false, 'list dropped: IREN comes back and nothing is sent')
+})
+
+// Real 3 Dec cases on /app: SKHYNIXUSD (best pay) allows only 5x and the rule asks 10x; ANT needs more than $10 of size.
+// Owner's decision, 3 Dec 2026: skip such a market, take the next best, and say which were skipped and why.
+const capped = { ...iren, maxLeverage: 5 } // changed: IREN given SKHYNIXUSD's 5x cap
+const bigMin = { ...soxl, minBase: 1 } // changed: SOXL given a smallest size $10 cannot buy, like ANT
+
+test('a leverage cap skips the best market: the next best opens, and the reason names the skip', () => {
+  const p = asPlan(proposeAcross(rule, limits, [nvda, capped, soxl, ant], none, view))
+  assert.equal(p.kind, 'open')
+  assert.ok([35, 4108].includes(p.market), 'SOXL or ANT, the next best')
+  assert.match(p.reason, /Skipped IREN \(allows up to 5x, your rule uses 10x\)\.$/)
+})
+
+test('a smallest size $10 cannot buy skips that market too: ANT longs open, both skips named', () => {
+  const p = asPlan(proposeAcross({ ...rule, only: undefined }, limits, [nvda, capped, bigMin, ant], none, view))
+  assert.equal(p.market, 4108)
+  assert.equal(p.side, 'long')
+  assert.match(p.reason, /Skipped IREN \(allows up to 5x, your rule uses 10x\), SOXL \(\$10 buys 0\.\d+, under its smallest size of 1\)\.$/)
+})
+
+test('every market past the open level skipped: hold, list them, no order', () => {
+  const p = proposeAcross({ ...rule, only: 'short' }, limits, [nvda, capped, bigMin], none, view)
+  assert.equal(p.kind, 'hold')
+  assert.match(p.reason, /Skipped by Lighter's limits: IREN \(allows up to 5x, your rule uses 10x\), SOXL \(\$10 buys 0\.\d+, under its smallest size of 1\)\.$/)
+})
+
+test('hand-over refuses a rule only when no locked market can take it', () => {
+  assert.equal(ruleProblemAcross(rule, [nvda, capped], limits), null, 'NVDA still fits, IREN is skipped')
+  assert.deepEqual(skippedMarkets(rule, [nvda, capped], limits), [{ id: 49, symbol: 'IREN', why: 'allows up to 5x, your rule uses 10x' }])
+  assert.match(ruleProblemAcross(rule, [capped], limits) ?? '', /^No market your key is locked to can take this order: IREN allows up to 5x/)
+  assert.match(ruleProblemAcross({ ...rule, exitAprPct: 20 }, [nvda], limits) ?? '', /under the open level/, 'rule-wide problems still refuse')
+  assert.match(ruleProblemAcross({ ...rule, sizeUsd: 500 }, [nvda], limits) ?? '', /largest position limit of \$100/)
 })

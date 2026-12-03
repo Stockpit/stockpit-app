@@ -161,11 +161,16 @@ export function waitReason(rule: CarryRule, apr: number): string {
 }
 
 /** The rule against every market the key may trade: the first problem, with the market it is on, or null. */
+/**
+ * Whether the rule can run on the key's markets: its rule-wide problem, or a problem when not one market can take its
+ * order. A market that only some Lighter limit rules out is skipped instead (skippedMarkets says which and why).
+ */
 export function ruleProblemAcross(r: CarryRule, specs: MarketSpec[], limits: Limits): string | null {
-  for (const m of specs) {
-    const p = ruleProblem(r, m, limits)
-    if (p) return `${m.symbol}: ${p}`
-  }
+  const wide = ruleProblem(r, { minQuote: 0, maxLeverage: Infinity }, limits)
+  if (wide) return wide
+  const skips = skippedMarkets(r, specs, limits)
+  if (specs.length && skips.length === specs.length)
+    return `No market your key is locked to can take this order: ${skips.map((x) => `${x.symbol} ${x.why}`).join('; ')}.`
   return null
 }
 
@@ -197,16 +202,42 @@ export function propose(rule: CarryRule, limits: Limits, m: MarketSpec, position
 }
 
 /** An open order of this size and leverage, after the daily loss limit, the size rounding and the margin check. */
+/** Round the size up so $10 stays at or above Lighter's $10 minimum, but never past the largest-position limit. */
+function sizeFor(sizeUsd: number, limits: Limits, m: MarketSpec): { baseInt: number; capped: boolean } {
+  const scale = 10 ** m.sizeDecimals
+  const baseInt = Math.ceil((sizeUsd / m.mark) * scale)
+  if ((baseInt / scale) * m.mark <= limits.maxPositionUsd) return { baseInt, capped: false }
+  return { baseInt: Math.floor((limits.maxPositionUsd / m.mark) * scale), capped: true }
+}
+
+/**
+ * Lighter's own limits on one market that stop the rule's order there (owner's decision, 3 Dec 2026: such a market is
+ * skipped and the next best one is used): its leverage cap, its smallest order in dollars, its smallest size. Null when
+ * the order fits. Rule-wide problems (close level, stop, largest position) are ruleProblem's.
+ */
+export function marketMisfit(r: Pick<CarryRule, 'sizeUsd' | 'leverage'>, m: MarketSpec, limits: Limits): string | null {
+  if (r.leverage > m.maxLeverage) return `allows up to ${m.maxLeverage}x, your rule uses ${r.leverage}x`
+  if (r.sizeUsd < m.minQuote) return `its smallest order is $${m.minQuote}`
+  if (m.mark > 0) {
+    const base = sizeFor(r.sizeUsd, limits, m).baseInt / 10 ** m.sizeDecimals
+    if (base < m.minBase) return `$${r.sizeUsd} buys ${base}, under its smallest size of ${m.minBase}`
+  }
+  return null
+}
+
+/** The locked markets this rule skips, each with Lighter's reason. */
+export const skippedMarkets = (r: CarryRule, specs: MarketSpec[], limits: Limits) =>
+  specs.flatMap((m) => {
+    const why = marketMisfit(r, m, limits)
+    return why ? [{ id: m.id, symbol: m.symbol, why }] : []
+  })
+
 function sizedOpen(side: Side, sizeUsd: number, leverage: number, limits: Limits, m: MarketSpec, account: AccountView, reason: string): Proposal {
   const floor = account.dayStartEquity * (1 - limits.dailyLossPct / 100)
   if (account.dayStartEquity > 0 && account.equity < floor)
     return { kind: 'blocked', reason: `Today's loss passed your ${pct(limits.dailyLossPct)} limit. No new positions until tomorrow (UTC).` }
 
-  // Round the size up so $10 stays at or above Lighter's $10 minimum, but never past the largest-position limit.
-  const scale = 10 ** m.sizeDecimals
-  let baseInt = Math.ceil((sizeUsd / m.mark) * scale)
-  const capped = (baseInt / scale) * m.mark > limits.maxPositionUsd
-  if (capped) baseInt = Math.floor((limits.maxPositionUsd / m.mark) * scale)
+  const { baseInt, capped } = sizeFor(sizeUsd, limits, m)
   const plan = order('open', side, baseInt, m, leverage, reason)
   if (plan.base < m.minBase || plan.notionalUsd < m.minQuote)
     return {
@@ -273,13 +304,25 @@ export function proposeAcross(
   }
 
   const skipped = (c: { m: MarketSpec; side: Side }) => notNow.some((n) => n.market === c.m.id && n.side === c.side)
-  const best = ranked.find((c) => !skipped(c))
-  if (best) {
-    const p = propose(rule, limits, best.m, null, account)
-    return 'side' in p ? p : { ...p, market: best.m.id }
+  // Best pay first. A market Lighter's limits rule out is skipped, and the order says which were skipped and why.
+  const misfits: string[] = []
+  for (const c of ranked) {
+    if (skipped(c)) continue
+    const why = marketMisfit(rule, c.m, limits)
+    if (why) {
+      misfits.push(`${c.m.symbol} (${why})`)
+      continue
+    }
+    const note = misfits.length ? ` Skipped ${misfits.join(', ')}.` : ''
+    const p = propose(rule, limits, c.m, null, account)
+    // Name the market on a block: with many markets, a reason alone does not say which one.
+    return 'side' in p ? { ...p, reason: `${p.reason}${note}` } : { ...p, reason: `${c.m.symbol}: ${p.reason}${note}`, market: c.m.id }
   }
 
-  const skippedNote = ranked.length ? ` ${ranked.length} market${ranked.length === 1 ? '' : 's'} past it ${ranked.length === 1 ? 'is' : 'are'} on Not now.` : ''
+  const onNotNow = ranked.filter(skipped).length
+  const skippedNote =
+    (onNotNow ? ` ${onNotNow} market${onNotNow === 1 ? '' : 's'} past it ${onNotNow === 1 ? 'is' : 'are'} on Not now.` : '') +
+    (misfits.length ? ` Skipped by Lighter's limits: ${misfits.join(', ')}.` : '')
   const funded = specs.filter((m): m is MarketSpec & { fundingAprPct: number } => m.fundingAprPct !== null)
   if (!funded.length) return { kind: 'hold', reason: 'No funding rates from Lighter yet.' }
   const closest = funded
