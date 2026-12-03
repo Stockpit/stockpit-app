@@ -29,7 +29,7 @@ import { browserAgentRuntime } from '@/lib/browser-agent-runtime'
 import { usd } from '@/lib/format-number'
 import { scanMarkets, type Scan } from '@/lib/market-scan'
 import { positionFacts } from '@/lib/position-facts'
-import { AgentActionBar, type BarMode } from '@/sections/agent-action-bar'
+import { AgentActionBar } from '@/sections/agent-action-bar'
 import { AgentOrderTicket } from '@/sections/agent-order-ticket'
 import { AgentOwnOrder } from '@/sections/agent-own-order'
 import { AgentPositionCard } from '@/sections/agent-position-card'
@@ -147,10 +147,9 @@ function AgentIdle({ address, account, nextStep, markets, marketsReadAt, setup }
       <AgentActionBar
         status="Not running · preview"
         tone="idle"
-        mode={null}
-        onMode={() => {}}
         now={nextStep ? `Finish setup to start it. Next: ${nextStep}.` : 'Finish setup to start it.'}
-        rule={`Default until you set yours. ${describeRule(r, [])}`}
+        rule={{ text: `Default until you set yours. ${describeRule(r, [])}` }}
+        mode={{ text: 'Ask first once set up: nothing is sent until you approve it. Run on its own can be picked after setup.' }}
       />
       {setup}
       <div className="dash-grid">
@@ -314,7 +313,7 @@ function AgentLive({ address, agentKey, markets, setup }: Props & { address: str
     [rule, markets, keyIds],
   )
 
-  if (!rule) return <AgentActionBar status="Loading" tone="idle" mode={null} onMode={() => {}} now="Reading your saved rule…" rule="" />
+  if (!rule) return <AgentActionBar status="Loading" tone="idle" now="Reading your saved rule…" rule={{ text: '…' }} mode={{ text: '…' }} />
 
   const spec = reading?.spec
   const limits = loadLimits(address)
@@ -401,10 +400,6 @@ function AgentLive({ address, agentKey, markets, setup }: Props & { address: str
     setReading(null)
     add('ok', `rule saved · ${describeRule(r, symbols)}`)
     close()
-  }
-
-  const onMode = (m: BarMode) => {
-    if (m === 'server' || onServer) setOpen({ kind: 'mode' })
   }
 
   // The latest pass, step by step, from the same reading the bar shows.
@@ -521,10 +516,8 @@ function AgentLive({ address, agentKey, markets, setup }: Props & { address: str
   return (
     <>
       <AgentActionBar
-        status={onServer ? 'Running on our server' : stopped ? 'Stopped' : 'Running while this page is open'}
+        status={onServer ? 'Running · Run on its own' : stopped ? 'Stopped · Ask first' : 'Running · Ask first'}
         tone={stopped && !onServer ? 'stopped' : 'live'}
-        mode={onServer ? 'server' : 'ask'}
-        onMode={onMode}
         now={barNow}
         actions={barActions}
         aside={
@@ -535,8 +528,16 @@ function AgentLive({ address, agentKey, markets, setup }: Props & { address: str
             </span>
           ) : undefined
         }
-        rule={describeRule(rule, symbols)}
-        onEditRule={onServer ? undefined : () => setOpen({ kind: 'rule' })}
+        rule={{
+          text: describeRule(rule, symbols),
+          action: onServer ? undefined : { label: 'Edit rule', onClick: () => setOpen({ kind: 'rule' }) },
+        }}
+        mode={{
+          text: onServer
+            ? 'Run on its own: our server sends orders every minute, also with this page closed. It still cannot withdraw.'
+            : 'Ask first: this page reads Lighter every minute while open, and nothing is sent until you approve it.',
+          action: { label: onServer ? 'Manage' : 'Change', onClick: () => setOpen({ kind: 'mode' }) },
+        }}
       />
       <StepNote note={act.busy ? null : act.note} error={act.error} />
       {setup}
