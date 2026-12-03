@@ -57,6 +57,20 @@ export function toMarketSpec(d: RawDetails, fundings: RawFunding[]): MarketSpec 
   }
 }
 
+/** Several markets in two reads (all details, all funding rates), in the order asked. */
+export async function readMarketSpecs(markets: number[]): Promise<MarketSpec[]> {
+  const [d, f] = await Promise.all([
+    getJson<{ order_book_details?: RawDetails[] }>('/orderBookDetails'),
+    getJson<{ funding_rates: RawFunding[] }>('/funding-rates'),
+  ])
+  const byId = new Map((d.order_book_details ?? []).map((x) => [x.market_id, x]))
+  return markets.map((id) => {
+    const details = byId.get(id)
+    if (!details) throw new Error(`Lighter has no market #${id}`)
+    return toMarketSpec(details, f.funding_rates)
+  })
+}
+
 export type AccountPosition = PositionView & { symbol: string; openOrders: number }
 
 export type TradingAccount = {

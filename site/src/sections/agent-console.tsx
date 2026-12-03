@@ -8,13 +8,14 @@ import { useMarketNote } from '@/data/market-note'
 import type { StockMarket } from '@/data/lighter-markets'
 import { useAction } from '@/hooks/use-action'
 import type { SavedAgentKey } from '@/lib/agent-key-store'
-import { DEFAULT_RULE, describeRule, ruleProblem, type CarryRule, type Side } from '@/lib/agent-rule'
+import { DEFAULT_RULE, describeRule, ruleProblemAcross, type CarryRule, type NotNow, type Side } from '@/lib/agent-rule'
 import { scanMarkets, type Scan } from '@/lib/market-scan'
 import { ruleFromWords, type RuleFromWords } from '@/lib/rule-from-words'
 import { AgentHandOver, AgentServerPanel } from '@/sections/agent-server-panel'
-import { describePosition, readAndPropose, sendApproved, stopAll, type Reading, type Receipt } from '@/lib/agent-run'
+import { describePositions, readAndPropose, sendApproved, stopAll, type Reading, type Receipt } from '@/lib/agent-run'
 import { browserAgentRuntime } from '@/lib/browser-agent-runtime'
-import { addReceipt, DEFAULT_LIMITS, loadLimits, loadOnServer, loadReceipts, loadRule, loadStopped, saveOnServer, saveRule, saveStopped } from '@/lib/agent-store'
+import { addReceipt, DEFAULT_LIMITS, loadLimits, loadNotNow, loadOnServer, loadReceipts, loadRule, loadStopped, saveNotNow, saveOnServer, saveRule, saveStopped } from '@/lib/agent-store'
+import { AgentOwnOrder } from '@/sections/agent-own-order'
 import { clock, usd } from '@/lib/format-number'
 
 type Props = {
@@ -186,7 +187,8 @@ function AgentPreview({ markets, readAt }: { markets: StockMarket[]; readAt: Dat
 
 function AgentLive({ address, agentKey, markets }: Props & { address: string; agentKey: SavedAgentKey }) {
   const name = (id: number) => markets.find((m) => m.id === id)?.symbol ?? `#${id}`
-  const firstMarket = agentKey?.markets[0]
+  const symbols = agentKey.markets.map(name)
+  const [notNow, setNotNow] = useState<NotNow[]>([])
   const [rule, setRule] = useState<CarryRule | null>(null)
   const [draft, setDraft] = useState<CarryRule | null>(null)
   const [words, setWords] = useState('')
@@ -204,25 +206,24 @@ function AgentLive({ address, agentKey, markets }: Props & { address: string; ag
   useNoteLog(note, add)
 
   useEffect(() => {
-    if (!address || firstMarket === undefined) return
-    const saved = loadRule(address, firstMarket)
-    // A saved rule for a market the key may no longer trade falls back to the key's first market.
-    const usable = agentKey?.markets.includes(saved.market) ? saved : { ...saved, market: firstMarket }
-    setRule(usable)
-    setDraft(usable)
+    if (!address) return
+    const saved = loadRule(address)
+    setRule(saved)
+    setDraft(saved)
+    setNotNow(loadNotNow(address))
     setStopped(loadStopped(address))
     setOnServer(loadOnServer(address))
     setReceipts(loadReceipts(address))
-  }, [address, firstMarket, agentKey?.markets])
+  }, [address])
 
   const read = useCallback(async () => {
     if (!address || !agentKey || !rule) return
     try {
-      const r = await readAndPropose(agentKey.account, rule, loadLimits(address), browserAgentRuntime(address))
+      const r = await readAndPropose(agentKey, rule, loadLimits(address), browserAgentRuntime(address), notNow)
       setReading(r)
       setReadError(null)
-      add('read', `read ${r.spec.symbol} · price ${usd(r.spec.mark)} · funding ${yearPct(r.spec.fundingAprPct)}`, r.readAt)
-      add('read', `read account #${agentKey.account} · free margin ${usd(r.account.available)} · ${describePosition(r.account, rule.market, r.spec.symbol)}`, r.readAt)
+      add('read', `read ${r.specs.length} market${r.specs.length === 1 ? '' : 's'}${r.spec ? ` · ${r.spec.symbol} price ${usd(r.spec.mark)}, funding ${yearPct(r.spec.fundingAprPct)}` : ''}`, r.readAt)
+      add('read', `read account #${agentKey.account} · free margin ${usd(r.account.available)} · ${describePositions(r.account, r.specs)}`, r.readAt)
       const p = r.proposal
       if ('side' in p) {
         add('act', `→ propose ${p.kind} ${p.side} ${p.base} ${p.symbol} ≈ ${usd(p.notionalUsd)}${p.kind === 'open' ? ` at ${p.leverage}x` : ''} · waiting for your approve`, r.readAt)
@@ -235,7 +236,7 @@ function AgentLive({ address, agentKey, markets }: Props & { address: string; ag
       add('warn', `could not read Lighter · ${msg}`)
     }
     setLastRead(Date.now())
-  }, [address, agentKey, rule, add])
+  }, [address, agentKey, rule, add, notNow])
 
   // What the approve and stop jobs say, and how they end, goes into the log too.
   useEffect(() => {
@@ -260,7 +261,7 @@ function AgentLive({ address, agentKey, markets }: Props & { address: string; ag
 
   const spec = reading?.spec
   const limits = loadLimits(address)
-  const problem = spec ? ruleProblem(draft, spec, limits) : null
+  const problem = reading ? ruleProblemAcross(draft, reading.specs, limits) : null
   const changed = JSON.stringify(draft) !== JSON.stringify(rule)
   const proposal = reading?.proposal
   const order = proposal && 'side' in proposal ? proposal : null
@@ -290,10 +291,20 @@ function AgentLive({ address, agentKey, markets }: Props & { address: string; ag
 
   const record = (r: Receipt) => setReceipts(addReceipt(address, r))
 
+  // "Not now": nothing is sent; this market and side are not proposed again for an hour, or until the pay dips under the
+  // open level. The read that follows can propose the next market.
+  const notNowOrder = () => {
+    if (!order || order.kind !== 'open') return
+    const next = [...notNow.filter((n) => !(n.market === order.market && n.side === order.side)), { market: order.market, side: order.side, at: Date.now() }]
+    saveNotNow(address, next)
+    setNotNow(next)
+    add('hold', `Not now by you · ${order.side} ${order.symbol}. Not proposed again for an hour, or until its pay dips under your open level.`)
+  }
+
   const approve = () =>
     act.run(async (say) => {
       if (!order) return
-      const r = await sendApproved(agentKey, rule, loadLimits(address), order, browserAgentRuntime(address), say)
+      const r = await sendApproved(agentKey, rule, loadLimits(address), order, browserAgentRuntime(address), notNow, say)
       record(r)
       const ok = r.sent.every((s) => s.code === 200)
       const unknown = r.sent.some((s) => s.code === 0)
@@ -346,15 +357,15 @@ function AgentLive({ address, agentKey, markets }: Props & { address: string; ag
     {
       label: 'Read market',
       at,
-      text: spec ? `${spec.symbol}: price ${usd(spec.mark)}, funding ${yearPct(spec.fundingAprPct)}.` : 'Reading Lighter…',
+      text: reading ? `${reading.specs.length} market${reading.specs.length === 1 ? '' : 's'} your key is locked to (${symbols.join(', ')}).${spec ? ` ${spec.symbol}: price ${usd(spec.mark)}, funding ${yearPct(spec.fundingAprPct)}.` : ''}` : 'Reading Lighter…',
     },
     {
       label: 'Read account',
       at,
-      text: reading ? `Account #${agentKey.account}: free margin ${usd(reading.account.available)}, ${describePosition(reading.account, rule.market, reading.spec.symbol)}.` : 'Reading Lighter…',
+      text: reading ? `Account #${agentKey.account}: free margin ${usd(reading.account.available)}, ${describePositions(reading.account, reading.specs)}.` : 'Reading Lighter…',
     },
     ...noteSteps(note),
-    { label: 'Rule check', at, text: describeRule(rule, name(rule.market)) },
+    { label: 'Rule check', at, text: describeRule(rule, symbols) },
     decisionStep,
   ]
   const liveHeadline = onServer
@@ -370,7 +381,7 @@ function AgentLive({ address, agentKey, markets }: Props & { address: string; ag
   return (
     <>
       <AgentCard status={status} tone={onServer ? 'live' : stopped ? 'stopped' : 'live'} facts={keyFacts}>
-        <p className="agent-rule-text">{describeRule(rule, name(rule.market))}</p>
+        <p className="agent-rule-text">{describeRule(rule, symbols)}</p>
         {!onServer && (
           <div className="setup-row">
             {stopped ? (
@@ -431,6 +442,11 @@ function AgentLive({ address, agentKey, markets }: Props & { address: string; ag
                     Approve and send
                   </button>
                 )}
+                {order?.kind === 'open' && (
+                  <button type="button" className="setup-btn" disabled={act.busy} onClick={notNowOrder}>
+                    Not now
+                  </button>
+                )}
                 <button type="button" className="setup-link" disabled={act.busy} onClick={() => void read()}>
                   Read again
                 </button>
@@ -438,13 +454,27 @@ function AgentLive({ address, agentKey, markets }: Props & { address: string; ag
             )}
             <StepNote note={act.note} error={act.error} />
             {reading && <p className="setup-small">Read from Lighter at {clock(reading.readAt)}. Reads again every minute while this page is open.</p>}
+            {!onServer && !stopped && (
+              <AgentOwnOrder
+                agentKey={agentKey}
+                address={address}
+                markets={reading?.specs ?? []}
+                start={order && order.kind === 'open' ? { market: order.market, side: order.side, sizeUsd: rule.sizeUsd, leverage: order.leverage } : { market: agentKey.markets[0], side: 'short', sizeUsd: rule.sizeUsd, leverage: rule.leverage }}
+                busy={act.busy}
+                run={act.run}
+                onSent={(r) => {
+                  record(r)
+                  void read()
+                }}
+              />
+            )}
           </div>
         </ConsolePanel>
 
         <ConsolePanel title="Market and position">
           <dl className="setup-facts is-two">
             <div>
-              <dt>{spec?.symbol ?? name(rule.market)} price</dt>
+              <dt>{spec?.symbol ?? 'Market'} price</dt>
               <dd className="num">{spec ? usd(spec.mark) : '…'}</dd>
             </div>
             <div>
@@ -453,7 +483,7 @@ function AgentLive({ address, agentKey, markets }: Props & { address: string; ag
             </div>
             <div>
               <dt>Position</dt>
-              <dd>{reading ? describePosition(reading.account, rule.market, reading.spec.symbol) : '…'}</dd>
+              <dd>{reading ? describePositions(reading.account, reading.specs) : '…'}</dd>
             </div>
             <div>
               <dt>Free margin</dt>
@@ -503,22 +533,17 @@ function AgentLive({ address, agentKey, markets }: Props & { address: string; ag
                 <p className="agent-words-read">
                   {understood.heard.length ? `Understood: ${understood.heard.join(', ')}.` : 'Nothing in these words matched a rule field.'}
                   {understood.assumed.length > 0 && ` Kept as before: ${understood.assumed.join(', ')}.`} Check the fields below, then save.
+                  {understood.marketNote && ` ${understood.marketNote}`}
                 </p>
               )}
             </form>
           )}
           <fieldset className="setup-row" disabled={onServer}>
             <legend className="setup-legend">Your rule</legend>
-            <label className="setup-field">
-              <span>Market</span>
-              <select value={draft.market} onChange={setField('market')}>
-                {agentKey.markets.map((id) => (
-                  <option key={id} value={id}>
-                    {name(id)}
-                  </option>
-                ))}
-              </select>
-            </label>
+            <p className="setup-small">
+              Markets: the {symbols.length} your key is locked to ({symbols.join(', ')}). The agent opens on whichever pays most, one position at a time. To
+              change them, pick markets in step 3 and lock a new key.
+            </p>
             <label className="setup-field">
               <span>Side</span>
               <select value={draft.only ?? ''} onChange={setSide}>
@@ -533,7 +558,7 @@ function AgentLive({ address, agentKey, markets }: Props & { address: string; ag
             <NumberField label="Leverage, x" value={draft.leverage} step={1} onChange={setField('leverage')} />
             <NumberField label="Stop at a loss of, %" value={draft.stopLossPct} step={1} onChange={setField('stopLossPct')} />
           </fieldset>
-          {changed && <p className="agent-rule-text">{describeRule(draft, name(draft.market))}</p>}
+          {changed && <p className="agent-rule-text">{describeRule(draft, symbols)}</p>}
           {problem && <p className="setup-error">{problem}</p>}
           {changed && (
             <div className="setup-row">

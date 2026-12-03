@@ -12,7 +12,7 @@ const real = JSON.parse(readFileSync(new URL('./fixtures/lighter-rh-nvda-trading
 const spec = toMarketSpec(real.details, real.fundings)
 const acct = toTradingAccount(real.account)
 const view = { equity: acct.equity, available: acct.available, dayStartEquity: acct.equity }
-const rule: CarryRule = { ...DEFAULT_RULE, market: 15 }
+const rule: CarryRule = DEFAULT_RULE
 const limits = { maxPositionUsd: 100, dailyLossPct: 5 }
 const withFunding = (apr: number) => ({ ...spec, fundingAprPct: apr })
 const asPlan = (p: ReturnType<typeof propose>) => {
@@ -116,9 +116,11 @@ test('rule checks and the sentence shown to the user', () => {
   assert.match(ruleProblem({ ...rule, sizeUsd: 500 }, spec, limits) ?? '', /over your largest position limit of \$100/)
   assert.match(ruleProblem({ ...rule, exitAprPct: 20 }, spec, limits) ?? '', /under the open level/)
   assert.equal(
-    describeRule(rule, 'NVDA'),
-    'Open a $10 NVDA position at 10x on the side Lighter pays, once that pay reaches 15.0% a year. Close it when the pay falls under 0.0% a year, or when it is down 5.0% from entry.',
+    describeRule(rule, ['NVDA']),
+    'Watch NVDA. Open a $10 position at 10x on the side Lighter pays, once that pay reaches 15.0% a year. One position at a time. Close it when the pay falls under 0.0% a year, or when it is down 5.0% from entry.',
   )
+  assert.match(describeRule({ ...rule, only: 'short' }, ['NVDA', 'IREN']), /^Watch NVDA, IREN\. Open a \$10 short at 10x when Lighter pays shorts on the market that pays most,/)
+  assert.match(describeRule(rule, ['A', 'B', 'C', 'D', 'E']), /^Watch 5 markets\./)
 })
 
 test('the shipped signer signs the market order, leverage and one-market cancel /app sends', async () => {

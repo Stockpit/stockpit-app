@@ -1,6 +1,6 @@
 import { nextNonce, type LighterReply } from '@/data/lighter-account'
-import { accountView, readMarketSpec, readTradingAccount, type TradingAccount } from '@/data/lighter-trading'
-import { closeOrder, propose, stillValid, type CarryRule, type Limits, type MarketSpec, type OrderPlan, type Proposal } from '@/lib/agent-rule'
+import { accountView, readMarketSpec, readMarketSpecs, readTradingAccount, type TradingAccount } from '@/data/lighter-trading'
+import { activeNotNow, closeOrder, ownOrder, proposeAcross, stillValid, type CarryRule, type Limits, type MarketSpec, type NotNow, type OrderPlan, type Proposal, type Side } from '@/lib/agent-rule'
 import { LIGHTER_CHAIN_ID, TX_TYPE } from '@/lib/lighter-chain'
 import { activateAgentKey, signCancelMarket, signLeverage, signMarketOrder } from '@/lib/lighter-signer'
 
@@ -49,19 +49,46 @@ export class StaleProposalError extends Error {}
 
 export type AgentKey = { account: number; slot: number; seed: string; markets: number[] }
 
-export type Reading = { spec: MarketSpec; account: TradingAccount; proposal: Proposal; readAt: Date }
+/**
+ * One read of every market the key may trade, the account, and the agent's proposal across them. `spec` is the market
+ * the proposal is about (the order's, the open position's, or the closest), or null when there is none.
+ */
+export type Reading = { specs: MarketSpec[]; spec: MarketSpec | null; account: TradingAccount; proposal: Proposal; readAt: Date }
 
-export async function readAndPropose(accountIndex: number, rule: CarryRule, limits: Limits, rt: AgentRuntime): Promise<Reading> {
-  const [spec, account] = await Promise.all([readMarketSpec(rule.market), readTradingAccount(accountIndex)])
+type KeyMarkets = Pick<AgentKey, 'account' | 'markets'>
+
+export async function readAndPropose(key: KeyMarkets, rule: CarryRule, limits: Limits, rt: AgentRuntime, notNow: NotNow[] = []): Promise<Reading> {
+  const [specs, account] = await Promise.all([readMarketSpecs(key.markets), readTradingAccount(key.account)])
   const view = accountView(account, await rt.dayStart(account.equity))
-  const proposal = propose(rule, limits, spec, account.positions.get(rule.market) ?? null, view)
-  return { spec, account, proposal, readAt: new Date() }
+  const proposal = proposeAcross(rule, limits, specs, account.positions, view, activeNotNow(notNow, rule, specs, Date.now()))
+  const focus = 'market' in proposal ? proposal.market : undefined
+  return { specs, spec: specs.find((s) => s.id === focus) ?? null, account, proposal, readAt: new Date() }
+}
+
+/** The user's own order from the ticket: market, side, size and leverage. */
+export type OwnOrder = { market: number; side: Side; sizeUsd: number; leverage: number }
+
+/** The ticket's preview of an own order: the plan the hard limits allow, or why they refuse it. */
+export async function readOwnOrder(key: KeyMarkets, limits: Limits, own: OwnOrder, rt: AgentRuntime): Promise<{ proposal: Proposal; readAt: Date }> {
+  const [specs, account] = await Promise.all([readMarketSpecs(key.markets), readTradingAccount(key.account)])
+  const view = accountView(account, await rt.dayStart(account.equity))
+  const m = specs.find((s) => s.id === own.market)
+  const proposal: Proposal = m
+    ? ownOrder(own.side, own.sizeUsd, own.leverage, limits, m, specs, account.positions, view)
+    : { kind: 'blocked', reason: `Market #${own.market} is not one of the markets your agent key is locked to.` }
+  return { proposal, readAt: new Date() }
 }
 
 export function describePosition(account: TradingAccount, market: number, symbol: string): string {
   const p = account.positions.get(market)
   if (!p || p.base === 0) return `no ${symbol} position`
   return `${p.base > 0 ? 'long' : 'short'} ${Math.abs(p.base)} ${symbol} from $${p.entry}`
+}
+
+/** Every open position among these markets, in words, or "no position" when there is none. */
+export function describePositions(account: TradingAccount, specs: Pick<MarketSpec, 'id' | 'symbol'>[]): string {
+  const open = specs.filter((m) => (account.positions.get(m.id)?.base ?? 0) !== 0)
+  return open.length ? open.map((m) => describePosition(account, m.id, m.symbol)).join(', ') : 'no position'
 }
 
 type Sent = Receipt['sent'][number]
@@ -94,18 +121,25 @@ function orderLabel(p: OrderPlan) {
 }
 
 /** Sends an approved proposal. Throws, with nothing sent, if a fresh read no longer gives the same action. */
-export async function sendApproved(
+/** `notNow` must be the list the approved proposal was made with, or the second read may pick a market the user passed on. */
+export const sendApproved = (
   key: AgentKey,
   rule: CarryRule,
   limits: Limits,
   approved: OrderPlan,
   rt: AgentRuntime,
+  notNow: NotNow[] = [],
   say: (s: string) => void = () => {},
-): Promise<Receipt> {
+) => sendChecked(key, approved, async () => (await readAndPropose(key, rule, limits, rt, notNow)).proposal, rt, say)
+
+/** Sends the user's own order, through the same second read and the same hard limits. */
+export const sendOwnOrder = (key: AgentKey, limits: Limits, own: OwnOrder, approved: OrderPlan, rt: AgentRuntime, say: (s: string) => void = () => {}) =>
+  sendChecked(key, approved, async () => (await readOwnOrder(key, limits, own, rt)).proposal, rt, say)
+
+async function sendChecked(key: AgentKey, approved: OrderPlan, rebuild: () => Promise<Proposal>, rt: AgentRuntime, say: (s: string) => void): Promise<Receipt> {
   say('Reading Lighter again before signing…')
-  const fresh = await readAndPropose(key.account, rule, limits, rt)
-  if (!stillValid(approved, fresh.proposal)) throw new StaleProposalError(`The numbers changed, so nothing was sent. Now: ${fresh.proposal.reason}`)
-  const plan = fresh.proposal
+  const plan = await rebuild()
+  if (!stillValid(approved, plan)) throw new StaleProposalError(`The numbers changed, so nothing was sent. Now: ${plan.reason}`)
 
   say('Signing with the agent key…')
   const next = await signer(key, rt)
@@ -132,7 +166,7 @@ function receipt(plan: OrderPlan, sent: Sent[]): Receipt {
  * Returns the reading and, when something was sent, its receipt. A changed second read sends nothing and is not an error.
  */
 export async function runOnce(key: AgentKey, rule: CarryRule, limits: Limits, rt: AgentRuntime): Promise<{ reading: Reading; receipt?: Receipt }> {
-  const reading = await readAndPropose(key.account, rule, limits, rt)
+  const reading = await readAndPropose(key, rule, limits, rt)
   const p = reading.proposal
   if (!('side' in p)) return { reading }
   try {

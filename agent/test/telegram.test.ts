@@ -42,16 +42,16 @@ const flat: TradingAccount = { wallet: '0x857e', equity: 2, available: 2, positi
 
 test('status: rule, key lock, last check and the live account', () => {
   assert.equal(
-    statusText(agent, 'NVDA', flat, at),
+    statusText(agent, [{ id: 15, symbol: 'NVDA' }], flat, at),
     [
       'Agent for Lighter account #56922: running on its own.',
-      'Rule: Open a $10 short NVDA at 10x when Lighter pays shorts, once that pay reaches 15.0% a year. Close it when the pay falls under 0.0% a year, or when it is down 5.0% from entry.',
+      'Rule: Watch NVDA. Open a $10 short at 10x when Lighter pays shorts, once that pay reaches 15.0% a year. One position at a time. Close it when the pay falls under 0.0% a year, or when it is down 5.0% from entry.',
       'Key #5 trades only its locked markets until 2026-12-08.',
       'Last check: Funding is 3.5% a year. Waiting for +15.0% to open a short.',
-      'Now: no NVDA position, equity $2.00 (Lighter, 2026-12-01 13:00 UTC).',
+      'Now: no position, equity $2.00 (Lighter, 2026-12-01 13:00 UTC).',
     ].join('\n'),
   )
-  assert.match(statusText({ ...agent, note: null, status: 'stopped' }, 'NVDA', null, at), /stopped\.[\s\S]*no data yet[\s\S]*Lighter did not answer/)
+  assert.match(statusText({ ...agent, note: null, status: 'stopped' }, [{ id: 15, symbol: 'NVDA' }], null, at), /stopped\.[\s\S]*no data yet[\s\S]*Lighter did not answer/)
 })
 
 test('receipts show what Lighter accepted and refused', () => {

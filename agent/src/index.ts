@@ -1,6 +1,6 @@
 import { readStockMarkets } from '@/data/lighter-markets'
-import { readMarketSpec, readTradingAccount } from '@/data/lighter-trading'
-import { carryRuleFrom, ruleProblem, type CarryRule, type Limits } from '@/lib/agent-rule'
+import { readMarketSpecs, readTradingAccount } from '@/data/lighter-trading'
+import { carryRuleFrom, ruleProblemAcross, type CarryRule, type Limits } from '@/lib/agent-rule'
 import { runOnce, stopAll, type AgentKey, type AgentRuntime } from '@/lib/agent-run'
 import { LIGHTER_CHAIN_ID } from '@/lib/lighter-chain'
 import { isRestrictedCountry } from '@/lib/lighter-restricted'
@@ -90,10 +90,9 @@ async function handOver(req: Request, env: Env): Promise<Response> {
   const pubkey = await activateAgentKey(seed, LIGHTER_CHAIN_ID, account, slot)
   const lock = await readKeyLock(account, slot, await createAuthToken(account, slot))
   if (lock.pubkey !== pubkey) throw new KeyCheckError('This key is not the one Lighter holds at that slot.')
-  if (!lock.markets.includes(rule.market)) throw new KeyCheckError('The rule trades a market the key is not locked to.')
-
-  const [spec, acct] = await Promise.all([readMarketSpec(rule.market), readTradingAccount(account)])
-  const problem = ruleProblem(rule, spec, limits)
+  // The rule runs on every market the key is locked to, so it must fit each of them (size, leverage cap).
+  const [specs, acct] = await Promise.all([readMarketSpecs(lock.markets), readTradingAccount(account)])
+  const problem = ruleProblemAcross(rule, specs, limits)
   if (problem) throw new BadRequest(problem)
 
   const now = Date.now()
@@ -168,8 +167,8 @@ async function answer(env: Env, chatId: string, text: string): Promise<string> {
   if (!row) return NOT_LINKED
   if (c.cmd === 'receipts') return receiptsText(await recentReceipts(env.DB, row.account, 5))
   const view = toView(row)
-  const [spec, account] = await Promise.all([readMarketSpec(view.rule.market).catch(() => null), readTradingAccount(row.account).catch(() => null)])
-  return statusText(view, spec?.symbol ?? `#${view.rule.market}`, account, new Date())
+  const [specs, account] = await Promise.all([readMarketSpecs(view.markets).catch(() => null), readTradingAccount(row.account).catch(() => null)])
+  return statusText(view, specs ?? view.markets.map((id) => ({ id, symbol: `#${id}` })), account, new Date())
 }
 
 /** Compares in constant time, so the answer's timing says nothing about how much of a guess was right. */
@@ -259,7 +258,7 @@ async function route(req: Request, env: Env): Promise<Response> {
     if (!telegramOn(env)) return json(503, { error: 'Telegram is not switched on for this server yet.' })
     const code = newLinkCode()
     const expires = now + LINK_TTL_MS
-    await putLinkCode(env.DB, code, row.account, expires)
+    await putLinkCode(env.DB, code, row.account, expires, now)
     return json(200, { url: linkUrl(code), expiresAt: expires })
   }
   if (path === '/api/agent/forget') {
