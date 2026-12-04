@@ -2,8 +2,8 @@
 name: stockpit
 description: Live data for stock perps (perpetual futures on US stocks and ETFs such as NVDA, TSLA, SPY) on Lighter Robinhood, with USDG margin, through the Stockpit API or its MCP server. Use when the user asks for a stock perp's price, 24h volume, open interest or funding rate, the funding a market charged each hour, which stock perps pay the most funding, or what a Lighter account holds (equity, positions, liquidation price).
 metadata:
-  homepage: https://stockpit-49n.pages.dev
-  docs: https://stockpit-49n.pages.dev/docs
+  homepage: https://stockpit.pro
+  docs: https://stockpit.pro/docs
 ---
 
 # Stockpit
@@ -13,8 +13,8 @@ Stockpit reads Lighter Robinhood (`api.rh.lighter.xyz`, mainnet) live on every c
 
 ## Pick a way in
 
-1. **MCP tools** (best when your client has them): `https://stockpit-49n.pages.dev/mcp`, streamable HTTP, no key.
-2. **HTTP**: `GET https://stockpit-49n.pages.dev/api/v1/...` with any HTTP client. No key, no signup, cached 30 s.
+1. **MCP tools** (best when your client has them): `https://stockpit.pro/mcp`, streamable HTTP, no key.
+2. **HTTP**: `GET https://stockpit.pro/api/v1/...` with any HTTP client. No key, no signup, cached 30 s.
 3. **Machine-readable lists**: `/llms.txt` and `/openapi.json` on the same site.
 
 ## What to call
@@ -36,7 +36,7 @@ Stockpit reads Lighter Robinhood (`api.rh.lighter.xyz`, mainnet) live on every c
 ## What this cannot do
 
 - No tool trades, signs, deposits or withdraws. Reads only.
-- To trade, send the user to `https://stockpit-49n.pages.dev/app`. There the user's own wallet sets up a Lighter key
+- To trade, send the user to `https://stockpit.pro/app`. There the user's own wallet sets up a Lighter key
   locked to chosen markets; Lighter refuses withdrawals and transfers from that key (error 71003).
 - Perps can be liquidated and the user can lose their margin. Give readings, not advice, and never promise profit.
-- Stockpit charges 0.01% per trade (Lighter integrator fee) only on trades made through the app, never on these reads.
+- Stockpit charges no fee, on trades made through the app or on these reads.

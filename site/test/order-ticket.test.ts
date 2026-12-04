@@ -25,22 +25,14 @@ test('real account reads leverage only when Lighter gives a margin fraction', ()
   assert.equal(live.positions.get(15)?.leverage, 10)
 })
 
-test('ticket for a $10 NVDA short at 10x (funding changed to +20%): margin, both fees, stop above the price', () => {
-  const t = ticketFacts(short, 1000, 5)
+test('ticket for a $10 NVDA short at 10x (funding changed to +20%): margin, stop above the price', () => {
+  const t = ticketFacts(short, 5)
   assert.equal(t.marginUsd, 1.01, '0.0631 x $158.64 = $10.01, / 10, rounded up to the cent')
-  assert.ok(Math.abs(t.stockpitFeeUsd - short.notionalUsd * 0.0001) < 1e-12, 'Stockpit 0.01%')
-  assert.ok(Math.abs(t.lighterFeeUsd - short.notionalUsd * 0.00015) < 1e-12, 'Lighter Plus 0.015%')
   assert.ok(Math.abs((t.stopPrice ?? 0) - 158.64 * 1.05) < 1e-9, 'a short stops when the price is 5% up')
 })
 
-test('our own account pays no integrator fee, so no Plus fee either', () => {
-  const t = ticketFacts(short, 56922, 5)
-  assert.equal(t.stockpitFeeUsd, 0)
-  assert.equal(t.lighterFeeUsd, 0)
-})
-
 test('a close frees margin and has no stop', () => {
-  const t = ticketFacts(closeOrder(spec, -0.0631, 10, 'Closed by you.'), 1000, 5)
+  const t = ticketFacts(closeOrder(spec, -0.0631, 10, 'Closed by you.'), 5)
   assert.equal(t.marginUsd, null)
   assert.equal(t.stopPrice, null)
 })

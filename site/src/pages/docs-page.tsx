@@ -142,8 +142,8 @@ export function DocsPage() {
             approves each trade, or hands the key to our server to run their rule on its own. See <A href="/security">Security</A>.
           </p>
           <p>
-            Fees: 0.01% of each trade to Stockpit as a Lighter integrator fee, plus 0.015% to Lighter for its Plus tier. Reads
-            over MCP and HTTP are free. Perps can be liquidated and you can lose your margin. Nothing here is investment advice.
+            Fees: none. Stockpit is free, and the user's Lighter account stays on its Standard tier, which charges 0%. Reads
+            over MCP and HTTP are free too. Perps can be liquidated and you can lose your margin. Nothing here is investment advice.
           </p>
         </Block>
 

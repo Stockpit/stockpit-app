@@ -2,7 +2,7 @@
 // the same commands. The skill file is skills/stockpit/SKILL.md in the public repo, also served at /SKILL.md.
 
 /** The site's public address. Change it here, in skills/stockpit/SKILL.md and public/llms.txt on domain day. */
-export const SITE_URL = 'https://stockpit-49n.pages.dev'
+export const SITE_URL = 'https://stockpit.pro'
 export const MCP_URL = `${SITE_URL}/mcp`
 export const REPO = 'Stockpit/stockpit-app'
 export const REPO_URL = `https://github.com/${REPO}`
