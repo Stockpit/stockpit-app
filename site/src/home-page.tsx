@@ -1,6 +1,5 @@
 import { MotionConfig } from 'motion/react'
 import { CustomCursor } from '@/components/custom-cursor'
-import { MagneticLink } from '@/components/magnetic-link'
 import { ScrollLitParagraph } from '@/components/scroll-lit-paragraph'
 import { SectionLabel } from '@/components/section-label'
 import { VelocityMarquee } from '@/components/velocity-marquee'
@@ -19,9 +18,8 @@ export function HomePage() {
   useSmoothScroll()
   const board = useStockMarkets()
   const more = board.markets.length > 3 ? ` and ${board.markets.length - 3} more stock perps` : ' and more stock perps'
-  const manifesto =
-    `Set your rule once. The agent trades NVDA, TSLA, SPY${more}, day and night, ` +
-    'weekends included. It can open and close positions. It can never withdraw a cent.'
+  // What it does ends here; what it can and cannot do with the money is the Key lock section right below (owner, 4 Dec 2026).
+  const manifesto = `Set your rule once. The agent trades NVDA, TSLA, SPY${more}, day and night, weekends included.`
 
   return (
     // reducedMotion="user": motion drops transforms when the OS asks for less motion
@@ -37,17 +35,14 @@ export function HomePage() {
           <SectionLabel>What it does</SectionLabel>
           <div>
             <ScrollLitParagraph text={manifesto} className="manifesto-text" />
-            <MagneticLink href="#key-lock" className="pill-btn mt-12" cursor="Read">
-              How withdrawals are blocked →
-            </MagneticLink>
           </div>
         </section>
 
+        <KeyLockSection />
         <VelocityMarquee markets={board.markets} />
         <MarketsSection board={board} />
         <AgentSection />
         <ModesSection />
-        <KeyLockSection />
         <OwnAgentSection />
         <ClosingSection />
       </main>

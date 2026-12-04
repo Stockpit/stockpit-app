@@ -33,7 +33,7 @@ export function AgentSection() {
       <div className="wrap mt-20 grid gap-12 lg:grid-cols-12 lg:gap-16">
         <FadeUp className="lg:col-span-5">
           <p className="section-label">
-            <span aria-hidden>(</span>You write<span aria-hidden>)</span>
+            You write
           </p>
           <p className="mt-6 font-serif text-[clamp(30px,3.4vw,52px)] italic leading-[1.1] tracking-[-0.02em]">
             “Short NVDA when funding is above 15% a year. At most $500. Stop if I lose 5%.”
@@ -42,7 +42,7 @@ export function AgentSection() {
 
         <FadeUp delay={0.2} className="lg:col-span-7">
           <p className="section-label">
-            <span aria-hidden>(</span>The agent reads<span aria-hidden>)</span>
+            The agent reads
           </p>
           <dl className="mt-6 border-t border-line">
             {PARSED.map(([k, v]) => (

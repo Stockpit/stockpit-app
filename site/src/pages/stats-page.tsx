@@ -4,14 +4,19 @@ import { CustomCursor } from '@/components/custom-cursor'
 import { SectionLabel } from '@/components/section-label'
 import { SplitTextReveal } from '@/components/split-text-reveal'
 import { readStockMarkets, type MarketsRead } from '@/data/lighter-markets'
-import { readPartnerStats, type PartnerStats } from '@/data/lighter-partner-stats'
+import { readPartnerStats } from '@/data/lighter-partner-stats'
+import { readAccountTrades } from '@/data/lighter-trading'
 import { INTEGRATOR } from '@/lib/integrator'
-import { clock, usd, usdCompact } from '@/lib/format-number'
+import { usdCompact } from '@/lib/format-number'
+import { clock } from '@/lib/us-time'
+import { TEST_ACCOUNT_SINCE, throughStockpit, type ThroughStockpit } from '@/lib/through-stockpit'
 import { SiteFooter } from '@/sections/site-footer'
 import { SiteHeader } from '@/sections/site-header'
 
-// /stats: public numbers only. What Stockpit earned comes from Lighter's partnerStats for our integrator account; while
-// the fee is off there is nothing to read, and the page says so instead of showing zeros as if they meant something.
+// /stats: public numbers only. Trades through Stockpit come from Lighter's partnerStats for the account our orders are
+// attributed to, with a fee of 0 (Stockpit is free, owner 4 Dec 2026), plus that account's own test trades, which
+// partnerStats never counts. With attribution off there is nothing to read,
+// and the page says so instead of showing zeros as if they meant something.
 
 type Load<T> = { data: T } | { error: string } | null
 
@@ -29,11 +34,16 @@ function useRead<T>(read: (signal: AbortSignal) => Promise<T>, on: boolean): Loa
   return state
 }
 
-const readEarned = (signal: AbortSignal) => readPartnerStats(INTEGRATOR?.account ?? 0, signal)
+async function readThrough(signal: AbortSignal): Promise<ThroughStockpit & { readAt: Date }> {
+  const account = INTEGRATOR?.account ?? 0
+  const [partner, own] = await Promise.all([readPartnerStats(account, signal), readAccountTrades(account, TEST_ACCOUNT_SINCE)])
+  return { ...throughStockpit(partner, own.fills, own.more), readAt: partner.readAt }
+}
 
 function Facts({ rows }: { rows: [string, string][] }) {
+  // Three numbers take three equal columns, with no empty fourth cell (owner, 4 Dec 2026).
   return (
-    <dl className="setup-facts">
+    <dl className={`setup-facts${rows.length === 3 ? ' is-three' : ''}`}>
       {rows.map(([dt, dd]) => (
         <div key={dt}>
           <dt>{dt}</dt>
@@ -44,19 +54,23 @@ function Facts({ rows }: { rows: [string, string][] }) {
   )
 }
 
-function Earned() {
-  const earned = useRead<PartnerStats>(readEarned, INTEGRATOR !== null)
-  if (!INTEGRATOR)
-    return <p className="setup-why">No data yet. The integrator fee is not switched on, so no order has carried it.</p>
+function Through() {
+  const earned = useRead(readThrough, INTEGRATOR !== null)
+  if (!INTEGRATOR) return <p className="setup-why">No data yet. Lighter attribution is not switched on, so Lighter counts no trades for Stockpit.</p>
   if (!earned) return <p className="setup-note">Reading Lighter…</p>
   if ('error' in earned) return <p className="setup-error">Lighter did not answer: {earned.error}</p>
   const s = earned.data
+  const plus = s.atLeast ? '+' : ''
   return (
     <>
-      <Facts rows={[['Fees earned', usd(s.feesUsd)], ['Volume', usdCompact(s.volumeUsd)], ['Trades', String(s.trades)], ['Accounts', String(s.clients)]]} />
-      <p className="setup-note">
-        Lighter partnerStats for account #{INTEGRATOR.account}, read {clock(s.readAt)}.
-      </p>
+      <Facts
+        rows={[
+          ['Volume', `${usdCompact(s.volumeUsd)}${plus}`],
+          ['Trades', `${s.trades}${plus}`],
+          ['Accounts', String(s.accounts)],
+        ]}
+      />
+      <p className="setup-note">Read from Lighter at {clock(s.readAt)}. Every trade placed through Stockpit.</p>
     </>
   )
 }
@@ -69,7 +83,14 @@ function Market() {
   const sum = (k: 'volumeUsd' | 'openInterestUsd') => markets.reduce((a, m) => a + m[k], 0)
   return (
     <>
-      <Facts rows={[['Stock perps', String(markets.length)], ['24h volume', usdCompact(sum('volumeUsd'))], ['Open interest', usdCompact(sum('openInterestUsd'))], ['Read at', clock(readAt)]]} />
+      <Facts
+        rows={[
+          ['Stock perps', String(markets.length)],
+          ['24h volume', usdCompact(sum('volumeUsd'))],
+          ['Open interest', usdCompact(sum('openInterestUsd'))],
+          ['Read at', clock(readAt)],
+        ]}
+      />
       <p className="setup-note">Lighter Robinhood mainnet, every stock and ETF perp, read {clock(readAt)}.</p>
     </>
   )
@@ -91,12 +112,16 @@ export function StatsPage() {
         </div>
 
         <section className="sec-block" aria-labelledby="stats-earned">
-          <h2 id="stats-earned" className="setup-title">What Stockpit earned</h2>
-          <Earned />
+          <h2 id="stats-earned" className="setup-title">
+            Trades through Stockpit
+          </h2>
+          <Through />
         </section>
 
         <section className="sec-block" aria-labelledby="stats-market">
-          <h2 id="stats-market" className="setup-title">The market it trades</h2>
+          <h2 id="stats-market" className="setup-title">
+            The market it trades
+          </h2>
           <Market />
         </section>
       </main>
