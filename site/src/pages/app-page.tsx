@@ -2,6 +2,7 @@ import { MotionConfig } from 'motion/react'
 import { useEffect, useState } from 'react'
 import { CustomCursor } from '@/components/custom-cursor'
 import type { StepState } from '@/components/setup-step'
+import type { ServerState } from '@/data/agent-server'
 import { findAccount, type LighterAccount } from '@/data/lighter-account'
 import { useStockMarkets } from '@/data/use-stock-markets'
 import { loadAgentKey, type SavedAgentKey } from '@/lib/agent-key-store'
@@ -10,6 +11,7 @@ import { DEFAULT_LIMITS, loadLimits, loadPicked, loadRule, saveLimits, savePicke
 import { useWallet } from '@/lib/browser-wallet'
 import { AddFundsPanel } from '@/sections/add-funds-panel'
 import { AgentConsole } from '@/sections/agent-console'
+import { AgentSignIn } from '@/sections/agent-sign-in'
 import { SetupKeyStep } from '@/sections/setup-key-step'
 import { SetupMarketsStep } from '@/sections/setup-markets-step'
 import { SetupRuleStep } from '@/sections/setup-rule-step'
@@ -31,6 +33,10 @@ export function AppPage() {
   // Set while Lighter does not answer the account read; the read is tried again every 30 seconds until it does.
   const [accountError, setAccountError] = useState<string | null>(null)
   const [saved, setSaved] = useState<SavedAgentKey | null>(null)
+  // What sign-in read from our server with the key, so the console starts from it.
+  const [signedIn, setSignedIn] = useState<ServerState | null>(null)
+  // The account's agent shows (before sign-in) in place of setup, so the setup preview below would be wrong about it.
+  const [serverAgentShown, setServerAgentShown] = useState(false)
   const [picked, setPicked] = useState<number[]>([NVDA])
   const [days, setDays] = useState(30)
   const [fundsOpen, setFundsOpen] = useState(false)
@@ -84,6 +90,7 @@ export function AppPage() {
   useEffect(() => {
     const k = wallet.address ? loadAgentKey(wallet.address) : null
     setSaved(k)
+    setSignedIn(null)
     // The picks are kept per wallet (3 Dec 2026: 16 were picked, the page lost them, and the key was locked to NVDA alone).
     const last = wallet.address ? loadPicked(wallet.address) : null
     if (last?.length) setPicked(last)
@@ -161,6 +168,8 @@ export function AppPage() {
               markets={board.markets}
               saved={key}
               onSaved={setSaved}
+              rule={rule}
+              limits={limits}
             />
           ),
         },
@@ -186,7 +195,28 @@ export function AppPage() {
           rule={rule}
           onSaveRule={saveNewRule}
           onSaveLimits={saveNewLimits}
-          setup={accountError && account === undefined ? null : setup}
+          preview={!(serverAgentShown && !key && wallet.address && account)}
+          initialServer={signedIn}
+          onKeyGone={() => {
+            setSaved(null)
+            setSignedIn(null)
+          }}
+          setup={
+            accountError && account === undefined ? null : !key && wallet.address && account ? (
+              <AgentSignIn
+                address={wallet.address}
+                account={account}
+                setup={setup}
+                onShown={setServerAgentShown}
+                onKey={(k, s) => {
+                  setSignedIn(s)
+                  setSaved(k)
+                }}
+              />
+            ) : (
+              setup
+            )
+          }
         />
         <AddFundsPanel open={fundsOpen} onClose={() => setFundsOpen(false)} address={wallet.address} account={account} onAccount={setAccount} />
       </main>

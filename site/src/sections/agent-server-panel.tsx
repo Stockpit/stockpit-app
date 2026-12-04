@@ -1,185 +1,156 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useState } from 'react'
 import { StepNote } from '@/components/setup-step'
-import { AgentReceiptList } from '@/components/agent-receipt-list'
-import { handOver, serverCannotTrade, serverForget, serverResume, serverStatus, serverStop, telegramLink, type ServerState } from '@/data/agent-server'
+import { serverRemove, setMode, telegramLink, type ServerState } from '@/data/agent-server'
 import { useAction } from '@/hooks/use-action'
-import type { AgentKey } from '@/lib/agent-run'
-import type { CarryRule, Limits } from '@/lib/agent-rule'
+import type { AgentKey, ServerAgent } from '@/lib/agent-run'
 import { LIGHTER_TERMS_URL, restrictedNames } from '@/lib/lighter-restricted'
+import { dayDate } from '@/lib/us-time'
 
-const day = (unix: number) => new Date(unix * 1000).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })
-
-/**
- * "Run on its own", before hand-over: what changes and what the risk is, then a two-press button. The seed leaves this
- * browser only here, and the server keeps it only after Lighter confirms the key is registered and locked.
- */
-export function AgentHandOver({
-  agentKey,
-  rule,
-  limits,
-  markets,
-  disabled,
-  onDone,
-}: {
-  agentKey: AgentKey & { validUntil: number }
-  rule: CarryRule
-  limits: Limits
-  markets: string
-  disabled: boolean
-  onDone: (s: ServerState) => void
-}) {
-  const act = useAction()
-  const [armed, setArmed] = useState(false)
-  const [notRestricted, setNotRestricted] = useState(false)
-  const go = () => {
-    if (!armed) return setArmed(true)
-    setArmed(false)
-    void act.run(async (say) => {
-      say('Handing the key to the server. It checks the key with Lighter first…')
-      onDone(await handOver(agentKey, rule, limits, notRestricted))
-    })
-  }
-  return (
-    <div className="agent-mode">
-      <h3 className="setup-legend">What changes</h3>
-      <p className="setup-why">
-        Our server keeps a sealed copy of the agent key and runs this rule every minute, also when this page is closed. It sends orders without asking. The key
-        still cannot withdraw or transfer. If our server were broken into, someone could make bad trades in {markets} until {day(agentKey.validUntil)}, when the
-        key expires.
-      </p>
-      <label className="agent-confirm">
-        <input type="checkbox" checked={notRestricted} onChange={(e) => setNotRestricted(e.target.checked)} />
-        <span>
-          I do not live in, and am not in, any country where{' '}
-          <a href={LIGHTER_TERMS_URL} target="_blank" rel="noreferrer">
-            Lighter is not available
-          </a>
-          : {restrictedNames()}.
-        </span>
-      </label>
-      <div className="setup-row">
-        <button
-          type="button"
-          className={`setup-btn ${armed ? 'is-main' : ''}`}
-          disabled={disabled || act.busy || !notRestricted}
-          onClick={go}
-          onBlur={() => setArmed(false)}
-        >
-          {armed ? 'Press again: hand the key to the server' : 'Run on its own'}
-        </button>
-      </div>
-      <StepNote note={act.note} error={act.error} />
-    </div>
-  )
-}
+const day = (unix: number) => dayDate(unix * 1000)
 
 /** Telegram's official mark (Simple Icons 16.39.0), beside words that already name it, so it carries no alt text. */
 export const TelegramLogo = () => <img className="telegram-logo" src="/logos/telegram.svg" alt="" width={16} height={16} />
 
-/** "Run on its own", after hand-over: the server's status, its note, Stop, Start again, and taking the key back. */
-export function AgentServerPanel({ agentKey, onLeave }: { agentKey: AgentKey; onLeave: () => void }) {
+type Props = {
+  agentKey: AgentKey
+  agent: ServerAgent
+  /** The key's markets in words, for the risk line. */
+  markets: string
+  /** Why the rule cannot run on its own yet (it must fit every locked market), or null. */
+  ruleProblem: string | null
+  /** Markets the rule passes over because of Lighter's limits there, in words, or null. */
+  skipsLine: string | null
+  /** Each answer from the server. */
+  onState: (s: ServerState) => void
+  /** After Remove agent: the server deleted the key. */
+  onRemoved: () => void
+  /** The page is busy with another job (an order being sent). */
+  busy: boolean
+}
+
+/**
+ * The agent's mode and what goes with it (owner, 4 Dec 2026): the agent belongs to the account and our server keeps
+ * its key in both modes, so this panel only switches who trades with it. Also Telegram, and Remove agent.
+ */
+export function AgentModePanel({ agentKey, agent, markets, ruleProblem, skipsLine, onState, onRemoved, busy }: Props) {
   const act = useAction()
-  const [state, setState] = useState<ServerState | null>(null)
-  const [armStop, setArmStop] = useState(false)
+  const [armed, setArmed] = useState<'server' | 'remove' | null>(null)
+  const [notRestricted, setNotRestricted] = useState(false)
+  const [tgUrl, setTgUrl] = useState<string | null>(null)
+  const onServer = agent.mode === 'server'
+  const off = busy || act.busy
 
-  const refresh = useCallback(() => act.run(async () => setState(await serverStatus(agentKey))), [act.run, agentKey])
-  useEffect(() => {
-    void refresh()
-  }, [refresh])
-
-  const agent = state?.agent
-  const stop = () => {
-    if (!armStop) return setArmStop(true)
-    setArmStop(false)
+  const toServer = () => {
+    if (armed !== 'server') return setArmed('server')
+    setArmed(null)
     void act.run(async (say) => {
-      say('Stopping on the server: cancel orders, close positions…')
-      setState(await serverStop(agentKey))
-      say('Stopped on the server.')
+      say('Switching. The server checks the key and the rule with Lighter first…')
+      onState(await setMode(agentKey, 'server', notRestricted))
+      say('Running on its own.')
     })
   }
-  const resume = () => act.run(async () => setState(await serverResume(agentKey)))
-  const [tgUrl, setTgUrl] = useState<string | null>(null)
-  const connectTelegram = () => act.run(async () => setTgUrl((await telegramLink(agentKey)).url))
-  // Always ask the server to delete its copy. Leave without its yes only when it cannot be trading with this key.
-  const takeBack = () =>
-    act.run(async () => {
-      try {
-        await serverForget(agentKey)
-      } catch (e) {
-        if (!serverCannotTrade(e)) throw e
-      }
-      onLeave()
+  const toAsk = () =>
+    act.run(async (say) => {
+      onState(await setMode(agentKey, 'ask'))
+      say('Ask first: this page proposes and you approve each order. Our server sends nothing on its own now.')
     })
+  const connectTelegram = () => act.run(async () => setTgUrl((await telegramLink(agentKey)).url))
+  const remove = () => {
+    if (armed !== 'remove') return setArmed('remove')
+    setArmed(null)
+    void act.run(async (say) => {
+      say('Removing: cancel orders, close positions, then our server deletes the key…')
+      await serverRemove(agentKey)
+      onRemoved()
+    })
+  }
 
   return (
     <div className="agent-mode">
-      <h3 className="setup-legend">Running on its own</h3>
-      <p className={`agent-proposal ${agent?.status === 'running' ? 'is-order' : 'is-stopped'}`}>
-        {!agent
-          ? act.busy
-            ? 'Asking the server…'
-            : act.error
-              ? 'The server could not confirm this key. See the reason below.'
-              : 'The server has no agent for this account.'
-          : agent.status === 'running'
-            ? 'Running. '
-            : 'Stopped. '}
-        {agent?.note}
+      <h3 className="setup-legend">{onServer ? 'Now: Run on its own' : 'Now: Ask first'}</h3>
+      <p className="setup-why">
+        {onServer
+          ? 'Our server reads Lighter every minute and sends orders on your rule without asking, also with every page closed. The key still cannot withdraw or transfer.'
+          : 'An open Stockpit page proposes orders and sends each one only after you approve it. Close every page and nothing trades.'}{' '}
+        Our server keeps a sealed copy of the agent key in both modes, so every browser your wallet signs in to shows this same agent. Key expires{' '}
+        {day(agent.validUntil)}.
       </p>
-      {agent && (
-        <p className="setup-small">
-          Server checked at {new Date(agent.updatedAt).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}. Key expires {day(agent.validUntil)}
-          .
-        </p>
-      )}
-      <div className="setup-row">
-        {agent?.status === 'running' ? (
-          <button
-            type="button"
-            className={`setup-btn agent-stop ${armStop ? 'is-armed' : ''}`}
-            disabled={act.busy}
-            onClick={stop}
-            onBlur={() => setArmStop(false)}
-          >
-            {armStop ? 'Press again: cancel orders and close all' : 'Stop'}
+
+      {onServer ? (
+        <div className="setup-row">
+          <button type="button" className="setup-btn" disabled={off} onClick={() => void toAsk()}>
+            Switch to Ask first
           </button>
-        ) : (
-          agent && (
-            <button type="button" className="setup-btn" disabled={act.busy} onClick={() => void resume()}>
-              Start again
+        </div>
+      ) : (
+        <>
+          <h3 className="setup-legend">Run on its own instead</h3>
+          <p className="setup-why">
+            Our server would send orders without asking. If our server were broken into, someone could make bad trades in {markets} until{' '}
+            {day(agent.validUntil)}, when the key expires. It still cannot withdraw or transfer.
+          </p>
+          {ruleProblem && <p className="setup-error">Fix the rule first (Edit rule): {ruleProblem}</p>}
+          {!ruleProblem && skipsLine && <p className="setup-small">The server skips {skipsLine} and uses the next best market.</p>}
+          <label className="agent-confirm">
+            <input type="checkbox" checked={notRestricted} onChange={(e) => setNotRestricted(e.target.checked)} />
+            <span>
+              I do not live in, and am not in, any country where{' '}
+              <a href={LIGHTER_TERMS_URL} target="_blank" rel="noreferrer">
+                Lighter is not available
+              </a>
+              : {restrictedNames()}.
+            </span>
+          </label>
+          <div className="setup-row">
+            <button
+              type="button"
+              className={`setup-btn ${armed === 'server' ? 'is-main' : ''}`}
+              disabled={off || !notRestricted || Boolean(ruleProblem)}
+              onClick={toServer}
+              onBlur={() => setArmed(null)}
+            >
+              {armed === 'server' ? 'Press again: run on its own' : 'Run on its own'}
             </button>
-          )
+          </div>
+        </>
+      )}
+
+      <div className="setup-row telegram-row">
+        <span className="setup-small telegram-status">
+          <TelegramLogo />
+          {agent.telegramLinked
+            ? 'A Telegram chat follows this agent: orders sent, stops, and when it cannot run for 5 minutes.'
+            : 'Telegram is not connected.'}
+        </span>
+        {tgUrl ? (
+          <a className="setup-btn telegram-go" href={tgUrl} target="_blank" rel="noreferrer">
+            <TelegramLogo />
+            Open @stockpitai_bot (works once, 15 minutes)
+          </a>
+        ) : (
+          <button type="button" className="setup-btn telegram-go" disabled={off} onClick={() => void connectTelegram()}>
+            <TelegramLogo />
+            {agent.telegramLinked ? 'Move to another chat' : 'Connect Telegram'}
+          </button>
         )}
-        <button type="button" className="setup-link" disabled={act.busy} onClick={() => void refresh()}>
-          Ask the server again
-        </button>
-        <button type="button" className="setup-link" disabled={act.busy || agent?.status === 'running'} onClick={() => void takeBack()}>
-          Take it back to this browser
+      </div>
+
+      <h3 className="setup-legend">Remove agent</h3>
+      <p className="setup-why">
+        Cancels its orders, closes its positions in {markets}, then our server deletes the key. Every browser loses it. Your USDG stays in your Lighter account.
+      </p>
+      <div className="setup-row">
+        <button
+          type="button"
+          className={`setup-btn agent-stop ${armed === 'remove' ? 'is-armed' : ''}`}
+          disabled={off}
+          onClick={remove}
+          onBlur={() => setArmed(null)}
+        >
+          {armed === 'remove' ? 'Press again: close all and remove' : 'Remove agent'}
         </button>
       </div>
-      {agent && (
-        <div className="setup-row telegram-row">
-          <span className="setup-small telegram-status">
-            <TelegramLogo />
-            {agent.telegramLinked
-              ? 'A Telegram chat follows this agent: orders sent, stops, and when it cannot run for 5 minutes.'
-              : 'Telegram is not connected.'}
-          </span>
-          {tgUrl ? (
-            <a className="setup-btn telegram-go" href={tgUrl} target="_blank" rel="noreferrer">
-              <TelegramLogo />
-              Open @stockpitai_bot (works once, 15 minutes)
-            </a>
-          ) : (
-            <button type="button" className="setup-btn telegram-go" disabled={act.busy} onClick={() => void connectTelegram()}>
-              <TelegramLogo />
-              {agent.telegramLinked ? 'Move to another chat' : 'Connect Telegram'}
-            </button>
-          )}
-        </div>
-      )}
       <StepNote note={act.note} error={act.error} />
-      <AgentReceiptList receipts={state?.receipts ?? []} title="Server receipts" />
     </div>
   )
 }

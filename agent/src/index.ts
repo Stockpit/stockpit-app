@@ -1,20 +1,49 @@
 import { readStockMarkets } from '@/data/lighter-markets'
 import { readMarketSpecs, readTradingAccount } from '@/data/lighter-trading'
 import { carryRuleFrom, ruleProblemAcross, type CarryRule, type Limits } from '@/lib/agent-rule'
-import { runOnce, stopAll, type AgentKey, type AgentRuntime } from '@/lib/agent-run'
+import { runOnce, stopAll, type AgentKey, type AgentMode, type AgentRuntime, type Receipt } from '@/lib/agent-run'
 import { LIGHTER_CHAIN_ID } from '@/lib/lighter-chain'
 import { isRestrictedCountry } from '@/lib/lighter-restricted'
 import { activateAgentKey, createAuthToken } from '@/lib/lighter-signer'
+import { personalSignSigner, readWalletLoginMessage, WALLET_LOGIN_MAX_AGE_MS } from '@/lib/wallet-proof'
 import { courierSend, type CourierEnv } from './courier'
-import { KeyCheckError, readKeyLock } from './lighter-key-check'
+import { KeyCheckError, readKeyLock, type KeyLock } from './lighter-key-check'
 import { makeNote, NOTE_EVERY_MIN, NOTE_MODEL, type AskModel } from './market-note'
 import { openSeed, sealSeed } from './seal'
 import { bootSigner } from './signer-boot'
 import { outageStep, pushBack, pushDown } from './outage'
-import { addReceipt, agentByChat, dayStart, forgetAgent, getAgent, getNote, linkChat, neuronsOn, noteIfChanged, outageIfChanged, putAgent, putLinkCode, putNote, recentReceipts, runningAgents, setStatus, takeLinkCode, toView, type AgentRow } from './store'
+import {
+  addReceipt,
+  agentByChat,
+  dayStart,
+  getAgent,
+  getNote,
+  linkChat,
+  lockIfChanged,
+  neuronsOn,
+  noteIfChanged,
+  outageIfChanged,
+  putAgent,
+  putLinkCode,
+  putNote,
+  recentReceipts,
+  removeAgent,
+  runningAgents,
+  setMode,
+  setRule,
+  setStatus,
+  takeLinkCode,
+  toPublicView,
+  toView,
+  wasRemoved,
+  type AgentRow,
+} from './store'
 import { HELP, LINK_TTL_MS, linkUrl, marketsText, newLinkCode, NOT_LINKED, parseCommand, pushReceipt, pushStopped, receiptsText, statusText } from './telegram'
 
-// "Run on its own": /api/agent/* for the site, and a cron tick every minute that runs each running agent's rule.
+// The agent server (owner, 4 Dec 2026: the agent belongs to the Lighter account, not to a browser). /api/agent/* keeps
+// each account's sealed key, rule, limits, mode, status and receipts, so every browser the wallet signs in to shows the
+// same agent. A cron tick every minute runs the rule for agents set to "Run on its own"; in "Ask first" an open page
+// proposes and the user approves, and the page reports what it sent here.
 
 type Env = CourierEnv & {
   DB: D1Database
@@ -26,9 +55,6 @@ type Env = CourierEnv & {
   TELEGRAM_WEBHOOK_SECRET?: string
 }
 
-// Orders leave from Tokyo, so Lighter cannot see where the user is. Stockpit refuses Lighter's restricted countries
-// itself: by the request's country, and by the user's own statement (the terms test residence, not only location).
-
 const json = (status: number, body: unknown) => Response.json(body, { status, headers: { 'cache-control': 'no-store' } })
 
 /** What every call answers with: the agent as stored now (without its seed) and its latest receipts. */
@@ -39,6 +65,34 @@ async function agentState(env: Env, account: number): Promise<Response> {
 
 class BadRequest extends Error {}
 class NoAgent extends Error {}
+/** The key was removed with "Remove agent"; a browser copy may not bring it back. */
+class Gone extends Error {}
+/** A request from a country Lighter does not serve. */
+class Restricted extends Error {}
+/** The account's agent on our server uses another key: this browser's copy is an old one and must not replace it. */
+class Replaced extends Error {}
+
+type Body = Record<string, unknown>
+
+function readMode(v: unknown): AgentMode {
+  if (v === 'ask' || v === 'server') return v
+  throw new BadRequest('mode must be "ask" or "server"')
+}
+
+/** Orders from our server leave from Tokyo, so Lighter cannot see where the user is: refuse its restricted countries here. */
+function refuseRestricted(req: Request, b: Body) {
+  const country = (req as Request & { cf?: { country?: string } }).cf?.country ?? ''
+  if (isRestrictedCountry(country)) throw new Restricted(`Lighter is not available in ${country}, so Stockpit cannot run an agent for you there.`)
+  if (b.notRestricted !== true) throw new BadRequest('Confirm that you do not live in, and are not in, a country where Lighter is not available.')
+}
+
+function readReceipt(v: unknown): Receipt {
+  const r = v as Record<string, unknown> | null
+  if (!r || typeof r !== 'object' || typeof r.at !== 'number' || typeof r.action !== 'string' || typeof r.reason !== 'string' || !Array.isArray(r.sent))
+    throw new BadRequest('receipt is malformed')
+  if (JSON.stringify(r).length > 8000) throw new BadRequest('receipt is too long')
+  return r as unknown as Receipt
+}
 
 const int = (v: unknown, name: string) => {
   if (typeof v !== 'number' || !Number.isInteger(v) || v < 0) throw new BadRequest(`${name} must be a whole number`)
@@ -71,15 +125,13 @@ async function agentKey(env: Env, row: AgentRow): Promise<AgentKey> {
 }
 
 /**
- * Hand-over: the browser sends the agent key's seed with the rule and limits. The server rebuilds the key, logs in to
- * Lighter with it, and keeps it only if Lighter shows it registered on that account and locked to markets and a date.
+ * Saves the agent key on our server, in either mode. The browser sends the seed with the rule, limits and mode; the server
+ * rebuilds the key, logs in to Lighter with it, and keeps it only if Lighter shows it registered on that account and
+ * locked to markets and a date. Setup saves it as Ask first; Run on its own also needs the country checks.
  */
-async function handOver(req: Request, env: Env): Promise<Response> {
-  const country = (req as Request & { cf?: { country?: string } }).cf?.country ?? ''
-  if (isRestrictedCountry(country)) return json(451, { error: `Lighter is not available in ${country}, so Stockpit cannot run an agent for you there.` })
-
-  const b = (await req.json()) as Record<string, unknown>
-  if (b.notRestricted !== true) throw new BadRequest('Confirm that you do not live in, and are not in, a country where Lighter is not available.')
+async function saveAgent(req: Request, b: Body, env: Env): Promise<Response> {
+  const mode = readMode(b.mode ?? 'server')
+  if (mode === 'server') refuseRestricted(req, b)
   const account = int(b.account, 'account')
   const slot = int(b.slot, 'slot')
   const seed = typeof b.seed === 'string' ? b.seed.replace(/^0x/, '').toLowerCase() : ''
@@ -91,6 +143,10 @@ async function handOver(req: Request, env: Env): Promise<Response> {
   const pubkey = await activateAgentKey(seed, LIGHTER_CHAIN_ID, account, slot)
   const lock = await readKeyLock(account, slot, await createAuthToken(account, slot))
   if (lock.pubkey !== pubkey) throw new KeyCheckError('This key is not the one Lighter holds at that slot.')
+  if (await wasRemoved(env.DB, account, pubkey)) throw new Gone('This agent key was removed. Set up a new key in the Key & start step.')
+  // Only a key the user just made in setup may take the place of the account's agent; an old browser copy may not.
+  const current = await getAgent(env.DB, account)
+  if (current && current.pubkey !== pubkey && b.replace !== true) throw new Replaced("This account's agent uses another key now. Sign in to open it.")
   // The rule runs on every market the key is locked to, so it must fit each of them (size, leverage cap).
   const [specs, acct] = await Promise.all([readMarketSpecs(lock.markets), readTradingAccount(account)])
   const problem = ruleProblemAcross(rule, specs, limits)
@@ -110,25 +166,63 @@ async function handOver(req: Request, env: Env): Promise<Response> {
       rule: JSON.stringify(rule),
       limits: JSON.stringify(limits),
       status: 'running',
+      mode,
     },
     now,
   )
-  await addReceipt(env.DB, account, { at: now, action: 'Handed to the server: running on its own', reason: `Key #${slot}, locked to ${lock.markets.length} market(s) until ${new Date(lock.validUntil * 1000).toISOString().slice(0, 10)}.`, sent: [] })
+  const lockText = `Key #${slot}, locked to ${lock.markets.length} market(s) until ${new Date(lock.validUntil * 1000).toISOString().slice(0, 10)}.`
+  await addReceipt(env.DB, account, { at: now, action: mode === 'server' ? 'Handed to the server: running on its own' : 'Saved on our server: Ask first', reason: lockText, sent: [] })
   return agentState(env, account)
 }
 
-/** Every other call proves itself the same way: a login token signed by the same key the server holds. */
-async function authorized(req: Request, env: Env): Promise<AgentRow> {
-  const b = (await req.json()) as Record<string, unknown>
+/**
+ * Sign in: the account's wallet signs a plain message (no gas, sends nothing) in a browser without the agent key. The
+ * wallet must own the account on Lighter before anything about our server is said. Answers the key itself, so the
+ * browser holds the same agent as every other one (owner, 4 Dec 2026), with the agent's state.
+ */
+async function signIn(b: Body, env: Env): Promise<Response> {
+  const account = int(b.account, 'account')
+  if (typeof b.message !== 'string' || typeof b.signature !== 'string') throw new BadRequest('message and signature are needed')
+  const m = readWalletLoginMessage(b.message)
+  if (!m || m.account !== account) throw new BadRequest('This is not a Stockpit sign-in message for that account.')
+  if (Math.abs(Date.now() - m.at) > WALLET_LOGIN_MAX_AGE_MS) throw new BadRequest('This signature is too old or too far ahead. Sign again.')
+  let signer: string
+  try {
+    signer = personalSignSigner(b.message, b.signature)
+  } catch {
+    throw new BadRequest('The signature could not be read.')
+  }
+  if (signer !== m.wallet) throw new KeyCheckError('The signature is not from the wallet the message names.')
+  const owner = (await readTradingAccount(account)).wallet.toLowerCase()
+  if (owner !== signer) throw new KeyCheckError(`This wallet does not own Lighter account #${account}.`)
+  const row = await getAgent(env.DB, account)
+  if (!row) throw new NoAgent('Our server has no agent for this account.')
+  const seed = await openSeed(env.AGENT_SEAL_KEY, row.account, row.slot, row.seed_sealed)
+  return json(200, { agent: toView(row), receipts: await recentReceipts(env.DB, account), key: { slot: row.slot, seed, pubKey: row.pubkey } })
+}
+
+/** GET /api/agent/public?account=N: the agent as anyone may see it, or null. One D1 read, no write. */
+async function publicAgent(req: Request, env: Env): Promise<Response> {
+  const raw = new URL(req.url).searchParams.get('account') ?? ''
+  if (!/^\d{1,15}$/.test(raw)) throw new BadRequest('account must be a whole number')
+  const row = await getAgent(env.DB, Number(raw))
+  return json(200, { agent: row ? toPublicView(row) : null })
+}
+
+/**
+ * Every other call proves itself with a Lighter login token signed by the agent key, which every signed-in browser
+ * holds. Lighter is asked first, so nobody can learn more than the public view without the key.
+ */
+async function authorized(b: Body, env: Env): Promise<{ row: AgentRow; lock: KeyLock }> {
   const account = int(b.account, 'account')
   const slot = int(b.slot, 'slot')
   if (typeof b.token !== 'string' || b.token.length === 0) throw new BadRequest('token is missing')
-  // Lighter first, so nobody can learn whether an account has an agent here without holding its key.
   const lock = await readKeyLock(account, slot, b.token)
   const row = await getAgent(env.DB, account)
-  if (!row || row.slot !== slot) throw new NoAgent('This account has no agent on the server.')
-  if (lock.pubkey !== row.pubkey) throw new KeyCheckError('The key on Lighter changed since it was handed over.')
-  return row
+  if (!row) throw new NoAgent('This account has no agent on the server.')
+  // Lighter accepted this browser's key, so a different key on our server means this copy is an old one.
+  if (row.slot !== slot || lock.pubkey !== row.pubkey) throw new Replaced("This account's agent uses another key now. Sign in to open it.")
+  return { row, lock }
 }
 
 const telegramOn = (env: Env) => Boolean(env.TELEGRAM_BOT_TOKEN && env.TELEGRAM_WEBHOOK_SECRET)
@@ -154,7 +248,7 @@ async function answer(env: Env, chatId: string, text: string): Promise<string> {
   if (c.cmd === 'help' || (c.cmd === 'start' && !c.code)) return HELP
   if (c.cmd === 'start' && c.code) {
     const account = await takeLinkCode(env.DB, c.code, Date.now())
-    if (account === null) return 'This link has expired or was already used. Make a new one in the app: Server and Telegram, then Connect Telegram.'
+    if (account === null) return 'This link has expired or was already used. Make a new one in the app: Manage, then Connect Telegram.'
     if (!(await getAgent(env.DB, account))) return 'That agent is no longer on the server, so there is nothing to follow.'
     await linkChat(env.DB, account, chatId)
     return `Linked to the agent for Lighter account #${account}. You will get a message whenever it sends orders or stops.\n\nSend /status to see it now.`
@@ -235,24 +329,62 @@ async function writeMarketNote(env: Env, now: number) {
 async function route(req: Request, env: Env): Promise<Response> {
   const path = new URL(req.url).pathname
   if (req.method === 'GET' && path === '/api/agent/market-note') return marketNote(env)
+  if (req.method === 'GET' && path === '/api/agent/public') return publicAgent(req, env)
   if (req.method !== 'POST') return json(405, { error: 'POST only' })
-  if (path === '/api/agent/hand-over') return handOver(req, env)
   if (path === '/telegram') return telegramWebhook(req, env)
+  const b = (await req.json()) as Body
+  if (path === '/api/agent/save') return saveAgent(req, b, env)
+  if (path === '/api/agent/sign-in') return signIn(b, env)
 
-  const row = await authorized(req, env)
+  const { row, lock } = await authorized(b, env)
   const now = Date.now()
   if (path === '/api/agent/status') {
     return agentState(env, row.account)
   }
   if (path === '/api/agent/stop') {
+    // In both modes: the server holds the key, so Stop works from any browser and stops every page's proposals too.
     await setStatus(env.DB, row.account, 'stopped', 'Stopped by you.', now)
     const r = await stopAll(await agentKey(env, row), runtime(env, row))
     await addReceipt(env.DB, row.account, r)
     return agentState(env, row.account)
   }
   if (path === '/api/agent/resume') {
-    if (row.valid_until <= now / 1000) throw new KeyCheckError('The key has expired. Lock it again in the Key & start step and hand it over again.')
+    if (row.valid_until <= now / 1000) throw new KeyCheckError('The key has expired. Lock it again in the Key & start step.')
     await setStatus(env.DB, row.account, 'running', 'Started again by you.', now)
+    return agentState(env, row.account)
+  }
+  if (path === '/api/agent/mode') {
+    const mode = readMode(b.mode)
+    if (mode === row.mode) return agentState(env, row.account)
+    if (mode === 'server') {
+      refuseRestricted(req, b)
+      const problem = ruleProblemAcross(JSON.parse(row.rule), await readMarketSpecs(lock.markets), JSON.parse(row.limits))
+      if (problem) throw new BadRequest(problem)
+      await setMode(env.DB, row.account, 'server', 'running', 'Running on its own.', now)
+    } else {
+      await setMode(env.DB, row.account, 'ask', row.status, 'Ask first: an open page proposes, and you approve each order.', now)
+    }
+    await addReceipt(env.DB, row.account, { at: now, action: mode === 'server' ? 'Switched to Run on its own' : 'Switched to Ask first', reason: 'Changed by you.', sent: [] })
+    return agentState(env, row.account)
+  }
+  if (path === '/api/agent/rule') {
+    const rule = readRule(b.rule)
+    const limits = readLimits(b.limits)
+    const problem = ruleProblemAcross(rule, await readMarketSpecs(lock.markets), limits)
+    if (problem) throw new BadRequest(problem)
+    await setRule(env.DB, row.account, JSON.stringify(rule), JSON.stringify(limits), now)
+    return agentState(env, row.account)
+  }
+  if (path === '/api/agent/receipt') {
+    // What an Ask first page sent to Lighter, so every browser and the Telegram chat see it.
+    const receipt = readReceipt(b.receipt)
+    await addReceipt(env.DB, row.account, receipt)
+    await tell(env, row.chat_id, pushReceipt(receipt))
+    return agentState(env, row.account)
+  }
+  if (path === '/api/agent/lock') {
+    // After "Lock again": the markets and date as Lighter shows them now.
+    await lockIfChanged(env.DB, row, lock.markets, lock.validUntil, now)
     return agentState(env, row.account)
   }
   if (path === '/api/agent/telegram-link') {
@@ -262,10 +394,12 @@ async function route(req: Request, env: Env): Promise<Response> {
     await putLinkCode(env.DB, code, row.account, expires, now)
     return json(200, { url: linkUrl(code), expiresAt: expires })
   }
-  if (path === '/api/agent/forget') {
-    // The seed is deleted. Receipts stay so the history still adds up.
-    await forgetAgent(env.DB, row.account)
-    return json(200, { agent: null })
+  if (path === '/api/agent/remove') {
+    // Stop first (cancel orders, close positions), then forget the key for good. Receipts stay so the history adds up.
+    const r = await stopAll(await agentKey(env, row), runtime(env, row), undefined, 'You removed the agent.')
+    await addReceipt(env.DB, row.account, r)
+    await removeAgent(env.DB, row.account, row.pubkey, now)
+    return json(200, { agent: null, receipts: [] })
   }
   return json(404, { error: 'unknown path' })
 }
@@ -319,6 +453,9 @@ export default {
       if (e instanceof BadRequest) return json(400, { error: e.message })
       if (e instanceof NoAgent) return json(404, { error: e.message })
       if (e instanceof KeyCheckError) return json(403, { error: e.message })
+      if (e instanceof Gone) return json(410, { error: e.message })
+      if (e instanceof Replaced) return json(409, { error: e.message })
+      if (e instanceof Restricted) return json(451, { error: e.message })
       if (e instanceof SyntaxError) return json(400, { error: 'body must be JSON' })
       console.log(JSON.stringify({ error: e instanceof Error ? e.message : String(e) }))
       return json(500, { error: 'Something went wrong on the server.' })

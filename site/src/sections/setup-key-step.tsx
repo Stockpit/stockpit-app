@@ -1,14 +1,17 @@
 import { useState } from 'react'
 import { SetupStep, StepNote, type StepState } from '@/components/setup-step'
-import { changeToPlusTier, nextNonce, readKeys, sendTx, setKeyRestrictions, type LighterAccount } from '@/data/lighter-account'
+import { nextNonce, readKeys, sendTx, setKeyRestrictions, type LighterAccount } from '@/data/lighter-account'
 import type { StockMarket } from '@/data/lighter-markets'
 import { useAction } from '@/hooks/use-action'
-import { forgetAgentKey, saveAgentKey, type SavedAgentKey } from '@/lib/agent-key-store'
+import { noServerAgent, saveAgent, syncLock } from '@/data/agent-server'
+import { saveAgentKey, type SavedAgentKey } from '@/lib/agent-key-store'
+import type { CarryRule, Limits } from '@/lib/agent-rule'
 import { walletRequest } from '@/lib/browser-wallet'
 import { freeKeySlot, LIGHTER_CHAIN_ID, restrictionMessage, TX_TYPE } from '@/lib/lighter-chain'
 import { loadSigner } from '@/lib/browser-signer-loader'
-import { APPROVAL_DAYS, feeLine, feePct, integratorFor, INTEGRATOR, LIGHTER_PLUS_FEE, type IntegratorFee } from '@/lib/integrator'
-import { activateAgentKey, approveIntegratorText, createAuthToken, createKeyClient, newKeySeed, signApproveIntegrator, signChangePubKey } from '@/lib/lighter-signer'
+import { APPROVAL_DAYS, integratorFor, INTEGRATOR, type IntegratorFee } from '@/lib/integrator'
+import { activateAgentKey, createKeyClient, newKeySeed, signApproveIntegrator, signChangePubKey } from '@/lib/lighter-signer'
+import { dayDate } from '@/lib/us-time'
 
 type Props = {
   state: StepState
@@ -19,20 +22,23 @@ type Props = {
   markets: StockMarket[]
   saved: SavedAgentKey | null
   onSaved: (k: SavedAgentKey | null) => void
+  /** Saved with the key on our server. */
+  rule: CarryRule
+  limits: Limits
 }
 
-const date = (unix: number) => new Date(unix * 1000).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })
+const date = (unix: number) => dayDate(unix * 1000)
 
-// Step 4, the last: a new Lighter API key made in this browser, registered with one wallet signature, then locked with a second
+// Step 4, the last: a new Lighter API key made in this browser (then kept sealed on our server), registered with one wallet signature, then locked with a second
 // one to the picked markets and an expiry. The lock is signed by the wallet, so whoever holds the key cannot loosen it:
 // Lighter refuses withdrawals, transfers and any market outside the list (error 71003).
-export function SetupKeyStep({ state, address, account, picked, days, markets, saved, onSaved }: Props) {
+export function SetupKeyStep({ state, address, account, picked, days, markets, saved, onSaved, rule, limits }: Props) {
   const act = useAction()
   const [checked, setChecked] = useState<string | null>(null)
   const names = (ids: number[]) => ids.map((id) => markets.find((m) => m.id === id)?.symbol ?? `#${id}`).join(', ')
   const locked = saved !== null && saved.validUntil > Date.now() / 1000
-  // Before the account is known, show the fee everyone else pays; our own account pays none.
-  const fee = account ? integratorFor(account.index) : INTEGRATOR
+  // Every account but our own approves the free attribution; before the account is known, assume it will.
+  const attribution = account ? integratorFor(account.index) : INTEGRATOR
   // What the next signature locks the key to, said before the wallet asks (the wallet's own text is hard to read).
   const same = (a: number[], b: number[]) => [...a].sort().join() === [...b].sort().join()
   const willLock = picked.length > 0 && !(locked && saved && same(picked, saved.markets))
@@ -47,23 +53,38 @@ export function SetupKeyStep({ state, address, account, picked, days, markets, s
     if (res.code !== 200) throw new Error(`Lighter did not lock the key: ${res.message ?? res.code}`)
     const next = { ...key, markets: picked, validUntil: r.validUntil }
     saveAgentKey(next)
-    onSaved(next)
     say(`Locked. Key #${key.slot} trades only ${names(picked)} until ${date(r.validUntil)}.`)
+    return next
   }
 
-  // Only while the key is still unlocked: a market-locked key gets 71003 for both the approval and the tier change.
-  const approveFee = async (key: SavedAgentKey, f: IntegratorFee, say: (s: string) => void) => {
-    if (!address) throw new Error('Connect a wallet first.')
+  // The agent belongs to the account (owner, 4 Dec 2026): our server keeps the sealed key, so every browser the wallet
+  // signs in to has it. A new key starts as Ask first. If our server does not answer, the key still works here and the
+  // console saves it on its next read.
+  const toServer = async (key: SavedAgentKey, isNew: boolean, say: (s: string) => void) => {
+    try {
+      if (!isNew) {
+        try {
+          await syncLock(key)
+          return
+        } catch (e) {
+          if (!noServerAgent(e)) throw e
+        }
+      }
+      await saveAgent(key, rule, limits, isNew)
+    } catch (e) {
+      say(`Locked, but our server did not take it yet (${e instanceof Error ? e.message : String(e)}). The console tries again in a minute.`)
+    }
+  }
+
+  // Only while the key is still unlocked: a market-locked key gets 71003 for the approval. A fee of 0 needs no wallet
+  // signature (Lighter docs, Partner Attribution), so the agent key signs it alone.
+  const approveAttribution = async (key: SavedAgentKey, f: IntegratorFee, say: (s: string) => void) => {
     await activateAgentKey(key.seed, LIGHTER_CHAIN_ID, key.account, key.slot)
     const nonce = await nextNonce(key.account, key.slot)
     const expiryMs = Date.now() + APPROVAL_DAYS * 86_400_000
-    say(`Sign "Approve Integrator" in your wallet: Stockpit may add at most ${feePct(f.takerFee)} to each trade, for ${APPROVAL_DAYS} days.`)
-    const sig = await walletRequest<string>('personal_sign', [await approveIntegratorText(key.account, key.slot, nonce, f, expiryMs), address])
-    const res = await sendTx(TX_TYPE.approveIntegrator, await signApproveIntegrator(key.account, key.slot, sig, nonce, f, expiryMs))
-    if (res.code !== 200) throw new Error(`Lighter did not take the fee approval: ${res.message ?? res.code}`)
-    say('Approved. Moving your Lighter account to the Plus tier, which trades with an integrator fee need…')
-    const tier = await changeToPlusTier(key.account, await createAuthToken(key.account, key.slot))
-    if (tier.code !== 200) throw new Error(`Lighter did not move the account to Plus: ${tier.message ?? tier.code}`)
+    say('Telling Lighter these trades come from Stockpit, with no fee. No signature needed…')
+    const res = await sendTx(TX_TYPE.approveIntegrator, await signApproveIntegrator(key.account, key.slot, '', nonce, f, expiryMs))
+    if (res.code !== 200) throw new Error(`Lighter did not take the Stockpit attribution, so the agent's orders would be refused: ${res.message ?? res.code}`)
   }
 
   const create = () =>
@@ -93,16 +114,22 @@ export function SetupKeyStep({ state, address, account, picked, days, markets, s
         if ((await readKeys(account.index)).some((k) => k.slot === slot && k.publicKey === key.pubKey)) break
         await new Promise((r) => setTimeout(r, 2000))
       }
-      // The lock comes first in importance: whatever happens to the fee approval, the key is locked before this ends.
-      let feeError: unknown = null
-      if (fee) await approveFee(key, fee, say).catch((e) => (feeError = e))
-      await lock(key, say)
-      if (feeError) throw feeError
+      // The lock comes first in importance: whatever happens to the approval, the key is locked before this ends.
+      let attributionError: unknown = null
+      if (attribution) await approveAttribution(key, attribution, say).catch((e) => (attributionError = e))
+      // The console shows only after our server has the key, so it does not save it a second time.
+      const next = await lock(key, say)
+      await toServer(next, true, say)
+      onSaved(next)
+      if (attributionError) throw attributionError
     })
 
   const relock = () =>
     act.run(async (say) => {
-      if (saved) await lock(saved, say)
+      if (!saved) return
+      const next = await lock(saved, say)
+      await toServer(next, false, say)
+      onSaved(next)
     })
 
   const check = () =>
@@ -116,15 +143,8 @@ export function SetupKeyStep({ state, address, account, picked, days, markets, s
       )
     })
 
-  const forget = () => {
-    if (!address) return
-    forgetAgentKey(address)
-    onSaved(null)
-    setChecked(null)
-  }
-
   return (
-    <SetupStep n={4} title="Lock the agent key and start" why={`A separate trading key, kept in this browser. Locked by your wallet: it can trade, it can't withdraw.${fee ? ` Fee: ${feePct(fee.takerFee)} per trade to Stockpit, plus ${feePct(LIGHTER_PLUS_FEE)} to Lighter.` : ''}`} state={state}>
+    <SetupStep n={4} title="Lock the agent key and start" why="A separate trading key, kept sealed on our server so every browser you sign in to has it. Locked by your wallet: it can trade, it can't withdraw. Free: Stockpit adds no fee." state={state}>
       {saved && (
         <dl className="setup-facts">
           <div>
@@ -141,15 +161,15 @@ export function SetupKeyStep({ state, address, account, picked, days, markets, s
           </div>
           <div>
             <dt>Kept in</dt>
-            <dd>This browser</dd>
+            <dd>This browser and our server, sealed</dd>
           </div>
         </dl>
       )}
 
-      {!saved && fee && (
+      {!saved && attribution && (
         <p className="setup-why">
-          <strong>Fee:</strong> {feeLine(fee)} You approve this once with a third signature, and your Lighter account
-          moves to the Plus tier.
+          <strong>Free:</strong> Stockpit adds no fee, and your Lighter account stays on its Standard tier, which charges 0%.
+          The key tells Lighter once that its trades come from Stockpit, so Lighter can count them on our public stats.
         </p>
       )}
       {willLock && (
@@ -174,16 +194,11 @@ export function SetupKeyStep({ state, address, account, picked, days, markets, s
             Check on Lighter
           </button>
         )}
-        {saved && (
-          <button type="button" className="setup-link" disabled={act.busy} onClick={forget}>
-            Forget this key
-          </button>
-        )}
       </div>
       <StepNote note={checked ?? act.note} error={act.error} />
       <p className="setup-small">
-        {fee ? 'You sign three times: to add the key, to approve the fee, and to lock it.' : 'You sign twice: once to add the key to your Lighter account, once to lock it.'} Forgetting it here only removes
-        this browser's copy. The locked key on Lighter stays harmless and expires on its date.
+        You sign twice: once to add the key to your Lighter account, once to lock it. To end the agent, use Remove agent in
+        its Mode panel: it closes everything, then our server deletes the key.
       </p>
     </SetupStep>
   )

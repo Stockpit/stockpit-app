@@ -1,4 +1,4 @@
-import type { Receipt, ServerAgent } from '@/lib/agent-run'
+import type { AgentMode, PublicAgent, Receipt, ServerAgent } from '@/lib/agent-run'
 
 export type AgentRow = {
   account: number
@@ -11,6 +11,8 @@ export type AgentRow = {
   rule: string
   limits: string
   status: 'running' | 'stopped'
+  /** Who trades with the key: our server every minute ('server', Run on its own) or an open page ('ask', Ask first). */
+  mode: AgentMode
   note: string | null
   day: string | null
   day_equity: number | null
@@ -32,14 +34,35 @@ export const toView = (r: AgentRow): ServerAgent => ({
   rule: JSON.parse(r.rule),
   limits: JSON.parse(r.limits),
   status: r.status,
+  mode: r.mode,
   note: r.note,
   updatedAt: r.updated_at,
+  createdAt: r.created_at,
   telegramLinked: r.chat_id !== null,
+})
+
+/**
+ * What anyone may see about an account's agent without signing (owner, 4 Dec 2026: a connected wallet should see its
+ * agent at once). Only what Lighter already shows in public or what the page needs to draw it: status, markets, the
+ * rule (for the stop line), dates. No limits, receipts, Telegram link, wallet or key.
+ */
+export const toPublicView = (r: AgentRow): PublicAgent => ({
+  account: r.account,
+  markets: JSON.parse(r.markets),
+  validUntil: r.valid_until,
+  rule: JSON.parse(r.rule),
+  status: r.status,
+  mode: r.mode,
+  note: r.note,
+  updatedAt: r.updated_at,
+  createdAt: r.created_at,
 })
 
 export const getAgent = (db: D1Database, account: number) => db.prepare('SELECT * FROM agents WHERE account = ?').bind(account).first<AgentRow>()
 
-export const runningAgents = (db: D1Database) => db.prepare("SELECT * FROM agents WHERE status = 'running'").all<AgentRow>().then((r) => r.results)
+/** The agents the cron trades for: running, and set to run on their own. An Ask first agent is traded by its open page. */
+export const runningAgents = (db: D1Database) =>
+  db.prepare("SELECT * FROM agents WHERE status = 'running' AND mode = 'server'").all<AgentRow>().then((r) => r.results)
 
 export function putAgent(
   db: D1Database,
@@ -48,12 +71,12 @@ export function putAgent(
 ) {
   return db
     .prepare(
-      `INSERT INTO agents (account, wallet, slot, pubkey, seed_sealed, markets, valid_until, rule, limits, status, created_at, updated_at)
-       VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?11)
+      `INSERT INTO agents (account, wallet, slot, pubkey, seed_sealed, markets, valid_until, rule, limits, status, mode, created_at, updated_at)
+       VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?12, ?11, ?11)
        ON CONFLICT (account) DO UPDATE SET wallet = ?2, slot = ?3, pubkey = ?4, seed_sealed = ?5, markets = ?6,
-         valid_until = ?7, rule = ?8, limits = ?9, status = ?10, note = NULL, failing_since = NULL, failing_told = 0, updated_at = ?11`,
+         valid_until = ?7, rule = ?8, limits = ?9, status = ?10, mode = ?12, note = NULL, failing_since = NULL, failing_told = 0, updated_at = ?11`,
     )
-    .bind(a.account, a.wallet, a.slot, a.pubkey, a.seed_sealed, a.markets, a.valid_until, a.rule, a.limits, a.status, now)
+    .bind(a.account, a.wallet, a.slot, a.pubkey, a.seed_sealed, a.markets, a.valid_until, a.rule, a.limits, a.status, now, a.mode)
     .run()
 }
 
@@ -85,7 +108,32 @@ export async function dayStart(db: D1Database, row: AgentRow, equityNow: number,
   return equityNow
 }
 
-export const forgetAgent = (db: D1Database, account: number) => db.prepare('DELETE FROM agents WHERE account = ?').bind(account).run()
+/** Switches who trades with the key. Running on its own starts it; Ask first keeps whether it was running. */
+export const setMode = (db: D1Database, account: number, mode: AgentMode, status: 'running' | 'stopped', note: string, now: number) =>
+  db.prepare('UPDATE agents SET mode = ?2, status = ?3, note = ?4, failing_since = NULL, failing_told = 0, updated_at = ?5 WHERE account = ?1').bind(account, mode, status, note, now).run()
+
+/** The rule and limits for every browser and the cron. */
+export const setRule = (db: D1Database, account: number, rule: string, limits: string, now: number) =>
+  db.prepare('UPDATE agents SET rule = ?2, limits = ?3, updated_at = ?4 WHERE account = ?1').bind(account, rule, limits, now).run()
+
+/** The key's lock as Lighter shows it after "Lock again"; written only when it changed. */
+export async function lockIfChanged(db: D1Database, row: AgentRow, markets: number[], validUntil: number, now: number) {
+  const m = JSON.stringify(markets)
+  if (row.markets === m && row.valid_until === validUntil) return
+  await db.prepare('UPDATE agents SET markets = ?2, valid_until = ?3, updated_at = ?4 WHERE account = ?1').bind(row.account, m, validUntil, now).run()
+  row.markets = m
+  row.valid_until = validUntil
+}
+
+/** "Remove agent": the row goes, and the key is remembered so no browser copy can save it back. */
+export const removeAgent = (db: D1Database, account: number, pubkey: string, now: number) =>
+  db.batch([
+    db.prepare('INSERT OR IGNORE INTO removed_keys (account, pubkey, at) VALUES (?, ?, ?)').bind(account, pubkey, now),
+    db.prepare('DELETE FROM agents WHERE account = ?').bind(account),
+  ])
+
+export const wasRemoved = (db: D1Database, account: number, pubkey: string) =>
+  db.prepare('SELECT 1 AS hit FROM removed_keys WHERE account = ? AND pubkey = ?').bind(account, pubkey).first<{ hit: number }>().then((r) => r !== null)
 
 export const addReceipt = (db: D1Database, account: number, r: Receipt) =>
   db.prepare('INSERT INTO receipts (account, at, body) VALUES (?, ?, ?)').bind(account, r.at, JSON.stringify(r)).run()

@@ -66,7 +66,7 @@ export function SetupStrip({ steps }: { steps: StripStep[] }) {
   return (
     <section className="strip-wrap" aria-label="Setup">
       <p className="console-setup-head">
-        <span className="console-setup-title">Setup · the agent is not running yet</span>
+        <span className="console-setup-title">Setup · no agent on this account yet</span>
         <span className="console-setup-count num">
           {done} of {steps.length}
         </span>

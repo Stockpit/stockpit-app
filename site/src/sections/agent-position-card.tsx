@@ -1,10 +1,11 @@
-import { clock, signedPct, signedUsd, usd } from '@/lib/format-number'
+import { signedPct, signedUsd, usd } from '@/lib/format-number'
+import { clock } from '@/lib/us-time'
 import type { PositionFacts } from '@/lib/position-facts'
 
 // The position card (owner's decision, 3 Dec 2026, PLAN 14.4): the open position against the rule, from one Lighter read.
 // The stop line fills as the loss grows toward the stop; the carry line shows the pay against the close level.
 
-export function AgentPositionCard({ facts, readAt, busy, onClose }: { facts: PositionFacts; readAt: Date; busy: boolean; onClose: () => void }) {
+export function AgentPositionCard({ facts, readAt, busy, onClose }: { facts: PositionFacts; readAt: Date; busy: boolean; onClose?: () => void }) {
   const f = facts
   const stopFill = Math.min(1, f.stopUsed)
   const carryGap = f.carryPct === null ? null : f.carryPct - f.closeUnderPct
@@ -82,9 +83,11 @@ export function AgentPositionCard({ facts, readAt, busy, onClose }: { facts: Pos
       </div>
 
       <div className="position-foot">
-        <button type="button" className="setup-btn" disabled={busy} onClick={onClose}>
-          Close now
-        </button>
+        {onClose && (
+          <button type="button" className="setup-btn" disabled={busy} onClick={onClose}>
+            Close now
+          </button>
+        )}
         <p className="setup-small">
           Read from Lighter at {clock(readAt)}. Funding since open shows once we have checked Lighter's funding history on a real position.
         </p>
