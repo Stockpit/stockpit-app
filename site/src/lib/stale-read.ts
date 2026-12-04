@@ -1,4 +1,4 @@
-import { clock } from '@/lib/format-number'
+import { clock } from '@/lib/us-time'
 
 /**
  * When the latest read failed but an older one is still on screen, the words that say so with its time, so the old

@@ -4,8 +4,9 @@ import { test } from 'node:test'
 import { staleNote } from '../src/lib/stale-read.ts'
 
 test('a failed read over an older good one says so, with the older read time', () => {
-  const note = staleNote('Failed to fetch', new Date(2026, 11, 3, 18, 58, 5))
-  assert.match(note ?? '', /^Lighter is not answering\. .* at 18:58:05\.$/)
+  // 11:58:05 UTC is 6:58:05 AM in New York, the clock every time on the site uses (owner, 4 Dec 2026).
+  const note = staleNote('Failed to fetch', new Date(Date.UTC(2026, 11, 3, 11, 58, 5)))
+  assert.match(note ?? '', /^Lighter is not answering\. .* at 6:58:05 AM EST\.$/)
 })
 
 test('nothing to say when the latest read worked, or when there is no older read', () => {

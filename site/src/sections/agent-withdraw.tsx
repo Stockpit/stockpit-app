@@ -1,4 +1,5 @@
-import { clock, usd } from '@/lib/format-number'
+import { usd } from '@/lib/format-number'
+import { clock } from '@/lib/us-time'
 
 /** Lighter's own app for Robinhood Chain, linked from lighter.xyz (checked 3 Dec 2026). */
 const LIGHTER_RH_APP = 'https://robinhoodchain.lighter.xyz'

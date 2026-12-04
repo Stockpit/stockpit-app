@@ -5,7 +5,8 @@ import { RollText } from '@/components/roll-text'
 import { SectionHeading } from '@/components/section-heading'
 import { useCandles } from '@/data/use-candles'
 import type { MarketsState } from '@/data/use-stock-markets'
-import { clock, signedPct, usd, usdCompact } from '@/lib/format-number'
+import { signedPct, usd, usdCompact } from '@/lib/format-number'
+import { clock } from '@/lib/us-time'
 
 const CHART_HOURS = 72
 

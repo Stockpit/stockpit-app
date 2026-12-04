@@ -1,4 +1,5 @@
 import type { Receipt } from '@/lib/agent-run'
+import { dayTime } from '@/lib/us-time'
 
 // Receipts as paper slips: when, what, why, Lighter's answer per transaction, and the position read afterwards.
 export function AgentReceiptList({ receipts, title = 'Receipts' }: { receipts: Receipt[]; title?: string }) {
@@ -11,7 +12,7 @@ export function AgentReceiptList({ receipts, title = 'Receipts' }: { receipts: R
           <li key={r.at} className="agent-receipt">
             <p className="agent-receipt-head">
               <time className="num" dateTime={new Date(r.at).toISOString()}>
-                {new Date(r.at).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}
+                {dayTime(r.at)}
               </time>{' '}
               {r.action}
             </p>

@@ -4,7 +4,8 @@ import type { MarketSpec, OrderPlan, Proposal, Side } from '@/lib/agent-rule'
 import { readOwnOrder, sendOwnOrder, type OwnOrder, type Receipt } from '@/lib/agent-run'
 import { loadLimits } from '@/lib/agent-store'
 import { browserAgentRuntime } from '@/lib/browser-agent-runtime'
-import { clock, usd } from '@/lib/format-number'
+import { usd } from '@/lib/format-number'
+import { clock } from '@/lib/us-time'
 
 // "Your own order" (owner's decision, 3 Dec 2026, PLAN 14): starts from the agent's proposal, and the user may change
 // the market (only those the key is locked to), the side, the size and the leverage. Check reads Lighter and runs the
