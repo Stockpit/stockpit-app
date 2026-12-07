@@ -14,6 +14,7 @@ import {
   findMarket,
   fundingBody,
   marketsBody,
+  parseMarketsQuery,
   marksById,
   parseAccountIndex,
   parseHours,
@@ -35,6 +36,42 @@ test('markets body keeps every stock perp with the reader numbers', () => {
   assert.equal(nvda.price, 153.49)
   assert.ok(Math.abs(nvda.funding_apr_pct! - 3.504) < 1e-9)
   assert.equal(body.markets[0].symbol, 'SPY')
+})
+
+test('markets sorted and cut by query, so an agent reads only the rows it needs (7 Dec 2026)', () => {
+  const all = marketsBody(markets, readAt)
+  assert.equal(all.count, markets.length, 'no query: every market')
+  assert.equal(all.total, markets.length)
+  assert.equal(all.sorted_by, 'volume_24h_usd desc')
+
+  const top = marketsBody(markets, readAt, { sort: 'funding', order: 'desc', limit: 3, symbols: null })
+  assert.equal(top.count, 3)
+  assert.equal(top.total, markets.length)
+  const withFunding = all.markets.filter((m) => m.funding_apr_pct !== null).map((m) => m.funding_apr_pct!)
+  assert.equal(top.markets[0].funding_apr_pct, Math.max(...withFunding), 'the highest funding of all, not of the first rows')
+  assert.ok(top.markets[0].funding_apr_pct! >= top.markets[1].funding_apr_pct! && top.markets[1].funding_apr_pct! >= top.markets[2].funding_apr_pct!)
+
+  const low = marketsBody(markets, readAt, { sort: 'funding', order: 'asc', limit: 1, symbols: null })
+  assert.equal(low.markets[0].funding_apr_pct, Math.min(...withFunding))
+  const moves = marketsBody(markets, readAt, { sort: 'change', order: 'desc', limit: 1, symbols: null })
+  assert.equal(moves.markets[0].change_24h_pct, Math.max(...all.markets.map((m) => m.change_24h_pct)))
+
+  const two = marketsBody(markets, readAt, { sort: 'volume', order: 'desc', limit: null, symbols: ['NVDA', 'NOPE'] })
+  assert.deepEqual(
+    two.markets.map((m) => m.symbol),
+    ['NVDA'],
+    'only asked tickers; an unknown one is just absent',
+  )
+})
+
+test('markets query parsing', () => {
+  const q = (s: string) => parseMarketsQuery(new URLSearchParams(s))
+  assert.deepEqual(q(''), { sort: 'volume', order: 'desc', limit: null, symbols: null })
+  assert.deepEqual(q('sort=funding&limit=5'), { sort: 'funding', order: 'desc', limit: 5, symbols: null })
+  assert.deepEqual(q('sort=open_interest&order=asc&limit=100'), { sort: 'open_interest', order: 'asc', limit: 100, symbols: null })
+  assert.deepEqual(q('symbols=nvda,TSLA,nvda'), { sort: 'volume', order: 'desc', limit: null, symbols: ['NVDA', 'TSLA'] })
+  for (const bad of ['sort=price', 'order=up', 'limit=0', 'limit=101', 'limit=2.5', 'limit=abc', 'symbols=NV-DA', 'symbols=A,,B'])
+    assert.equal(typeof q(bad), 'string', bad)
 })
 
 test('symbol and hours parsing', () => {

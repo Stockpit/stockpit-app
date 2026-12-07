@@ -14,10 +14,10 @@
     "/api/v1/markets": {
       "get": {
         "operationId": "listMarkets",
-        "summary": "Every stock perp on Lighter Robinhood",
+        "summary": "Every stock perp on Lighter Robinhood, optionally ranked and cut",
         "responses": {
           "200": {
-            "description": "Stock perps sorted by 24h volume",
+            "description": "Stock perps ranked by the sort field (24h volume by default)",
             "content": {
               "application/json": {
                 "schema": {
@@ -35,8 +35,70 @@
                 }
               }
             }
+          },
+          "400": {
+            "description": "Bad sort, order, limit or symbols",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
           }
-        }
+        },
+        "parameters": [
+          {
+            "name": "sort",
+            "in": "query",
+            "required": false,
+            "description": "Field to rank by. Default volume.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "volume",
+                "funding",
+                "change",
+                "open_interest"
+              ],
+              "default": "volume"
+            }
+          },
+          {
+            "name": "order",
+            "in": "query",
+            "required": false,
+            "description": "desc (highest first, default) or asc.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "desc",
+                "asc"
+              ],
+              "default": "desc"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "description": "Rows to return, 1 to 100. Default all.",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            }
+          },
+          {
+            "name": "symbols",
+            "in": "query",
+            "required": false,
+            "description": "Only these tickers, comma separated, up to 20 (e.g. NVDA,TSLA).",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
       }
     },
     "/api/v1/markets/{symbol}/funding": {
@@ -228,6 +290,8 @@
         "required": [
           "read_at",
           "source",
+          "sorted_by",
+          "total",
           "count",
           "markets"
         ],
@@ -241,8 +305,17 @@
             "type": "string",
             "const": "api.rh.lighter.xyz"
           },
+          "sorted_by": {
+            "type": "string",
+            "description": "Field and order, e.g. funding_apr_pct desc"
+          },
+          "total": {
+            "type": "integer",
+            "description": "All stock perps on Lighter Robinhood"
+          },
           "count": {
-            "type": "integer"
+            "type": "integer",
+            "description": "Rows in this reply"
           },
           "markets": {
             "type": "array",
