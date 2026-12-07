@@ -90,10 +90,10 @@ export function MarketsPage() {
                 {picked.changePct >= 0 ? '▲' : '▼'} {signedPct(picked.changePct)} 24h
               </span>
             )}
-            <span className="ml-auto font-mono text-[10px] uppercase tracking-[0.16em] text-muted">1h · last 7 days</span>
+            <span className="ml-auto font-mono text-[10px] uppercase tracking-[0.16em] text-muted">last 7 days</span>
           </div>
           <div className="px-2 py-3 sm:px-3">
-            <CandleChart candles={candles.candles} label={`${picked?.symbol ?? 'Market'} hourly candles, last 7 days`} />
+            <CandleChart candles={candles.candles} label={`${picked?.symbol ?? 'Market'} candles, last 7 days`} />
           </div>
 
           <div className="mk-funding">

@@ -29,7 +29,7 @@ export function MarketsSection({ board }: { board: MarketsState }) {
       <div className="wrap">
         <SectionHeading label="Live markets" title="Every stock perp," accent="priced live.">
           {board.markets.length > 0 ? `${board.markets.length} markets. ` : ''}Prices, volume and funding are live and
-          refresh every 30 seconds. Pick a market to see its last three days of hourly candles.
+          refresh every 30 seconds. Pick a market to see its last three days of candles.
         </SectionHeading>
 
         <FadeUp delay={0.2} className="board">
@@ -42,10 +42,10 @@ export function MarketsSection({ board }: { board: MarketsState }) {
                   {picked.changePct >= 0 ? '▲' : '▼'} {signedPct(picked.changePct)} 24h
                 </span>
               )}
-              <span className="ml-auto font-mono text-[10px] uppercase tracking-[0.16em] text-muted">1h · last {CHART_HOURS}h</span>
+              <span className="ml-auto font-mono text-[10px] uppercase tracking-[0.16em] text-muted">last {CHART_HOURS}h</span>
             </div>
             <div className="px-2 py-3 sm:px-3">
-              <CandleChart candles={candles.candles} label={`${picked?.symbol ?? 'NVDA'} hourly candles, last ${CHART_HOURS} hours`} />
+              <CandleChart candles={candles.candles} label={`${picked?.symbol ?? 'NVDA'} candles, last ${CHART_HOURS} hours`} />
             </div>
             <dl className="board-facts">
               <div>
