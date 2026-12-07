@@ -44,12 +44,71 @@ export const toPublicMarket = (m: StockMarket): PublicMarket => ({
   funding_apr_pct: m.fundingAprPct,
 })
 
-export const marketsBody = (markets: StockMarket[], readAt: Date) => ({
-  read_at: iso(readAt),
-  source: API_SOURCE,
-  count: markets.length,
-  markets: markets.map(toPublicMarket),
-})
+/**
+ * `?sort=` and `?limit=` on /api/v1/markets (7 Dec 2026). An AI agent reading the web gets a cut-off page from the full
+ * 47-market reply and then ranks only the markets it saw, so it can ask for the few it needs, ranked here instead.
+ */
+export const MARKET_SORTS = {
+  volume: 'volume_24h_usd',
+  funding: 'funding_apr_pct',
+  change: 'change_24h_pct',
+  open_interest: 'open_interest_usd',
+} as const satisfies Record<string, keyof PublicMarket>
+export type MarketSort = keyof typeof MARKET_SORTS
+/** `symbols`: only these tickers (null = all). */
+export type MarketsQuery = { sort: MarketSort; order: 'desc' | 'asc'; limit: number | null; symbols: string[] | null }
+export const MARKETS_QUERY_DEFAULT: MarketsQuery = { sort: 'volume', order: 'desc', limit: null, symbols: null }
+export const MARKETS_LIMIT_MAX = 100
+export const MARKETS_SYMBOLS_MAX = 20
+
+/** The markets query from the URL, or the error message for a 400. Missing values keep the default: all, by volume. */
+export function parseMarketsQuery(q: URLSearchParams): MarketsQuery | string {
+  const sort = q.get('sort') ?? 'volume'
+  if (!(sort in MARKET_SORTS)) return `bad sort: one of ${Object.keys(MARKET_SORTS).join(', ')}`
+  const order = q.get('order') ?? 'desc'
+  if (order !== 'desc' && order !== 'asc') return 'bad order: desc or asc'
+  const rawLimit = q.get('limit')
+  let limit: number | null = null
+  if (rawLimit !== null && rawLimit !== '') {
+    if (!/^\d{1,3}$/.test(rawLimit) || Number(rawLimit) < 1 || Number(rawLimit) > MARKETS_LIMIT_MAX)
+      return `bad limit: a whole number from 1 to ${MARKETS_LIMIT_MAX}`
+    limit = Number(rawLimit)
+  }
+  const rawSymbols = q.get('symbols')
+  let symbols: string[] | null = null
+  if (rawSymbols !== null && rawSymbols !== '') {
+    const list = rawSymbols.split(',').map((x) => parseSymbol(x))
+    if (list.length > MARKETS_SYMBOLS_MAX || list.some((x) => x === null)) return `bad symbols: up to ${MARKETS_SYMBOLS_MAX} tickers like NVDA,TSLA`
+    symbols = [...new Set(list as string[])]
+  }
+  return { sort: sort as MarketSort, order, limit, symbols }
+}
+
+/** Keeps the asked tickers, ranks by the asked field (markets Lighter gave no value for go last, in either order), then keeps the first `limit`. */
+export function selectMarkets(rows: PublicMarket[], q: MarketsQuery): PublicMarket[] {
+  const key = MARKET_SORTS[q.sort]
+  const sign = q.order === 'desc' ? -1 : 1
+  const picked = q.symbols === null ? rows : rows.filter((m) => q.symbols!.includes(m.symbol))
+  const ranked = [...picked].sort((a, b) => {
+    const x = a[key] as number | null
+    const y = b[key] as number | null
+    if (x === null || y === null) return x === y ? 0 : x === null ? 1 : -1
+    return sign * (x - y)
+  })
+  return q.limit === null ? ranked : ranked.slice(0, q.limit)
+}
+
+export const marketsBody = (markets: StockMarket[], readAt: Date, q: MarketsQuery = MARKETS_QUERY_DEFAULT) => {
+  const rows = selectMarkets(markets.map(toPublicMarket), q)
+  return {
+    read_at: iso(readAt),
+    source: API_SOURCE,
+    sorted_by: `${MARKET_SORTS[q.sort]} ${q.order}`,
+    total: markets.length,
+    count: rows.length,
+    markets: rows,
+  }
+}
 
 /** Ticker from the URL: letters and digits only, matched without case. Null when it cannot be a Lighter symbol. */
 export const parseSymbol = (raw: string | undefined): string | null => {

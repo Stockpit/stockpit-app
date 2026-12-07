@@ -3,6 +3,7 @@ import { BrandMark } from '@/components/brand-mark'
 import { MagneticLink } from '@/components/magnetic-link'
 import { RollText } from '@/components/roll-text'
 import { SectionLabel } from '@/components/section-label'
+import { SocialLinks } from '@/components/social-links'
 import { SplitTextReveal } from '@/components/split-text-reveal'
 import { EASE_OUT_EXPO } from '@/lib/motion-timing'
 import { sectionLinks } from '@/sections/site-header'
@@ -56,8 +57,9 @@ export function SiteFooter({ home = true }: { home?: boolean }) {
         >
           Stockpit
         </motion.span>
-        <div className="mt-6 flex justify-between gap-4 border-t border-line py-5 font-mono text-[11px] uppercase tracking-[0.08em] text-muted">
+        <div className="mt-6 flex items-center justify-between gap-4 border-t border-line py-5 font-mono text-[11px] uppercase tracking-[0.08em] text-muted">
           <span>© 2026 Stockpit</span>
+          <SocialLinks />
           <button type="button" className="roll-host" onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}>
             <RollText text="Back to top ↑" />
           </button>

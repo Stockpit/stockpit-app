@@ -2,6 +2,7 @@ import { AnimatePresence, motion } from 'motion/react'
 import { useEffect, useRef, useState, type MouseEvent } from 'react'
 import { BrandMark } from '@/components/brand-mark'
 import { RollText } from '@/components/roll-text'
+import { SocialLinks } from '@/components/social-links'
 import { EASE_IN_OUT, EASE_OUT_EXPO, INTRO_DELAY } from '@/lib/motion-timing'
 
 // Pages, and the landing page's sections. A section link stays in-page on the landing page and goes back to it from
@@ -99,12 +100,15 @@ export function SiteHeader({ home = true }: { home?: boolean }) {
             </a>
           ))}
         </nav>
-        <a
-          href="/app"
-          className="nav-cta roll-host accent-fill px-5 py-3 text-[13px] font-semibold uppercase tracking-[0.06em] text-on-accent"
-        >
-          <RollText text="Open app" />
-        </a>
+        <div className="nav-end">
+          <SocialLinks className="nav-social" />
+          <a
+            href="/app"
+            className="nav-cta roll-host accent-fill px-5 py-3 text-[13px] font-semibold uppercase tracking-[0.06em] text-on-accent"
+          >
+            <RollText text="Open app" />
+          </a>
+        </div>
         <button
           ref={toggle}
           type="button"
@@ -157,6 +161,7 @@ export function SiteHeader({ home = true }: { home?: boolean }) {
             >
               Open app
             </motion.a>
+            <SocialLinks className="menu-social" />
           </motion.div>
         )}
       </AnimatePresence>

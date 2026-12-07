@@ -1,7 +1,7 @@
 import { readFundingHistory, summarizeFunding } from '@/data/lighter-fundings'
 import { LIGHTER_API, readStockMarkets, type RawMarket } from '@/data/lighter-markets'
 import { toTradingAccount, type RawTradingAccount } from '@/data/lighter-trading'
-import { accountBody, accountReplyKind, findMarket, fundingBody, marketsBody, marksById } from '@/data/public-api'
+import { accountBody, accountReplyKind, findMarket, fundingBody, marketsBody, marksById, MARKETS_QUERY_DEFAULT, type MarketsQuery } from '@/data/public-api'
 
 // The three public reads, shared by the REST API (functions/api/v1) and the MCP server (functions/mcp.ts), so both
 // answer with the same numbers. Each returns the reply body or a failure with the HTTP status it maps to.
@@ -12,10 +12,10 @@ const ok = (body: unknown): ApiResult => ({ ok: true, body })
 const fail = (status: 400 | 404 | 502, error: string): ApiResult => ({ ok: false, status, error })
 const lighterDown = (e: unknown) => fail(502, `Lighter did not answer: ${(e as Error).message}`)
 
-export async function readMarketsResult(): Promise<ApiResult> {
+export async function readMarketsResult(query: MarketsQuery = MARKETS_QUERY_DEFAULT): Promise<ApiResult> {
   try {
     const { markets, readAt } = await readStockMarkets()
-    return ok(marketsBody(markets, readAt))
+    return ok(marketsBody(markets, readAt, query))
   } catch (e) {
     return lighterDown(e)
   }

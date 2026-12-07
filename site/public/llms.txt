@@ -14,12 +14,17 @@ GET only. JSON. CORS open (`access-control-allow-origin: *`). Cached 30 seconds.
 Errors are JSON `{ "error": "..." }`: 400 bad input, 404 unknown symbol or account, 502 when Lighter does not answer.
 OpenAPI 3.1 description: /openapi.json
 
-### GET /api/v1/markets
+### GET /api/v1/markets?sort=&order=&limit=
 
 Every stock perp: symbol, market_id, price, change_24h_pct, volume_24h_usd, open_interest_usd, funding_apr_pct
-(yearly funding at the current hourly rate, positive when longs pay shorts). Sorted by 24h volume.
+(yearly funding at the current hourly rate, positive when longs pay shorts). Sorted by 24h volume by default.
+Optional: `sort` = volume, funding, change or open_interest; `order` = desc (default) or asc; `limit` = 1 to 100;
+`symbols` = up to 20 tickers, comma separated (NVDA,TSLA), to get only those.
+Markets with no value for the sort field come last. The reply has `sorted_by`, `total` (all stock perps) and `count`
+(rows returned). To rank markets, ask with sort and limit rather than reading the full list.
 
-Example: curl /api/v1/markets
+Example: curl "/api/v1/markets?sort=funding&limit=5"
+Example: curl "/api/v1/markets?symbols=NVDA,TSLA"
 
 ### GET /api/v1/markets/{SYMBOL}/funding?hours=N
 

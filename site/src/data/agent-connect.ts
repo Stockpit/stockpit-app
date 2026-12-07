@@ -6,6 +6,8 @@ export const SITE_URL = 'https://stockpit.pro'
 export const MCP_URL = `${SITE_URL}/mcp`
 export const REPO = 'Stockpit/stockpit-app'
 export const REPO_URL = `https://github.com/${REPO}`
+/** Stockpit on X (owner, 7 Dec 2026). */
+export const X_URL = 'https://x.com/stockpithq'
 
 /** One tab per way in, as on Equito: skills.sh alone covers Claude Code, Cursor, Codex, Hermes and more. */
 export type Method = { id: string; name: string; snippet: string }

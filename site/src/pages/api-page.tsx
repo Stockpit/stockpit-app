@@ -15,7 +15,7 @@ const ENDPOINTS: Endpoint[] = [
   {
     id: 'markets',
     path: '/api/v1/markets',
-    what: 'Every stock perp on Lighter Robinhood, sorted by 24h volume.',
+    what: 'Every stock perp on Lighter Robinhood, sorted by 24h volume. Add ?sort=funding|change|open_interest, &order=asc and &limit=1 to 100 to rank them, or ?symbols=NVDA,TSLA for just those.',
     fields: 'symbol, market_id, price, change_24h_pct, volume_24h_usd, open_interest_usd, funding_apr_pct',
   },
   {
