@@ -1,6 +1,8 @@
 # Stockpit
 
-An AI agent that trades stock perps on Lighter Robinhood from rules you set.
+[![test](https://github.com/Stockpit/stockpit-app/actions/workflows/test.yml/badge.svg)](https://github.com/Stockpit/stockpit-app/actions/workflows/test.yml)
+
+An AI agent that trades stock perps on Lighter Robinhood from rules you set. Live at https://stockpit.pro.
 
 Two modes:
 
@@ -8,12 +10,14 @@ Two modes:
 - **Run on its own**: the agent signs and sends orders inside the limits you set.
 
 Its Lighter API key is locked to the markets you pick and to an expiry date, so Lighter itself refuses withdrawals and
-transfers made with it (error `71003`).
+transfers made with it (error `71003`). What the key can do, what the server holds and what happens when something fails:
+[SECURITY.md](SECURITY.md).
 
 ## Status
 
 This repo holds the website (`site/`) and the "Run on its own" server (`agent/`). Both read live data from Lighter
-Robinhood mainnet (`api.rh.lighter.xyz`). Nothing is deployed yet, and Stockpit has not placed a trade for anyone.
+Robinhood mainnet (`api.rh.lighter.xyz`). Both are live: the site at https://stockpit.pro (Cloudflare Pages) and the
+server behind `stockpit.pro/api/agent` (a Cloudflare Worker). Trades placed through Stockpit are counted on `/stats`.
 
 Pages:
 
@@ -57,7 +61,7 @@ Not built yet: "Ask first" proposals by Telegram while the page is closed.
 cd site
 npm install
 npm run dev     # http://localhost:4350
-npm test        # market reader, funding, setup and the agent's rule, run on saved real Lighter replies
+npm test        # market reader, funding, setup, the agent's rule and the public API, on saved real Lighter replies
 npm run build
 ```
 
@@ -75,5 +79,7 @@ npm test
 ```
 
 It needs `agent/.dev.vars` with `AGENT_SEAL_KEY` (32 random bytes, base64), `COURIER_SECRET` and `COURIER_URL`.
+
+Both test suites, the site build and both typechecks run on every push and pull request (`.github/workflows/test.yml`).
 
 Nothing here is investment advice. Perps can be liquidated and you can lose your margin.
