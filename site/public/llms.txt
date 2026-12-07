@@ -49,16 +49,15 @@ Tools, the same reads as the API above:
 
 There is no tool that trades, signs, deposits or withdraws.
 
-Claude Code: claude mcp add --transport http stockpit https://stockpit-49n.pages.dev/mcp
-Agent skill: npx skills add Stockpit/stockpit-app (also at https://stockpit-49n.pages.dev/SKILL.md)
-Setup for Cursor and Hermes: https://stockpit-49n.pages.dev/docs
+Claude Code: claude mcp add --transport http stockpit https://stockpit.pro/mcp
+Agent skill: npx skills add Stockpit/stockpit-app (also at https://stockpit.pro/SKILL.md)
+Setup for Cursor and Hermes: https://stockpit.pro/docs
 
 ## Fees
 
-Stockpit charges 0.01% of each trade as a Lighter integrator fee, paid by Lighter in USDG to Lighter account #56922.
-Each user approves a maximum of 0.01% once with a wallet signature, valid one year. Orders with an integrator fee need
-Lighter's Plus tier, where Lighter itself charges 0.015% maker and taker on Robinhood Chain. Total per trade through
-Stockpit: 0.025%. Trading on Lighter directly on its Standard tier costs 0%. What Stockpit earned is public: Lighter
+Stockpit is free. It adds no fee, and the user's Lighter account stays on Lighter's Standard tier, which charges 0%
+maker and taker on Robinhood Chain. Orders carry Lighter partner attribution to account #56922 with a fee of 0, so
+Lighter counts the trades and volume that came through Stockpit. That count is public: Lighter
 GET /api/v1/partnerStats?account_index=56922, also shown on /stats.
 
 ## What the agent key can and cannot do

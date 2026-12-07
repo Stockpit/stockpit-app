@@ -10,7 +10,8 @@ import type { StockMarket } from '@/data/lighter-markets'
 import { useCandles } from '@/data/use-candles'
 import { useFundingHistory } from '@/data/use-funding-history'
 import { useStockMarkets } from '@/data/use-stock-markets'
-import { clock, signedPct, usd, usdCompact } from '@/lib/format-number'
+import { signedPct, usd, usdCompact } from '@/lib/format-number'
+import { clock } from '@/lib/us-time'
 import { SiteFooter } from '@/sections/site-footer'
 import { SiteHeader } from '@/sections/site-header'
 
@@ -89,10 +90,10 @@ export function MarketsPage() {
                 {picked.changePct >= 0 ? '▲' : '▼'} {signedPct(picked.changePct)} 24h
               </span>
             )}
-            <span className="ml-auto font-mono text-[10px] uppercase tracking-[0.16em] text-muted">1h · last 7 days</span>
+            <span className="ml-auto font-mono text-[10px] uppercase tracking-[0.16em] text-muted">last 7 days</span>
           </div>
           <div className="px-2 py-3 sm:px-3">
-            <CandleChart candles={candles.candles} label={`${picked?.symbol ?? 'Market'} hourly candles, last 7 days`} />
+            <CandleChart candles={candles.candles} label={`${picked?.symbol ?? 'Market'} candles, last 7 days`} />
           </div>
 
           <div className="mk-funding">
@@ -141,9 +142,11 @@ export function MarketsPage() {
               {rows.map((m) => {
                 const on = m.id === picked?.id
                 return (
-                  <tr key={m.id} className={on ? 'is-on' : ''}>
+                  // The whole row picks the market (owner, 4 Dec 2026: only the symbol answered a click). The button inside
+                  // keeps it reachable by keyboard.
+                  <tr key={m.id} className={on ? 'is-on' : ''} onClick={() => pick(m.symbol)}>
                     <th scope="row">
-                      <button type="button" onClick={() => pick(m.symbol)} aria-pressed={on} data-cursor="Chart">
+                      <button type="button" aria-pressed={on} data-cursor="Chart">
                         <span className={`mk-dot ${on ? 'is-on' : ''}`} aria-hidden />
                         {m.symbol}
                       </button>

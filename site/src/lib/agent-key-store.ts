@@ -1,5 +1,5 @@
-// "Ask first" keeps the agent key in this browser (PLAN section 2). It is a separate Lighter key, not the wallet key:
-// once locked, Lighter refuses withdrawals and transfers made with it, and it trades only the markets it was locked to,
+// This browser's copy of the account's agent key; our server keeps the sealed original (owner, 4 Dec 2026). It is a
+// separate Lighter key, not the wallet key: once locked, Lighter refuses withdrawals and transfers made with it, and it trades only the markets it was locked to,
 // until its expiry. One saved key per wallet address.
 
 export type SavedAgentKey = {

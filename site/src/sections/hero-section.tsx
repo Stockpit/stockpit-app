@@ -10,8 +10,8 @@ import { EASE_OUT_EXPO, INTRO_DELAY } from '@/lib/motion-timing'
 const ROTATE_MS = 2200
 const FALLBACK_SYMBOLS = ['NVDA', 'TSLA', 'SPY', 'AAPL']
 
-// The film of candles opens out of a small window, then sinks and zooms as the page scrolls while the
-// copy rises away. "It trades NVDA / TSLA / ..." cycles through the live top markets by volume.
+// The candles open out of a small window, drift in a slow zoom, then sink and zoom as the page scrolls while the
+// copy rises away. A sharp 2K still since 4 Dec 2026 (owner): Flow's video tops out at 1080p upscaled from 720p. "It trades NVDA / TSLA / ..." cycles through the live top markets by volume.
 export function HeroSection({ board }: { board: MarketsState }) {
   const ref = useRef<HTMLElement>(null)
   const reduce = useReducedMotion()
@@ -39,7 +39,6 @@ export function HeroSection({ board }: { board: MarketsState }) {
     return () => window.clearInterval(id)
   }, [reduce])
   const word = symbols[wordIndex % symbols.length]
-  const n = board.markets.length
 
   return (
     <section id="top" ref={ref} className="hero" onPointerMove={onMove}>
@@ -57,11 +56,17 @@ export function HeroSection({ board }: { board: MarketsState }) {
             animate={{ scale: 1.08 }}
             transition={{ duration: 2.2, ease: EASE_OUT_EXPO, delay: INTRO_DELAY }}
           >
-            {reduce ? (
-              <img src="/media/hero-poster.webp" alt="" />
-            ) : (
-              <video src="/media/hero.mp4" poster="/media/hero-poster.webp" autoPlay muted loop playsInline preload="auto" aria-hidden />
-            )}
+            <img
+              className="hero-still"
+              src="/media/hero.webp"
+              srcSet="/media/hero-1376.webp 1376w, /media/hero.webp 2752w"
+              // object-fit: cover on a tall screen draws it wider than the screen (the hero is 100svh, the still is 1.79:1)
+              sizes="max(100vw, 180svh)"
+              width={2752}
+              height={1536}
+              alt=""
+              fetchPriority="high"
+            />
           </motion.div>
         </motion.div>
       </motion.div>
@@ -73,7 +78,7 @@ export function HeroSection({ board }: { board: MarketsState }) {
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 1, ease: EASE_OUT_EXPO, delay: INTRO_DELAY + 0.9 }}
           >
-            <SectionLabel>AI agent · Stock perps</SectionLabel>
+            <SectionLabel className="is-plain">AI agent · Stock perps</SectionLabel>
             <p className="hero-rotator" aria-live="polite">
               <span>It trades</span>{' '}
               <span className="hero-rotator-window">
@@ -92,15 +97,6 @@ export function HeroSection({ board }: { board: MarketsState }) {
               </span>
             </p>
           </motion.div>
-          <motion.p
-            className="hero-side"
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 1, ease: EASE_OUT_EXPO, delay: INTRO_DELAY + 1.05 }}
-          >
-            An AI agent that watches {n > 0 ? `all ${n} stock perps` : 'every stock perp'} on Lighter and tells you what it sees. Your rule,
-            in plain words, decides every trade, day and night, weekends included. <strong>It can open and close positions. It can never withdraw your money.</strong>
-          </motion.p>
         </div>
 
         <h1 className="hero-title" aria-label="AI trades with your rule.">

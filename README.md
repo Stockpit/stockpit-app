@@ -37,9 +37,10 @@ Anything Lighter does not accept stops the agent instead of retrying. It refuses
 Rules can be typed in plain words (English or Indonesian) and are read without a model by
 `site/src/lib/rule-from-words.ts`; the user checks the filled fields before saving.
 
-Fees: 0.01% of each trade as a Lighter integrator fee to account #56922 (`site/src/lib/integrator.ts`). The user
-approves it once in the Key & start step while the new key is still unlocked, and the account moves to Lighter's Plus tier (Lighter
-charges 0.015% there). Our own account #56922 pays none.
+Fees: none. Orders carry Lighter partner attribution to account #56922 with a fee of 0 (`site/src/lib/integrator.ts`), so
+Lighter counts trades made through Stockpit while the user's account stays on Lighter's free Standard tier. The new key
+approves this once in the Key & start step while it is still unlocked, with no wallet signature. Our own account #56922
+sends no attribution.
 
 `/mcp` is a read-only MCP server with the same three reads as `/api/v1`. No tool can trade or move money.
 

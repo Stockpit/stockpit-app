@@ -19,7 +19,9 @@ export type Receipt = {
   after?: string
 }
 
-/** An agent as the "Run on its own" server shows it to its owner: everything except the sealed key. */
+export type AgentMode = 'ask' | 'server'
+
+/** An agent as our server shows it to its owner, in either mode: everything except the sealed key. */
 export type ServerAgent = {
   account: number
   slot: number
@@ -28,11 +30,18 @@ export type ServerAgent = {
   rule: CarryRule
   limits: Limits
   status: 'running' | 'stopped'
+  /** Who trades with the key: our server ('server', Run on its own) or an open page after each approve ('ask', Ask first). */
+  mode: AgentMode
   note: string | null
   /** A Telegram chat follows this agent through @stockpitai_bot. */
   telegramLinked?: boolean
   updatedAt: number
+  /** When the agent was first saved on our server (ms). */
+  createdAt?: number
 }
+
+/** An agent as anyone sees it without signing: see toPublicView in ../agent/src/store.ts. */
+export type PublicAgent = Pick<ServerAgent, 'account' | 'markets' | 'validUntil' | 'rule' | 'status' | 'mode' | 'note' | 'updatedAt' | 'createdAt'>
 
 /** What differs between the browser and the server. */
 export type AgentRuntime = {

@@ -3,7 +3,7 @@ import { FadeUp } from '@/components/fade-up'
 import { SectionLabel } from '@/components/section-label'
 import { SplitTextReveal } from '@/components/split-text-reveal'
 
-// (Label), then a huge uppercase headline whose last line is a serif italic in the accent colour, then the lead.
+// The label, then a huge uppercase headline whose last line is a serif italic in the accent colour, then the lead.
 export function SectionHeading({ label, title, accent, children }: { label: string; title: string; accent: string; children?: ReactNode }) {
   return (
     <div className="section-head">

@@ -174,6 +174,21 @@ test('the shipped signer signs the market order, leverage and one-market cancel 
   assert.equal(cancel.MarketIndex ?? cancel.CancelAllMarketIndex ?? 15, 15)
 })
 
+test('the free Stockpit attribution: orders carry #56922 at fee 0, approved by the key alone', async () => {
+  const { signApproveIntegrator, signMarketOrder } = await import('../src/lib/lighter-signer.ts')
+  const { integratorFor } = await import('../src/lib/integrator.ts')
+  const account = 777
+  const order = JSON.parse(await signMarketOrder(account, asPlan(propose(rule, limits, withFunding(20), null, view)), 6))
+  assert.deepEqual(order.L2TxAttributes, { 1: 56922 }, 'attribution to #56922; fees of 0 are left out by the signer')
+  const f = integratorFor(account)!
+  const approve = JSON.parse(await signApproveIntegrator(account, 5, '', 7, f, Date.now() + 86_400_000))
+  assert.equal(approve.IntegratorAccountIndex, 56922)
+  assert.equal(approve.MaxPerpsTakerFee, 0)
+  assert.equal(approve.MaxPerpsMakerFee, 0)
+  assert.equal(approve.L1Sig, '', 'a fee of 0 needs no wallet signature')
+  assert.ok(approve.Sig, 'signed by the agent key')
+})
+
 test('distance to liquidation, as shown on /agent', async () => {
   const { liquidationDistancePct } = await import('../src/data/lighter-trading.ts')
   assert.equal(liquidationDistancePct(100, 90), 10)

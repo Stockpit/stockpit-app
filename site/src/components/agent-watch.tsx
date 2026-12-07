@@ -1,7 +1,7 @@
 import { useEffect } from 'react'
 import { useCountdown, type LogKind } from '@/components/agent-loop-log'
 import { noteLabel, type SharedNote } from '@/data/market-note'
-import { clock } from '@/lib/format-number'
+import { clock } from '@/lib/us-time'
 import { towardOpen, type Scan, type ScanRow } from '@/lib/market-scan'
 
 // The agent's view of the market, as the user reads it: one plain sentence on what it is doing, the steps of its latest

@@ -34,8 +34,11 @@ export function SetupRuleStep({ state, rule, limits, picked, board, onSaveRule, 
         limits={limits}
         limitsLine={limitsText(limits)}
         busy={false}
-        onSave={onSaveRule}
-        onSaveLimits={onSaveLimits}
+        onSave={(r, l) => {
+          onSaveRule(r)
+          onSaveLimits(l)
+        }}
+        editLimits
         autoSave
       />
     </SetupStep>

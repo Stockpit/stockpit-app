@@ -67,16 +67,9 @@ export async function signMarketOrder(account: number, o: MarketOrder, nonce: nu
   return String(r.txInfo)
 }
 
-// Integrator approval, signed by the new key while it is still unlocked, plus the wallet's signature over the text
-// below (needed because our integrator account belongs to another owner and the fees are above 0). Both calls take the
-// same nonce. Argument order is web-wasm main.go v1.0.13; the docs' global SignApproveIntegrator uses another order.
-
-/** The "Approve Integrator" text the wallet signs. */
-export async function approveIntegratorText(account: number, slot: number, nonce: number, f: IntegratorFee, expiryMs: number) {
-  const r = await call('_getApproveIntegratorTransaction', account, nonce, slot, f.account, f.takerFee, f.makerFee, 0, 0, expiryMs)
-  return String(r.body)
-}
-
+// Integrator approval, signed by the new key while it is still unlocked. With fees of 0 Lighter needs no wallet
+// signature, so `walletSig` is '' (the signer takes '' and leaves L1Sig empty; it refuses a missing argument). Argument
+// order is web-wasm main.go v1.0.13; the docs' global SignApproveIntegrator uses another order.
 export async function signApproveIntegrator(account: number, slot: number, walletSig: string, nonce: number, f: IntegratorFee, expiryMs: number) {
   return String((await call('_signApproveIntegrator', account, walletSig, nonce, slot, f.account, f.takerFee, f.makerFee, 0, 0, expiryMs)).txInfo)
 }

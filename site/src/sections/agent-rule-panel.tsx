@@ -22,9 +22,10 @@ type Props = {
   /** The limits in plain words, shown when they are not edited here. */
   limitsLine: string
   busy: boolean
-  onSave: (r: CarryRule) => void
-  /** When given, the limits are edited here too and saved with the rule. */
-  onSaveLimits?: (l: Limits) => void
+  /** Saves the rule with the limits (unchanged unless `editLimits`), so one save carries both. */
+  onSave: (r: CarryRule, l: Limits) => void
+  /** The limits are edited here too and saved with the rule. */
+  editLimits?: boolean
   /** Save each valid change as it is typed, with no Save button (setup, before the agent runs). */
   autoSave?: boolean
 }
@@ -32,13 +33,12 @@ type Props = {
 /** Lighter's smallest order is $10, so a smaller largest position could never trade. */
 const limitsValid = (l: Limits) => l.maxPositionUsd >= 10 && l.dailyLossPct > 0 && l.dailyLossPct <= 100
 
-export function AgentRulePanel({ rule, keyMarkets, locked = true, board, specs, limits, limitsLine, busy, onSave, onSaveLimits, autoSave }: Props) {
+export function AgentRulePanel({ rule, keyMarkets, locked = true, board, specs, limits, limitsLine, busy, onSave, editLimits = false, autoSave }: Props) {
   const [draft, setDraft] = useState<CarryRule>(rule)
   const [words, setWords] = useState('')
   const [understood, setUnderstood] = useState<RuleFromWords | null>(null)
   const symbols = keyMarkets.map((m) => m.symbol)
   const [draftLimits, setDraftLimits] = useState<Limits>(limits)
-  const editLimits = Boolean(onSaveLimits)
   const limitsChanged = editLimits && JSON.stringify(draftLimits) !== JSON.stringify(limits)
   const changed = JSON.stringify(draft) !== JSON.stringify(rule) || limitsChanged
   const problem = !limitsValid(draftLimits)
@@ -47,10 +47,7 @@ export function AgentRulePanel({ rule, keyMarkets, locked = true, board, specs, 
       ? ruleProblemAcross(draft, specs, draftLimits)
       : null
   const skips = specs ? skippedMarkets(draft, specs, draftLimits) : []
-  const save = () => {
-    onSave(draft)
-    if (limitsChanged) onSaveLimits?.(draftLimits)
-  }
+  const save = () => onSave(draft, editLimits ? draftLimits : limits)
 
   // In setup every valid change is kept at once; a draft with a problem waits until it is fixed.
   useEffect(() => {

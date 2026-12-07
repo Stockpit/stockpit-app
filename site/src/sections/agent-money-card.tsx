@@ -1,4 +1,5 @@
-import { clock, usd } from '@/lib/format-number'
+import { usd } from '@/lib/format-number'
+import { clock } from '@/lib/us-time'
 
 /** The Lighter account in dollars. Undefined while it is being read, null when the wallet has no Lighter account yet. */
 export type MoneyView = { index: number; free: number; total: number } | null | undefined

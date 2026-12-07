@@ -7,7 +7,7 @@ import type { LighterAccount } from '@/data/lighter-account'
 import type { StockMarket } from '@/data/lighter-markets'
 import { useMarketNote } from '@/data/market-note'
 import { useAction } from '@/hooks/use-action'
-import type { SavedAgentKey } from '@/lib/agent-key-store'
+import { forgetAgentKey, type SavedAgentKey } from '@/lib/agent-key-store'
 import {
   DEFAULT_RULE,
   describeRule,
@@ -20,18 +20,7 @@ import {
   type Side,
 } from '@/lib/agent-rule'
 import { describePositions, readAndPropose, readCloseNow, sendApproved, sendCloseNow, stopAll, type Reading, type Receipt } from '@/lib/agent-run'
-import {
-  addReceipt,
-  limitsText,
-  loadLimits,
-  loadNotNow,
-  loadOnServer,
-  loadReceipts,
-  loadStopped,
-  saveNotNow,
-  saveOnServer,
-  saveStopped,
-} from '@/lib/agent-store'
+import { limitsText, loadLimits, loadNotNow, saveNotNow } from '@/lib/agent-store'
 import { browserAgentRuntime } from '@/lib/browser-agent-runtime'
 import { usd } from '@/lib/format-number'
 import { staleNote } from '@/lib/stale-read'
@@ -43,8 +32,19 @@ import { AgentOwnOrder } from '@/sections/agent-own-order'
 import { AgentPositionCard } from '@/sections/agent-position-card'
 import { AgentResults } from '@/sections/agent-results'
 import { AgentRulePanel } from '@/sections/agent-rule-panel'
-import { AgentHandOver, AgentServerPanel, TelegramLogo } from '@/sections/agent-server-panel'
-import { serverStatus } from '@/data/agent-server'
+import { AgentModePanel, TelegramLogo } from '@/sections/agent-server-panel'
+import {
+  AgentServerError,
+  keyGone,
+  noServerAgent,
+  postReceipt,
+  saveAgent,
+  saveServerRule,
+  serverResume,
+  serverStatus,
+  serverStop,
+  type ServerState,
+} from '@/data/agent-server'
 import { AgentMoneyCard } from '@/sections/agent-money-card'
 import { AgentWithdraw } from '@/sections/agent-withdraw'
 
@@ -68,6 +68,12 @@ type Props = {
   onSaveLimits: (l: Limits) => void
   /** The setup strip, shown under the action bar. */
   setup: ReactNode
+  /** The setup preview (no key yet). Off while the page shows this account's agent from our server in place of setup. */
+  preview?: boolean
+  /** What sign-in already read from our server, so the console needs no second ask. */
+  initialServer?: ServerState | null
+  /** The key was removed (here or in another browser) and is gone from this browser too. */
+  onKeyGone?: () => void
 }
 
 /** How often the open page reads Lighter again for a new proposal. */
@@ -126,7 +132,7 @@ function previewDecision(r: CarryRule, scan: Scan) {
  * market board, every 30 seconds, so the agent is visible at work from the first second. It decides with the same entrySide as the real agent (scanMarkets), has no
  * account and sends nothing.
  */
-function AgentIdle({ address, account, accountError, ready, onAddFunds, markets, marketsReadAt, rule, setup }: Props) {
+function AgentIdle({ address, account, accountError, ready, onAddFunds, markets, marketsReadAt, rule, setup, preview = true }: Props) {
   const { lines, add } = useAgentLog()
   const [withdrawOpen, setWithdrawOpen] = useState(false)
   const [lastAt, setLastAt] = useState<number | null>(null)
@@ -185,26 +191,28 @@ function AgentIdle({ address, account, accountError, ready, onAddFunds, markets,
         onWithdraw={() => setWithdrawOpen(true)}
       />
       {setup}
-      <div className="dash-grid">
-        <div className="dash-left">
-          <Panel title="Agent · preview">
-            <AgentHeadline>{markets.length ? decision.headline : 'Reading every stock perp on Lighter…'}</AgentHeadline>
-            <PreviewFacts count={scan.rows.length} />
-            <AgentCycle title="Latest pass" steps={steps} nextReadAt={lastAt === null ? null : lastAt + BOARD_EVERY_MS} />
-            <ReadingGuide />
-            <div className="watch-history">
-              <h3 className="watch-history-title">Pass log</h3>
-              <AgentLogView lines={lines} empty="reading Lighter…" />
-            </div>
-          </Panel>
+      {preview && (
+        <div className="dash-grid">
+          <div className="dash-left">
+            <Panel title="Agent · preview">
+              <AgentHeadline>{markets.length ? decision.headline : 'Reading every stock perp on Lighter…'}</AgentHeadline>
+              <PreviewFacts count={scan.rows.length} />
+              <AgentCycle title="Latest pass" steps={steps} nextReadAt={lastAt === null ? null : lastAt + BOARD_EVERY_MS} />
+              <ReadingGuide />
+              <div className="watch-history">
+                <h3 className="watch-history-title">Pass log</h3>
+                <AgentLogView lines={lines} empty="reading Lighter…" />
+              </div>
+            </Panel>
+          </div>
+          <aside className="dash-right" aria-label="Markets">
+            <Panel title={`Markets · ${scan.rows.length} stock perps`}>
+              <MarketLedger scan={scan} enterAprPct={r.enterAprPct} readAt={marketsReadAt} top={12} />
+              <p className="setup-small">Every stock perp on Lighter, live. After setup this list shows only the markets your key is locked to.</p>
+            </Panel>
+          </aside>
         </div>
-        <aside className="dash-right" aria-label="Markets">
-          <Panel title={`Markets · ${scan.rows.length} stock perps`}>
-            <MarketLedger scan={scan} enterAprPct={r.enterAprPct} readAt={marketsReadAt} top={12} />
-            <p className="setup-small">Every stock perp on Lighter, live. After setup this list shows only the markets your key is locked to.</p>
-          </Panel>
-        </aside>
-      </div>
+      )}
       <SidePanel open={withdrawOpen} title="Withdraw" onClose={() => setWithdrawOpen(false)}>
         <AgentWithdraw free={account?.available ?? null} total={account?.collateral ?? null} readAt={null} />
       </SidePanel>
@@ -222,34 +230,99 @@ function AgentLive({
   account,
   ready,
   onAddFunds,
-  rule,
+  rule: pageRule,
   onSaveRule,
   onSaveLimits,
   setup,
+  initialServer = null,
+  onKeyGone,
 }: Props & { address: string; agentKey: SavedAgentKey }) {
   const name = (id: number) => markets.find((m) => m.id === id)?.symbol ?? `#${id}`
   const symbols = agentKey.markets.map(name)
   // Saved state is read at mount, not in an effect after it: that effect changed `read` and fired extra passes at once
-  // (3 Dec 2026: the pass log showed each pass three times), and a stopped agent read once before it knew it was stopped.
+  // (3 Dec 2026: the pass log showed each pass three times).
   const [notNow, setNotNow] = useState<NotNow[]>(() => loadNotNow(address))
   const [reading, setReading] = useState<Reading | null>(null)
   const [readError, setReadError] = useState<string | null>(null)
-  const [stopped, setStopped] = useState(() => loadStopped(address))
   const [armStop, setArmStop] = useState(false)
-  const [receipts, setReceipts] = useState<Receipt[]>(() => loadReceipts(address))
-  const [onServer, setOnServer] = useState(() => loadOnServer(address))
+  // The agent as our server holds it for the account (owner, 4 Dec 2026): mode, status, rule, limits and receipts are the
+  // same in every browser. Null until the server answers; no proposal is made before that, so a page never trades in a
+  // mode the account already left.
+  const [server, setServer] = useState<ServerState | null>(initialServer)
+  const [serverError, setServerError] = useState<string | null>(null)
   const [lastRead, setLastRead] = useState<number | null>(null)
   const [open, setOpen] = useState<Open>(null)
-  const [telegram, setTelegram] = useState<boolean | null>(null)
   const act = useAction()
   const { lines, add } = useAgentLog()
   const note = useMarketNote()
   useNoteLog(note, add)
 
-  const read = useCallback(async () => {
-    if (!address || !agentKey || !rule) return
+  const agent = server?.agent ?? null
+  const known = agent !== null
+  const onServer = agent?.mode === 'server'
+  const stopped = agent?.status === 'stopped'
+  // By their text, so a new answer with the same rule does not start an extra pass.
+  const ruleText = JSON.stringify(agent?.rule ?? pageRule)
+  const limitsText_ = JSON.stringify(agent?.limits ?? loadLimits(address))
+  const rule = useMemo(() => JSON.parse(ruleText) as CarryRule, [ruleText])
+  const limits = useMemo(() => JSON.parse(limitsText_) as Limits, [limitsText_])
+  const receipts = server?.receipts ?? []
+
+  // The page's own copy (setup strip, this browser) follows the server's rule and limits.
+  useEffect(() => {
+    if (!agent) return
+    onSaveRule(rule)
+    onSaveLimits(limits)
+    // Only when the server's text changes.
+  }, [ruleText, limitsText_, known])
+
+  // The page hands a new function each render; a ref keeps the server check from restarting with it.
+  const onGone = useRef(onKeyGone)
+  onGone.current = onKeyGone
+  const gone = useCallback(() => {
+    forgetAgentKey(address)
+    onGone.current?.()
+  }, [address])
+
+  // The page's rule when this key has to be saved on our server for the first time.
+  const firstRule = useRef({ rule: pageRule, limits: loadLimits(address) })
+  const failed = useCallback(
+    (e: unknown) => {
+      setServerError(errorText(e))
+      add('warn', `could not ask our server for this agent · ${errorText(e)}`)
+    },
+    [add],
+  )
+  const refresh = useCallback(async () => {
     try {
-      const r = await readAndPropose(agentKey, rule, loadLimits(address), browserAgentRuntime(address), notNow)
+      setServer(await serverStatus(agentKey))
+      setServerError(null)
+    } catch (e) {
+      if (keyGone(e)) return gone()
+      if (!noServerAgent(e)) return failed(e)
+      // A key from before 4 Dec 2026 lived only in this browser: save it on our server as Ask first, so the wallet's other
+      // browsers get the same agent.
+      try {
+        setServer(await saveAgent(agentKey, firstRule.current.rule, firstRule.current.limits))
+        setServerError(null)
+        add('ok', 'saved this agent on our server as Ask first, so your other browsers can sign in to it')
+      } catch (e2) {
+        if (keyGone(e2)) return gone()
+        failed(e2)
+      }
+    }
+  }, [agentKey, gone, add, failed])
+
+  // Once a minute, so a mode, rule or Stop set in another browser shows here too.
+  useEffect(() => {
+    void refresh()
+    const t = window.setInterval(() => void refresh(), READ_EVERY_MS)
+    return () => window.clearInterval(t)
+  }, [refresh])
+
+  const read = useCallback(async () => {
+    try {
+      const r = await readAndPropose(agentKey, rule, limits, browserAgentRuntime(address), notNow)
       setReading(r)
       setReadError(null)
       add(
@@ -269,12 +342,12 @@ function AgentLive({
         add(p.kind === 'blocked' ? 'warn' : 'hold', `${p.kind} · ${p.reason}`, r.readAt)
       }
     } catch (e) {
-      const msg = e instanceof Error ? e.message : String(e)
+      const msg = errorText(e)
       setReadError(msg)
       add('warn', `could not read Lighter · ${msg}`)
     }
     setLastRead(Date.now())
-  }, [address, agentKey, rule, add, notNow])
+  }, [address, agentKey, rule, limits, add, notNow])
 
   // What the approve and stop jobs say, and how they end, goes into the log too.
   useEffect(() => {
@@ -285,13 +358,13 @@ function AgentLive({
   }, [act.error, add])
 
   useEffect(() => {
-    if (stopped) return
+    if (!known || stopped) return
     void read()
     // Also in a background tab (owner, 3 Dec 2026: the page stays open for hours behind other tabs). Browsers slow hidden
     // tabs' timers to about once a minute, the same pace as here.
     const t = window.setInterval(() => void read(), READ_EVERY_MS)
     return () => window.clearInterval(t)
-  }, [read, stopped])
+  }, [read, known, stopped])
 
   // A deposit changes the page's account read; read Lighter again now instead of waiting up to a minute.
   const collateral = account?.collateral
@@ -299,22 +372,8 @@ function AgentLive({
   useEffect(() => {
     if (seenCollateral.current === collateral) return
     seenCollateral.current = collateral
-    void read()
-  }, [collateral, read])
-
-  // While the server runs the agent, the bar says whether a Telegram chat follows it. Read again when a panel closes,
-  // since connecting Telegram happens in the server panel.
-  useEffect(() => {
-    if (!onServer) return setTelegram(null)
-    if (open) return
-    let alive = true
-    serverStatus(agentKey)
-      .then((s) => alive && setTelegram(s.agent?.telegramLinked ?? null))
-      .catch(() => alive && setTelegram(null))
-    return () => {
-      alive = false
-    }
-  }, [onServer, open, agentKey])
+    if (known && !stopped) void read()
+  }, [collateral, read, known, stopped])
 
   const keyIds = agentKey.markets.join(',')
   const keyScan = useMemo(
@@ -327,24 +386,29 @@ function AgentLive({
   )
 
   const spec = reading?.spec
-  const limits = loadLimits(address)
+  // Proposals count only in Ask first; with Run on its own the server acts and this page reads along.
   const proposal = reading?.proposal
+  const asking = known && !onServer && !stopped
   // A margin block says how much is missing; the bar's main button becomes Add USDG with that amount.
-  const needsUsd = proposal && 'needsUsd' in proposal ? proposal.needsUsd : undefined
-  const order = proposal && 'side' in proposal ? proposal : null
-  const record = (r: Receipt) => setReceipts(addReceipt(address, r))
+  const needsUsd = asking && proposal && 'needsUsd' in proposal ? proposal.needsUsd : undefined
+  const order = asking && proposal && 'side' in proposal ? proposal : null
   const close = () => setOpen(null)
+
+  /** Shown here at once, then kept on our server for every browser and the Telegram chat. */
+  const record = (r: Receipt) => {
+    setServer((s) => s && { ...s, receipts: [r, ...(s.receipts ?? [])] })
+    postReceipt(agentKey, r).then(setServer, (e: unknown) => add('warn', `receipt not saved on our server · ${errorText(e)}`))
+  }
 
   // In "Ask first" this page is the agent: closing it stops the proposals, closes included. The browser asks before it
   // closes, and the tab title says when an order waits for approval, so a background tab still gets noticed.
-  const askFirstRunning = !onServer && !stopped
   useEffect(() => {
-    if (!askFirstRunning) return
+    if (!asking) return
     const warn = (e: BeforeUnloadEvent) => e.preventDefault()
     window.addEventListener('beforeunload', warn)
     return () => window.removeEventListener('beforeunload', warn)
-  }, [askFirstRunning])
-  const waiting = askFirstRunning && order ? `Approve? ${order.kind} ${order.side} ${order.symbol}` : null
+  }, [asking])
+  const waiting = order ? `Approve? ${order.kind} ${order.side} ${order.symbol}` : null
   useEffect(() => {
     if (!waiting) return
     const before = document.title
@@ -407,33 +471,52 @@ function AgentLive({
       await read()
     })
 
+  // Stop is for the account: our server cancels orders, closes positions and marks the agent stopped, so every page
+  // stops proposing too. If our server does not answer, this page closes everything itself with the key it holds.
   const stop = () => {
     if (!armStop) return setArmStop(true)
     setArmStop(false)
-    saveStopped(address, true)
-    setStopped(true)
     void act.run(async (say) => {
-      const r = await stopAll(agentKey, browserAgentRuntime(address), say)
-      record(r)
-      say(r.sent.length ? `Stopped. ${r.after ? `Now: ${r.after}.` : ''}` : 'Stopped. Nothing was open.')
+      say('Stopping: cancel orders, close positions…')
+      try {
+        const s = await serverStop(agentKey)
+        setServer(s)
+        const after = s.receipts?.[0]?.after
+        say(`Stopped everywhere.${after ? ` Now: ${after}.` : ''}`)
+      } catch (e) {
+        if (e instanceof AgentServerError && e.status < 500) throw e
+        const r = await stopAll(agentKey, browserAgentRuntime(address), say)
+        record(r)
+        say(
+          `Our server did not answer, so this page closed everything itself.${r.after ? ` Now: ${r.after}.` : ''} Press Stop again once it answers, so it stays stopped.`,
+        )
+      }
       await read()
     })
   }
 
-  const resume = () => {
-    saveStopped(address, false)
-    setStopped(false)
-    act.setNote(null)
-  }
+  const resume = () =>
+    act.run(async (say) => {
+      setServer(await serverResume(agentKey))
+      say('Started again.')
+    })
 
-  const saveNewRule = (r: CarryRule) => {
-    onSaveRule(r)
-    setReading(null)
-    add('ok', `rule saved · ${describeRule(r, symbols)}`)
-    close()
-  }
+  const saveNewRule = (r: CarryRule, l: Limits) =>
+    act.run(async (say) => {
+      say('Saving the rule on our server…')
+      setServer(await saveServerRule(agentKey, r, l))
+      onSaveRule(r)
+      onSaveLimits(l)
+      setReading(null)
+      say('')
+      add('ok', `rule saved · ${describeRule(r, symbols)}`)
+      close()
+    })
 
   const stale = staleNote(readError, reading?.readAt)
+  const serverWait = serverError
+    ? `Could not get this agent from our server. ${serverError} The agent waits and asks again every minute.`
+    : 'Asking our server for this agent…'
 
   // The latest pass, step by step, from the same reading the bar shows.
   const at = reading?.readAt
@@ -443,27 +526,36 @@ function AgentLive({
         text: 'Checking again with fresh reads, then signing with the agent key and sending to Lighter.',
         tone: 'act',
       }
-    : stale
-      ? { label: 'Decision', text: stale, tone: 'warn' }
-      : order
-        ? {
-            label: 'Decision',
-            at,
-            text: `Proposes: ${order.kind} ${order.side} ${order.base} ${order.symbol} ≈ ${usd(order.notionalUsd)}${order.kind === 'open' ? ` at ${order.leverage}x` : ''}. Waiting for you in the order ticket.`,
-            tone: 'act',
-          }
-        : proposal
+    : !known
+      ? { label: 'Decision', text: serverWait, tone: serverError ? 'warn' : 'hold' }
+      : stale
+        ? { label: 'Decision', text: stale, tone: 'warn' }
+        : onServer
           ? {
               label: 'Decision',
               at,
-              text: `${proposal.kind === 'blocked' ? 'Blocked' : 'Hold'}. ${proposal.reason}`,
-              tone: proposal.kind === 'blocked' ? 'warn' : 'hold',
+              text: proposal ? `Our server decides on the same read every minute. ${proposal.reason ?? ''}` : 'Our server decides every minute.',
+              tone: 'hold',
             }
-          : {
-              label: 'Decision',
-              text: readError ? NOT_ANSWERING : 'Waiting for the first read.',
-              tone: readError ? 'warn' : 'hold',
-            }
+          : order
+            ? {
+                label: 'Decision',
+                at,
+                text: `Proposes: ${order.kind} ${order.side} ${order.base} ${order.symbol} ≈ ${usd(order.notionalUsd)}${order.kind === 'open' ? ` at ${order.leverage}x` : ''}. Waiting for you in the order ticket.`,
+                tone: 'act',
+              }
+            : proposal
+              ? {
+                  label: 'Decision',
+                  at,
+                  text: `${proposal.kind === 'blocked' ? 'Blocked' : 'Hold'}. ${proposal.reason}`,
+                  tone: proposal.kind === 'blocked' ? 'warn' : 'hold',
+                }
+              : {
+                  label: 'Decision',
+                  text: readError ? NOT_ANSWERING : 'Waiting for the first read.',
+                  tone: readError ? 'warn' : 'hold',
+                }
   const liveSteps: CycleStep[] = [
     {
       label: 'Read markets',
@@ -483,38 +575,38 @@ function AgentLive({
     { label: 'Rule check', at, text: describeRule(rule, symbols) },
     decisionStep,
   ]
-  const headline = onServer
-    ? 'Our server reads Lighter every minute and acts on your rule. This page reads along.'
+  const headline = !known
+    ? serverWait
     : stopped
-      ? 'Stopped. The agent makes no proposals until you start it again.'
-      : order
-        ? `The agent proposes to ${order.kind} a ${order.side} on ${order.symbol}. Nothing is sent until you approve it in the order ticket.`
-        : proposal
-          ? proposal.reason
-          : 'Reading Lighter…'
+      ? 'Stopped. The agent sends and proposes nothing until you start it again.'
+      : onServer
+        ? 'Our server reads Lighter every minute and acts on your rule. This page reads along.'
+        : order
+          ? `The agent proposes to ${order.kind} a ${order.side} on ${order.symbol}. Nothing is sent until you approve it in the order ticket.`
+          : proposal
+            ? proposal.reason
+            : 'Reading Lighter…'
 
-  const barNow = onServer
-    ? 'Running on our server. It sends orders without asking. Its receipts are in the server panel.'
-    : stopped
-      ? 'Stopped. No proposals until you start it again.'
-      : act.busy
-        ? (act.note ?? 'Working…')
-        : stale
-          ? stale
-          : order
-            ? `Proposes: ${order.kind} ${order.side} ${order.symbol} ≈ ${usd(order.notionalUsd)}${order.kind === 'open' ? ` at ${order.leverage}x` : ''}.`
-            : proposal
-              ? withLabel(proposal.kind === 'blocked' ? 'Blocked' : 'Holding', proposal.reason)
-              : readError
-                ? NOT_ANSWERING
-                : 'Reading Lighter…'
+  const barNow = act.busy
+    ? (act.note ?? 'Working…')
+    : !known
+      ? serverWait
+      : stopped
+        ? 'Stopped in every browser. Nothing is sent until you start it again.'
+        : onServer
+          ? 'Running on our server. It sends orders without asking. Its receipts are below.'
+          : stale
+            ? stale
+            : order
+              ? `Proposes: ${order.kind} ${order.side} ${order.symbol} ≈ ${usd(order.notionalUsd)}${order.kind === 'open' ? ` at ${order.leverage}x` : ''}.`
+              : proposal
+                ? withLabel(proposal.kind === 'blocked' ? 'Blocked' : 'Holding', proposal.reason)
+                : readError
+                  ? NOT_ANSWERING
+                  : 'Reading Lighter…'
 
-  const barActions = onServer ? (
-    <button type="button" className="setup-btn" onClick={() => setOpen({ kind: 'mode' })}>
-      Server and Telegram
-    </button>
-  ) : stopped ? (
-    <button type="button" className="setup-btn" disabled={act.busy} onClick={resume}>
+  const barActions = stopped ? (
+    <button type="button" className="setup-btn" disabled={act.busy} onClick={() => void resume()}>
       Start again
     </button>
   ) : (
@@ -535,9 +627,9 @@ function AgentLive({
     </>
   )
 
-  // The server checks the rule against every locked market at hand-over; say why before the user tries.
-  const handOverProblem = reading ? ruleProblemAcross(rule, reading.specs, limits) : null
-  // Markets the rule passes over because of Lighter's limits there: marked in the ledger, named in the hand-over panel.
+  // The server checks the rule against every locked market before it runs on its own; say why before the user tries.
+  const ruleProblem = reading ? ruleProblemAcross(rule, reading.specs, limits) : null
+  // Markets the rule passes over because of Lighter's limits there: marked in the ledger, named in the mode panel.
   const skips = reading ? skippedMarkets(rule, reading.specs, limits) : []
 
   const ownStart =
@@ -555,30 +647,33 @@ function AgentLive({
           leverage: rule.leverage,
         }
 
+  const modeName = onServer ? 'Run on its own' : 'Ask first'
   return (
     <>
       <AgentActionBar
-        status={onServer ? 'Running · Run on its own' : stopped ? 'Stopped · Ask first' : 'Running · Ask first'}
-        tone={stopped && !onServer ? 'stopped' : 'live'}
+        status={!known ? 'Checking' : `${stopped ? 'Stopped' : 'Running'} · ${modeName}`}
+        tone={stopped || !known ? 'stopped' : 'live'}
         now={barNow}
         actions={barActions}
         aside={
-          onServer && telegram !== null ? (
+          agent ? (
             <span className="action-telegram">
               <TelegramLogo />
-              {telegram ? 'Telegram on' : 'Telegram off'}
+              {agent.telegramLinked ? 'Telegram on' : 'Telegram off'}
             </span>
           ) : undefined
         }
         rule={{
           text: describeRule(rule, symbols),
-          actions: onServer ? [] : [{ label: 'Edit rule', onClick: () => setOpen({ kind: 'rule' }) }],
+          actions: known ? [{ label: 'Edit rule', onClick: () => setOpen({ kind: 'rule' }) }] : [],
         }}
         mode={{
-          text: onServer
-            ? 'Run on its own: our server sends orders every minute, also with this page closed. It still cannot withdraw.'
-            : 'Ask first: runs only while this page is open (behind other tabs is fine). Close it and the agent stops. Nothing is sent until you approve.',
-          actions: [{ label: onServer ? 'Manage' : 'Change', onClick: () => setOpen({ kind: 'mode' }) }],
+          text: !known
+            ? serverWait
+            : onServer
+              ? 'Run on its own: our server sends orders every minute, also with every page closed. It still cannot withdraw.'
+              : 'Ask first: runs only while a Stockpit page is open (behind other tabs is fine). Nothing is sent until you approve.',
+          actions: known ? [{ label: 'Change', onClick: () => setOpen({ kind: 'mode' }) }] : [],
         }}
       />
       <StepNote note={act.busy ? null : act.note} error={act.error} />
@@ -607,10 +702,10 @@ function AgentLive({
             <AgentCycle
               title={onServer ? 'Our server acts on your rule, this page reads along' : stopped ? 'Stopped' : 'Latest pass'}
               steps={liveSteps}
-              nextReadAt={stopped || lastRead === null ? null : lastRead + READ_EVERY_MS}
+              nextReadAt={stopped || !known || lastRead === null ? null : lastRead + READ_EVERY_MS}
             />
             <div className="setup-row">
-              <button type="button" className="setup-link" disabled={act.busy || stopped} onClick={() => void read()}>
+              <button type="button" className="setup-link" disabled={act.busy || stopped || !known} onClick={() => void read()}>
                 Read again now
               </button>
             </div>
@@ -644,7 +739,6 @@ function AgentLive({
           <AgentOrderTicket
             plan={order}
             source="agent"
-            account={agentKey.account}
             stopLossPct={rule.stopLossPct}
             freeUsd={reading?.account.available ?? null}
             readAt={reading?.readAt ?? null}
@@ -681,7 +775,6 @@ function AgentLive({
           <AgentOrderTicket
             plan={open.plan}
             source="close-now"
-            account={agentKey.account}
             stopLossPct={rule.stopLossPct}
             freeUsd={reading?.account.available ?? null}
             readAt={open.readAt}
@@ -708,45 +801,35 @@ function AgentLive({
           limits={limits}
           limitsLine={limitsText(limits)}
           busy={act.busy}
-          onSave={saveNewRule}
-          onSaveLimits={onSaveLimits}
+          onSave={(r, l) => void saveNewRule(r, l)}
+          editLimits
         />
+        <p className="setup-small">Saved on our server: every browser and, with Run on its own, the server use it from the next minute.</p>
+        <StepNote note={null} error={act.error} />
       </SidePanel>
 
-      <SidePanel open={open?.kind === 'mode'} title={onServer ? 'Running on its own' : 'Run on its own'} onClose={close}>
-        {onServer ? (
-          <AgentServerPanel
+      <SidePanel open={open?.kind === 'mode'} title="Mode" onClose={close}>
+        {agent && (
+          <AgentModePanel
             agentKey={agentKey}
-            onLeave={() => {
-              saveOnServer(address, false)
-              setOnServer(false)
+            agent={agent}
+            markets={symbols.join(', ')}
+            ruleProblem={ruleProblem}
+            skipsLine={skips.length ? skips.map((x) => `${x.symbol} (${x.why})`).join(', ') : null}
+            onState={setServer}
+            onRemoved={() => {
               close()
+              gone()
             }}
+            busy={act.busy}
           />
-        ) : (
-          <>
-            {handOverProblem && <p className="setup-error">Fix the rule first (Edit rule): {handOverProblem}</p>}
-            {!handOverProblem && skips.length > 0 && (
-              <p className="setup-small">The server skips {skips.map((x) => `${x.symbol} (${x.why})`).join(', ')} and uses the next best market.</p>
-            )}
-            <AgentHandOver
-              agentKey={agentKey}
-              rule={rule}
-              limits={limits}
-              markets={symbols.join(', ')}
-              disabled={act.busy || Boolean(handOverProblem)}
-              onDone={() => {
-                saveOnServer(address, true)
-                setOnServer(true)
-                close()
-              }}
-            />
-          </>
         )}
       </SidePanel>
     </>
   )
 }
+
+const errorText = (e: unknown) => (e instanceof Error ? e.message : String(e))
 
 /**
  * What in the preview is already real and what setup changes (owner's request, 3 Dec 2026: people must see the preview

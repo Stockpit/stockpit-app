@@ -1,15 +1,14 @@
 import { DEFAULT_RULE, type CarryRule, type Limits, type NotNow } from '@/lib/agent-rule'
-import type { Receipt } from '@/lib/agent-run'
 
-// What "Ask first" keeps in this browser, one set per wallet: limits (the Rule & limits step), the rule, whether the agent is stopped,
-// the day's starting equity for the daily loss limit, and receipts of what was sent to Lighter.
+// What this browser keeps per wallet: the rule and limits before the agent is saved on our server (after that the server's
+// copy wins), the picked markets, "Not now" answers, and the day's starting equity for the daily loss limit. The mode,
+// status and receipts live on our server with the agent (owner, 4 Dec 2026).
 
 /** The limits in plain words (wording from PR #13, 3 Dec 2026). */
 export const limitsText = (l: Limits) =>
   `Positions up to $${l.maxPositionUsd.toLocaleString('en-US')}. No new trades after a ${l.dailyLossPct}% loss in a day.`
 
 export const DEFAULT_LIMITS: Limits = { maxPositionUsd: 100, dailyLossPct: 5 }
-
 
 const key = (what: string, wallet: string) => `stockpit.${what}.${wallet.toLowerCase()}`
 
@@ -48,21 +47,6 @@ export const savePicked = (wallet: string, ids: number[]) => write('picked', wal
 /** Proposals the user answered "Not now"; old entries are dropped when read against fresh numbers (activeNotNow). */
 export const loadNotNow = (wallet: string): NotNow[] => read<NotNow[]>('notNow', wallet) ?? []
 export const saveNotNow = (wallet: string, list: NotNow[]) => write('notNow', wallet, list)
-
-/** True after the agent key was handed to the "Run on its own" server; the browser then stops proposing. */
-export const loadOnServer = (wallet: string) => read<boolean>('onServer', wallet) === true
-export const saveOnServer = (wallet: string, on: boolean) => write('onServer', wallet, on)
-
-export const loadStopped = (wallet: string) => read<boolean>('stopped', wallet) === true
-export const saveStopped = (wallet: string, stopped: boolean) => write('stopped', wallet, stopped)
-
-const MAX_RECEIPTS = 50
-export const loadReceipts = (wallet: string) => read<Receipt[]>('receipts', wallet) ?? []
-export function addReceipt(wallet: string, r: Receipt): Receipt[] {
-  const next = [r, ...loadReceipts(wallet)].slice(0, MAX_RECEIPTS)
-  write('receipts', wallet, next)
-  return next
-}
 
 /**
  * Equity at the first read of the UTC day. The daily loss limit compares against it. If this browser was closed all

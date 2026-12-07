@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from 'react'
 import type { OrderPlan } from '@/lib/agent-rule'
-import { clock, usd } from '@/lib/format-number'
-import { feePct, LIGHTER_PLUS_FEE, STOCKPIT_FEE } from '@/lib/integrator'
+import { usd } from '@/lib/format-number'
+import { clock } from '@/lib/us-time'
 import { ticketFacts } from '@/lib/order-ticket'
 
 // The order ticket (owner's decision, 3 Dec 2026, PLAN 14.3). Everything about one order before it is sent, then three
@@ -12,7 +12,6 @@ type Props = {
   plan: OrderPlan
   /** The agent's proposal, or the user's "Close now" from the position card. */
   source: 'agent' | 'close-now'
-  account: number
   stopLossPct: number
   /** Free margin on Lighter at the same read, to set the order's margin against. */
   freeUsd: number | null
@@ -24,9 +23,8 @@ type Props = {
   ownOrder?: ReactNode
 }
 
-const ROWS = (plan: OrderPlan, account: number, stopLossPct: number, freeUsd: number | null): [string, ReactNode][] => {
-  const t = ticketFacts(plan, account, stopLossPct)
-  const fees = t.stockpitFeeUsd + t.lighterFeeUsd
+const ROWS = (plan: OrderPlan, stopLossPct: number, freeUsd: number | null): [string, ReactNode][] => {
+  const t = ticketFacts(plan, stopLossPct)
   return [
     ['Market', plan.symbol],
     ['Order', `${plan.kind === 'open' ? 'Open' : 'Close'} ${plan.side}`],
@@ -34,17 +32,12 @@ const ROWS = (plan: OrderPlan, account: number, stopLossPct: number, freeUsd: nu
     ['Leverage', plan.kind === 'open' ? `${plan.leverage}x` : 'as opened'],
     ['Worst price', `${usd(plan.worstPrice)} (1% from the price now)`],
     ['Margin', t.marginUsd === null ? 'frees the margin it holds' : `${usd(t.marginUsd)}${freeUsd === null ? '' : ` of ${usd(freeUsd)} free on Lighter`}`],
-    [
-      'Fees',
-      fees > 0
-        ? `about ${usd(fees, 4)}: Stockpit ${feePct(STOCKPIT_FEE)} ${usd(t.stockpitFeeUsd, 4)} + Lighter Plus ${feePct(LIGHTER_PLUS_FEE)} ${usd(t.lighterFeeUsd, 4)}`
-        : 'none on this account',
-    ],
-    ['Stop', t.stopPrice === null ? 'not for a close' : `about ${usd(t.stopPrice)}, where it is down ${stopLossPct}% (before fees)`],
+    ['Fees', 'none from Stockpit. Lighter charges 0% on its Standard tier.'],
+    ['Stop', t.stopPrice === null ? 'not for a close' : `about ${usd(t.stopPrice)}, where it is down ${stopLossPct}%`],
   ]
 }
 
-export function AgentOrderTicket({ plan, source, account, stopLossPct, freeUsd, readAt, busy, onApprove, onNotNow, ownOrder }: Props) {
+export function AgentOrderTicket({ plan, source, stopLossPct, freeUsd, readAt, busy, onApprove, onNotNow, ownOrder }: Props) {
   const [own, setOwn] = useState(false)
   if (own && ownOrder)
     return (
@@ -62,7 +55,7 @@ export function AgentOrderTicket({ plan, source, account, stopLossPct, freeUsd, 
         {plan.kind === 'open' ? 'Open' : 'Close'} {plan.side} <span className="num">{plan.base}</span> {plan.symbol}
       </p>
       <dl className="ticket-facts">
-        {ROWS(plan, account, stopLossPct, freeUsd).map(([k, v]) => (
+        {ROWS(plan, stopLossPct, freeUsd).map(([k, v]) => (
           <div key={k}>
             <dt>{k}</dt>
             <dd className="num">{v}</dd>

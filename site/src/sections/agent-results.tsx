@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react'
 import { readAccountTrades, tradeResults, type Fill } from '@/data/lighter-trading'
 import type { Receipt } from '@/lib/agent-run'
-import { clock, signedUsd } from '@/lib/format-number'
+import { signedUsd } from '@/lib/format-number'
+import { clock, dayTime } from '@/lib/us-time'
 
 // Results and receipts (owner's decision, 3 Dec 2026, PLAN 14.5). Every number comes from Lighter with its read time.
 // Funding received and fees paid stay "no data yet": Lighter's API docs do not say which /positionFunding field holds the
@@ -12,14 +13,19 @@ type Trades = { fills: Fill[]; more: boolean; readAt: Date }
 export function AgentResults({
   accountIndex,
   since,
+  sinceLabel = 'since the key was made',
   markets,
   receipts,
+  showReceipts = true,
 }: {
   accountIndex: number
   /** When the agent key was made (ms): trades are counted from here. */
   since: number
+  sinceLabel?: string
   markets: number[]
+  /** New receipts trigger a fresh count. Shown here unless the page lists them elsewhere. */
   receipts: Receipt[]
+  showReceipts?: boolean
 }) {
   const [trades, setTrades] = useState<Trades | null | 'error'>(null)
   // Count again whenever a new receipt lands; otherwise once per visit is enough.
@@ -40,7 +46,7 @@ export function AgentResults({
     [
       'Trades',
       trades === null ? '…' : !sum || !got ? 'no data yet' : `${sum.trades}${got.more ? '+' : ''}`,
-      got ? `since the key was made · ${clock(got.readAt)}` : null,
+      got ? `${sinceLabel} · ${clock(got.readAt)}` : null,
     ],
     [
       'Realized P&L',
@@ -71,8 +77,8 @@ export function AgentResults({
         numbers are not guessed here.
       </p>
 
-      <h3 className="setup-legend">Receipts</h3>
-      {receipts.length === 0 ? (
+      {showReceipts && <h3 className="setup-legend">Receipts</h3>}
+      {!showReceipts ? null : receipts.length === 0 ? (
         <p className="console-empty">Every order sent from this page shows here with Lighter's answer.</p>
       ) : (
         <div className="receipts-scroll" data-lenis-prevent>
@@ -91,7 +97,7 @@ export function AgentResults({
                 const unknown = r.sent.some((s) => s.code === 0)
                 return (
                   <tr key={r.at}>
-                    <td className="num">{new Date(r.at).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</td>
+                    <td className="num">{dayTime(r.at)}</td>
                     <td>
                       {r.action}
                       <span className="receipts-why">{r.reason}</span>
