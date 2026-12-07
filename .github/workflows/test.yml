@@ -1,0 +1,47 @@
+name: test
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  site:
+    name: site (tests, typecheck, build)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: site
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: site/package-lock.json
+      - run: npm ci
+      - run: npm test
+      - run: npm run build
+
+  agent:
+    name: agent (tests, typecheck)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: site/package-lock.json
+      # The agent runs the site's rule code and uses the site's TypeScript and test loader.
+      - run: npm ci
+        working-directory: site
+      - run: npx -y wrangler@4.169.1 types --include-env=false
+        working-directory: agent
+      - run: npm test
+        working-directory: agent
+      - run: npm run typecheck
+        working-directory: agent

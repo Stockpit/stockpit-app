@@ -120,7 +120,8 @@ async function signer(key: AgentKey, rt: AgentRuntime) {
   await rt.ready()
   await activateAgentKey(key.seed, LIGHTER_CHAIN_ID, key.account, key.slot)
   let nonce = await nextNonce(key.account, key.slot)
-  // Lighter wants each transaction from this key to use the next nonce, so count up locally within one action.
+  // Lighter wants each transaction from this key to use the next nonce, so count up locally within one action. Every
+  // action starts again from the nonce Lighter reports, so a crash or restart cannot leave a stale count behind.
   return () => nonce++
 }
 
