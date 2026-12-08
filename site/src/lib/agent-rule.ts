@@ -63,6 +63,10 @@ export type Proposal =
 /** A market order may fill up to this far from the mark price, or Lighter cancels it. */
 export const SLIPPAGE = 0.01
 
+/** The limits in plain words (wording from PR #13, 3 Dec 2026). */
+export const limitsText = (l: Limits) =>
+  `Positions up to $${l.maxPositionUsd.toLocaleString('en-US')}. No new trades after a ${l.dailyLossPct}% loss in a day.`
+
 export const DEFAULT_RULE: CarryRule = { enterAprPct: 15, exitAprPct: 0, sizeUsd: 10, leverage: 10, stopLossPct: 5 }
 
 const pct = (n: number) => `${n.toFixed(1)}%`

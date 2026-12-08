@@ -1,4 +1,4 @@
-import { LIGHTER_API } from '@/data/lighter-markets'
+import { CANDLES_PATH, LIGHTER_API, type Candle } from '@/data/lighter-markets'
 
 // What Lighter actually charged each hour (`/fundings`): `rate` is a percent per hour and `direction` says which side
 // paid ("long": longs paid shorts). Read 1 Dec 2026 for NVDA, TSLA and BTC; it matches /funding-rates (per 8 h).
@@ -34,4 +34,22 @@ export async function readFundingHistory(market: number, hours: number, signal?:
   if (!r.ok) throw new Error(`Lighter /fundings: HTTP ${r.status}`)
   const j = (await r.json()) as { fundings?: RawFundingHour[] }
   return toFundingHours(j.fundings ?? [])
+}
+
+/** 30 days of hourly funding and prices for one market, for the backtest. Hours are whole, so the relay's cache hits. */
+export const BACKTEST_HOURS = 720
+
+export async function readBacktestData(market: number, signal?: AbortSignal): Promise<{ candles: Candle[]; fundings: FundingHour[] }> {
+  const end = Math.floor(Date.now() / 3_600_000) * 3600
+  const start = end - BACKTEST_HOURS * 3600
+  const mid = start + (BACKTEST_HOURS / 2) * 3600
+  // Lighter gives at most 500 candles per read, so the month comes in two halves.
+  const half = async (from: number, to: number) => {
+    const r = await fetch(`${CANDLES_PATH}?market_id=${market}&resolution=1h&start_timestamp=${from}&end_timestamp=${to}&count_back=${BACKTEST_HOURS / 2}`, { signal })
+    if (!r.ok) throw new Error(`Lighter candles: HTTP ${r.status}`)
+    return (((await r.json()) as { c?: Candle[] }).c ?? []).map(({ t, o, h, l, c }) => ({ t, o, h, l, c }))
+  }
+  const [a, b, fundings] = await Promise.all([half(start, mid), half(mid, end), readFundingHistory(market, BACKTEST_HOURS, signal)])
+  const byHour = new Map([...a, ...b].map((c) => [c.t, c]))
+  return { candles: [...byHour.values()].sort((x, y) => x.t - y.t), fundings }
 }

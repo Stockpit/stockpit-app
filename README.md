@@ -48,7 +48,7 @@ sends no attribution.
 
 `/mcp` is a read-only MCP server with the same three reads as `/api/v1`. No tool can trade or move money.
 
-Telegram: [@stockpitai_bot](https://t.me/stockpitai_bot) answers `/status`, `/receipts`, `/markets` and `/help`, and
+Telegram: [@stockpitai_bot](https://t.me/stockpitai_bot) answers `/status`, `/receipts`, `/markets`, `/alert`, `/alerts`, `/unalert` and `/help`, and
 messages a linked chat whenever the server sends orders or stops the agent. A chat is linked only through a one-time
 link (15 minutes) made in step 6 by the key's owner. The bot reads and reports; it cannot trade, stop or change an
 agent. Webhook at `/telegram` on the agent Worker, checked against `TELEGRAM_WEBHOOK_SECRET`.

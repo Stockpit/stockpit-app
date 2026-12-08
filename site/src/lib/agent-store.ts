@@ -4,9 +4,8 @@ import { DEFAULT_RULE, type CarryRule, type Limits, type NotNow } from '@/lib/ag
 // copy wins), the picked markets, "Not now" answers, and the day's starting equity for the daily loss limit. The mode,
 // status and receipts live on our server with the agent (owner, 4 Dec 2026).
 
-/** The limits in plain words (wording from PR #13, 3 Dec 2026). */
-export const limitsText = (l: Limits) =>
-  `Positions up to $${l.maxPositionUsd.toLocaleString('en-US')}. No new trades after a ${l.dailyLossPct}% loss in a day.`
+/** Kept here for the site's imports; it lives with the rule so the Worker can use it too (no localStorage there). */
+export { limitsText } from '@/lib/agent-rule'
 
 export const DEFAULT_LIMITS: Limits = { maxPositionUsd: 100, dailyLossPct: 5 }
 

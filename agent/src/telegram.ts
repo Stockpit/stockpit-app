@@ -17,6 +17,9 @@ export type Command =
   | { cmd: 'receipts' }
   | { cmd: 'markets' }
   | { cmd: 'help' }
+  | { cmd: 'alert'; args: string[] }
+  | { cmd: 'alerts' }
+  | { cmd: 'unalert'; symbol?: string }
   | { cmd: 'unknown' }
 
 /** Codes are 22 url-safe characters (16 random bytes), inside Telegram's 64-character start parameter. */
@@ -30,7 +33,7 @@ export function newLinkCode(): string {
 export const linkUrl = (code: string) => `https://t.me/${TELEGRAM_BOT}?start=${code}`
 
 export function parseCommand(text: string): Command {
-  const [head = '', arg] = text.trim().split(/\s+/)
+  const [head = '', arg, ...rest] = text.trim().split(/\s+/)
   // In groups Telegram appends the bot name: /status@stockpitai_bot.
   const cmd = head.toLowerCase().replace(new RegExp(`@${TELEGRAM_BOT}$`), '')
   if (cmd === '/start') return arg && isLinkCode(arg) ? { cmd: 'start', code: arg } : { cmd: 'start' }
@@ -38,6 +41,9 @@ export function parseCommand(text: string): Command {
   if (cmd === '/receipts') return { cmd: 'receipts' }
   if (cmd === '/markets') return { cmd: 'markets' }
   if (cmd === '/help') return { cmd: 'help' }
+  if (cmd === '/alert') return { cmd: 'alert', args: [arg, ...rest].filter((s): s is string => Boolean(s)) }
+  if (cmd === '/alerts') return { cmd: 'alerts' }
+  if (cmd === '/unalert') return arg ? { cmd: 'unalert', symbol: arg.toUpperCase() } : { cmd: 'unalert' }
   return { cmd: 'unknown' }
 }
 
@@ -47,6 +53,9 @@ export const HELP = [
   '/status : your agent, its rule and its position now',
   '/receipts : the latest orders and what Lighter answered',
   '/markets : stock perps paying the most funding now',
+  '/alert NVDA 20 : tell me when NVDA funding reaches 20% a year (free, up to 3)',
+  '/alerts : my funding alerts',
+  '/unalert NVDA : remove one',
   '/help : this message',
   '',
   'To link this chat, open the Stockpit app with your agent running on our server, press "Server and Telegram", then "Connect Telegram".',

@@ -8,6 +8,9 @@ import { activateAgentKey, createAuthToken } from '@/lib/lighter-signer'
 import { personalSignSigner, readWalletLoginMessage, WALLET_LOGIN_MAX_AGE_MS } from '@/lib/wallet-proof'
 import { courierSend, type CourierEnv } from './courier'
 import { KeyCheckError, readKeyLock, type KeyLock } from './lighter-key-check'
+import { ALERT_USAGE, checkAlerts, listText, MAX_ALERTS_PER_CHAT, parseAlert, setText } from './funding-alerts'
+import { allAlerts, chatAlerts, putAlert, removeAlert, saveSteps } from './funding-alerts-store'
+import { firstRuleText, ruleChangeReceipt } from './rule-history'
 import { makeNote, NOTE_EVERY_MIN, NOTE_MODEL, type AskModel } from './market-note'
 import { openSeed, sealSeed } from './seal'
 import { bootSigner } from './signer-boot'
@@ -171,7 +174,7 @@ async function saveAgent(req: Request, b: Body, env: Env): Promise<Response> {
     now,
   )
   const lockText = `Key #${slot}, locked to ${lock.markets.length} market(s) until ${new Date(lock.validUntil * 1000).toISOString().slice(0, 10)}.`
-  await addReceipt(env.DB, account, { at: now, action: mode === 'server' ? 'Handed to the server: running on its own' : 'Saved on our server: Ask first', reason: lockText, sent: [] })
+  await addReceipt(env.DB, account, { at: now, action: mode === 'server' ? 'Handed to the server: running on its own' : 'Saved on our server: Ask first', reason: `${lockText}\n${firstRuleText(rule, limits, specs.map((s) => s.symbol))}`, sent: [] })
   return agentState(env, account)
 }
 
@@ -257,7 +260,22 @@ async function answer(env: Env, chatId: string, text: string): Promise<string> {
     const { markets, readAt } = await readStockMarkets()
     return marketsText(markets, readAt)
   }
-  if (c.cmd === 'unknown') return 'I only know /status, /receipts, /markets and /help.'
+  if (c.cmd === 'alert') {
+    const a = parseAlert(c.args)
+    if (!a) return ALERT_USAGE
+    const { markets } = await readStockMarkets()
+    const m = markets.find((x) => x.symbol.toUpperCase() === a.symbol)
+    if (!m) return `Lighter Robinhood has no stock perp called ${a.symbol}. /markets shows some that do.`
+    if (!(await putAlert(env.DB, chatId, a.symbol, a.apr, Date.now()))) return `You already have ${MAX_ALERTS_PER_CHAT} alerts. Remove one with /unalert first.`
+    return setText(a.symbol, a.apr, m.fundingAprPct)
+  }
+  if (c.cmd === 'alerts') return listText(await chatAlerts(env.DB, chatId))
+  if (c.cmd === 'unalert') {
+    if (!c.symbol) return 'Send /unalert and a symbol, like /unalert NVDA. /alerts lists yours.'
+    await removeAlert(env.DB, chatId, c.symbol)
+    return `No more ${c.symbol} alert. /alerts lists the rest.`
+  }
+  if (c.cmd === 'unknown') return 'I only know /status, /receipts, /markets, /alert, /alerts, /unalert and /help.'
   const row = await agentByChat(env.DB, chatId)
   if (!row) return NOT_LINKED
   if (c.cmd === 'receipts') return receiptsText(await recentReceipts(env.DB, row.account, 5))
@@ -288,6 +306,21 @@ async function telegramWebhook(req: Request, env: Env): Promise<Response> {
       ? await answer(env, String(chat.id), text).catch((e) => `Could not read that right now: ${e instanceof Error ? e.message : String(e)}`)
       : 'Stockpit only talks in a private chat, so your agent stays yours. Message me directly.'
   return json(200, { method: 'sendMessage', chat_id: chat.id, text: reply, disable_web_page_preview: true })
+}
+
+/** Every 15 minutes: one Lighter read against every funding alert. Writes and messages only for alerts that changed. */
+async function runFundingAlerts(env: Env) {
+  try {
+    const alerts = await allAlerts(env.DB)
+    if (!alerts.length || !telegramOn(env)) return
+    const { markets, readAt } = await readStockMarkets()
+    const steps = checkAlerts(alerts, markets, readAt)
+    await saveSteps(env.DB, steps)
+    for (const s of steps) if (s.fire) await tell(env, s.alert.chatId, s.fire)
+    if (steps.length) console.log(JSON.stringify({ alerts: alerts.length, changed: steps.length, fired: steps.filter((s) => s.fire).length }))
+  } catch (e) {
+    console.log(JSON.stringify({ alerts: e instanceof Error ? e.message : String(e) }))
+  }
 }
 
 /**
@@ -370,9 +403,13 @@ async function route(req: Request, env: Env): Promise<Response> {
   if (path === '/api/agent/rule') {
     const rule = readRule(b.rule)
     const limits = readLimits(b.limits)
-    const problem = ruleProblemAcross(rule, await readMarketSpecs(lock.markets), limits)
+    const specs = await readMarketSpecs(lock.markets)
+    const problem = ruleProblemAcross(rule, specs, limits)
     if (problem) throw new BadRequest(problem)
+    const change = ruleChangeReceipt({ rule: JSON.parse(row.rule), limits: JSON.parse(row.limits) }, { rule, limits }, specs.map((s) => s.symbol), now)
+    if (!change) return agentState(env, row.account)
     await setRule(env.DB, row.account, JSON.stringify(rule), JSON.stringify(limits), now)
+    await addReceipt(env.DB, row.account, change)
     return agentState(env, row.account)
   }
   if (path === '/api/agent/receipt') {
@@ -464,7 +501,10 @@ export default {
 
   async scheduled(event: ScheduledController, env: Env, ctx: ExecutionContext) {
     // The note runs beside the agents, so a slow model answer never delays a trade.
-    if (new Date(event.scheduledTime).getUTCMinutes() % NOTE_EVERY_MIN === 0) ctx.waitUntil(writeMarketNote(env, event.scheduledTime))
+    if (new Date(event.scheduledTime).getUTCMinutes() % NOTE_EVERY_MIN === 0) {
+      ctx.waitUntil(writeMarketNote(env, event.scheduledTime))
+      ctx.waitUntil(runFundingAlerts(env))
+    }
     const rows = await runningAgents(env.DB)
     // One at a time: the signer holds one active key per account and each tick reads Lighter a few times.
     ctx.waitUntil((async () => {
