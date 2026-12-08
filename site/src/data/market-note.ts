@@ -12,7 +12,12 @@ export type SharedNote = {
   facts: string[]
   readAt: number
   madeAt: number
+  /** OffRouter receipt id of an AI note; missing on a code note and on notes from before 7 Dec 2026. */
+  receipt?: string | null
 }
+
+/** OffRouter's proof page, opened on one receipt: the reader's own browser checks the enclave signed it. */
+export const receiptUrl = (id: string) => `https://offrouter.org/proof?receipt=${encodeURIComponent(id)}`
 
 export const NOTE_PATH = '/api/agent/market-note'
 const REFRESH_MS = 60_000

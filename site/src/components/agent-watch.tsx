@@ -1,6 +1,6 @@
 import { useEffect } from 'react'
 import { useCountdown, type LogKind } from '@/components/agent-loop-log'
-import { noteLabel, type SharedNote } from '@/data/market-note'
+import { noteLabel, receiptUrl, type SharedNote } from '@/data/market-note'
 import { clock } from '@/lib/us-time'
 import { towardOpen, type Scan, type ScanRow } from '@/lib/market-scan'
 
@@ -14,7 +14,10 @@ export type CycleStep = { label: string; at?: Date; text: React.ReactNode; tone?
 const pct = (n: number) => `${n.toFixed(1)}%`
 const sideText = (r: ScanRow) => (r.side === 'long' ? 'Longs' : r.side === 'short' ? 'Shorts' : '')
 
-/** The shared market note as a step of the pass, labelled by who wrote it. No step before the first note. */
+/**
+ * The shared market note as a step of the pass, labelled by who wrote it, with the link to OffRouter's receipt when the
+ * model wrote it. No step before the first note.
+ */
 export function noteSteps(note: SharedNote | null): CycleStep[] {
   if (!note) return []
   const why = note.paused
@@ -22,7 +25,28 @@ export function noteSteps(note: SharedNote | null): CycleStep[] {
     : note.source === 'code'
       ? ' Written by code this time: the AI note could not be used.'
       : ''
-  return [{ label: noteLabel(note), at: new Date(note.madeAt), text: `${note.text}${why}`, tone: 'ai' }]
+  const receipt = note.source === 'ai' && note.receipt && (
+    <>
+      {' '}
+      <a href={receiptUrl(note.receipt)} target="_blank" rel="noreferrer">
+        Check its receipt
+      </a>
+    </>
+  )
+  return [
+    {
+      label: noteLabel(note),
+      at: new Date(note.madeAt),
+      text: (
+        <>
+          {note.text}
+          {why}
+          {receipt}
+        </>
+      ),
+      tone: 'ai',
+    },
+  ]
 }
 
 /** Puts each new market note into the pass log once. */
@@ -176,8 +200,8 @@ export function ReadingGuide() {
         <div>
           <dt>AI note</dt>
           <dd>
-            Every 15 minutes an AI model reads the market and writes what it sees, from facts our code picked with their numbers. It only explains: your rule
-            decides every trade. When the AI note cannot be used, code writes a plain market note instead and says so.
+            Every 15 minutes an AI model, run by OffRouter in a sealed GPU enclave, writes what it sees from facts our code picked with their numbers. It only explains: your rule decides every trade. Each AI note links the receipt the enclave signed for it. When the AI note cannot be
+            used, code writes a plain market note instead and says so.
           </dd>
         </div>
         <div>

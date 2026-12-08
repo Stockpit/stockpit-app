@@ -38,6 +38,11 @@ on that account and locked to markets and a date; the seed is sealed with AES-GC
 browser, checks again before signing, and sends orders through a relay in Tokyo.
 Anything Lighter does not accept stops the agent instead of retrying. It refuses the countries in Lighter's terms.
 
+Every 15 minutes the agent server also writes one shared market note (`agent/src/market-note.ts`): code picks the facts
+with their numbers, and an AI model on OffRouter (`gemma-4-31b`, in a GPU enclave) words them. A note whose numbers are
+not all in the facts is replaced by one code writes. Each AI note links the receipt OffRouter's enclave signed for it
+(`offrouter.org/proof`). The model only explains; the rule decides every trade.
+
 Rules can be typed in plain words (English or Indonesian) and are read without a model by
 `site/src/lib/rule-from-words.ts`; the user checks the filled fields before saving.
 
@@ -79,6 +84,7 @@ npm test
 ```
 
 It needs `agent/.dev.vars` with `AGENT_SEAL_KEY` (32 random bytes, base64), `COURIER_SECRET` and `COURIER_URL`.
+`OFFROUTER_KEY` (an OffRouter prepaid key) is optional: without it, code writes every market note and nothing is spent.
 
 Both test suites, the site build and both typechecks run on every push and pull request (`.github/workflows/test.yml`).
 

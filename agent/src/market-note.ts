@@ -4,13 +4,18 @@ import type { StockMarket } from '@/data/lighter-markets'
 // Code picks the facts, with their numbers and units already written; the model only turns them into a few sentences.
 // The model never decides a trade. If it fails, is slow, goes over the daily cap, or writes a number that is not in the
 // facts, the note is written by code from the same facts and labelled as such.
+// Since 7 Dec 2026 (owner) the model runs on OffRouter, in a GPU enclave, and each AI note keeps its signed receipt id.
 
-export const NOTE_MODEL = '@cf/google/gemma-4-26b-a4b-it'
+/** OffRouter's id for Gemma 4 31B, served in a Phala GPU enclave (GET https://offrouter.org/v1/models). */
+export const NOTE_MODEL = 'gemma-4-31b'
 export const NOTE_EVERY_MIN = 15
-/** Workers AI neurons Stockpit may spend on notes per UTC day (owner: 1,500). */
-export const DAILY_NEURON_CAP = 1500
-/** Booked before a call: well above the 4.7 to 4.9 neurons measured per note on 3 Dec, so the cap can never be passed. */
-export const NEURONS_BOOKED = 12
+/** Dollars Stockpit may spend on notes per UTC day (owner agreed 7 Dec 2026). */
+export const DAILY_USD_CAP = 0.05
+/**
+ * Booked before a call, and for a call that failed after it may have been charged: above the worst case (the prompt
+ * plus 200 output tokens at $0.18 and $0.552 per million), so the cap can never be passed.
+ */
+export const USD_BOOKED = 0.001
 export const NOTE_TIMEOUT_MS = 60_000
 /** A market's funding must move at least this many points a year between notes to count as a change. */
 export const CHANGE_POINTS = 2
@@ -28,7 +33,10 @@ export type MarketNote = {
   facts: string[]
   snapshot: Snapshot
   readAt: number
-  neurons: number
+  /** Dollars this note cost, to book against the daily cap. */
+  usd: number
+  /** OffRouter receipt id, only on a note the model wrote. */
+  receipt: string | null
 }
 
 const one = (n: number) => n.toFixed(1)
@@ -95,9 +103,10 @@ export function checkedNote(text: string | null | undefined, facts: string[], ma
   return numbersIn(t).every((n) => allowed.has(n)) ? t : null
 }
 
-export type AskModel = (messages: ReturnType<typeof notePrompt>) => Promise<{ text: string | null; neurons: number | null }>
+/** One model call: its answer, the dollars it was charged (null when unknown) and its receipt id (null when none). */
+export type AskModel = (messages: ReturnType<typeof notePrompt>) => Promise<{ text: string | null; usd: number | null; receipt: string | null }>
 
-/** Rejects after ms, so a model stuck in Cloudflare's queue (70 and 100 s seen on 3 Dec) cannot hold the note. */
+/** Rejects after ms, so a stuck model call (70 and 100 s seen on Workers AI on 3 Dec) cannot hold the note. */
 async function within<T>(p: Promise<T>, ms: number): Promise<T> {
   let timer: ReturnType<typeof setTimeout> | undefined
   try {
@@ -107,7 +116,7 @@ async function within<T>(p: Promise<T>, ms: number): Promise<T> {
   }
 }
 
-/** One note from one market read. `usedToday` is the neurons already spent today; the caller books what this returns. */
+/** One note from one market read. `usedToday` is the dollars already spent today; the caller books what this returns. */
 export async function makeNote(
   markets: StockMarket[],
   readAt: number,
@@ -117,16 +126,17 @@ export async function makeNote(
   timeoutMs = NOTE_TIMEOUT_MS,
 ): Promise<MarketNote> {
   const { facts, snapshot } = pickFacts(markets, prev)
-  const base = { facts, snapshot, readAt }
-  if (!facts.length) return { ...base, text: codeNote(facts), source: 'code', paused: false, neurons: 0 }
-  if (usedToday + NEURONS_BOOKED > DAILY_NEURON_CAP) return { ...base, text: codeNote(facts), source: 'code', paused: true, neurons: 0 }
+  const byCode = (paused: boolean, usd: number): MarketNote => ({ facts, snapshot, readAt, text: codeNote(facts), source: 'code', paused, usd, receipt: null })
+  if (!facts.length) return byCode(false, 0)
+  if (usedToday + USD_BOOKED > DAILY_USD_CAP) return byCode(true, 0)
   try {
     const r = await within(ask(notePrompt(facts, markets.length, readAt)), timeoutMs)
-    const neurons = r.neurons ?? NEURONS_BOOKED
+    const usd = r.usd ?? USD_BOOKED
     const text = checkedNote(r.text, facts, markets.length)
-    return text ? { ...base, text, source: 'ai', paused: false, neurons } : { ...base, text: codeNote(facts), source: 'code', paused: false, neurons }
+    // The receipt covers the model's answer, so it goes only with a note the model wrote.
+    return text ? { facts, snapshot, readAt, text, source: 'ai', paused: false, usd, receipt: r.receipt } : byCode(false, usd)
   } catch {
     // A timed-out call may still be billed, so the booked amount counts against the cap.
-    return { ...base, text: codeNote(facts), source: 'code', paused: false, neurons: NEURONS_BOOKED }
+    return byCode(false, USD_BOOKED)
   }
 }

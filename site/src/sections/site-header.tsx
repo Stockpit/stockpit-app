@@ -12,6 +12,7 @@ const NAV: { label: string; to: string; section?: boolean }[] = [
   { label: 'Stats', to: '/stats' },
   { label: 'Docs', to: '/docs' },
   { label: 'Security', to: '/security' },
+  { label: 'OffRouter', to: '/offrouter' },
 ]
 export const sectionLinks = (home: boolean) => NAV.map((n) => ({ label: n.label, href: n.section && !home ? `/${n.to}` : n.to }))
 
