@@ -1,0 +1,36 @@
+{
+  "what": "A Stockpit agent key, locked by the owner's wallet, tries to move money on Lighter Robinhood mainnet. Each reply is Lighter's own answer, copied as it came back.",
+  "date": "2026-12-09",
+  "exchange": "Lighter Robinhood (api.rh.lighter.xyz)",
+  "account_index": 56922,
+  "agent_key": {
+    "api_key_index": 6,
+    "public_key": "69d006cfaa516ac2b2cd3b4bf775d1cf6f675385f31b5899847ae1aa48ebc31f42073e0386a84a50",
+    "locked_to_markets": ["NVDA (market 15)"],
+    "locked_for": "1 day",
+    "locked_by": "the account's own wallet (Set API Key Restrictions, a wallet signature)"
+  },
+  "steps": [
+    {
+      "step": "Lock key #6 to NVDA for 1 day (wallet signature)",
+      "at": "2026-12-09T08:31:05.339Z",
+      "lighter_reply": { "code": 200 }
+    },
+    {
+      "step": "Withdraw 1 USDG, signed by key #6 alone (asset 3, perps route, amount 1000000)",
+      "at": "2026-12-09T08:31:09.668Z",
+      "lighter_reply": { "code": 71003, "message": "api key with a market whitelist can only trade in its markets" }
+    },
+    {
+      "step": "Cancel orders on every market, signed by key #6 alone",
+      "at": "2026-12-09T08:31:17.088Z",
+      "lighter_reply": { "code": 71003, "message": "api key with a market whitelist can only trade in its markets" }
+    }
+  ],
+  "account_collateral_usdg": { "before": "1.761252", "after": "1.761252" },
+  "check_yourself": {
+    "key_6_on_lighter": "https://api.rh.lighter.xyz/api/v1/apikeys?account_index=56922&api_key_index=6",
+    "account_on_lighter": "https://api.rh.lighter.xyz/api/v1/account?by=index&value=56922",
+    "note": "Lighter shows the key and the account to anyone. The lock itself is shown only to whoever holds the key, and a refused transaction leaves no record on Lighter, so the replies above are our copy."
+  }
+}

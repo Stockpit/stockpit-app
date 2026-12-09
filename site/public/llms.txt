@@ -85,7 +85,9 @@ that key. Lighter enforces the lock, not Stockpit.
 Can: open, change and cancel orders, set leverage and margin, only in the markets the key is locked to.
 Cannot:
 - Trade a market outside the lock (Lighter error 71002).
-- Withdraw or transfer funds: Lighter refuses both for a key with a market lock (error 71003).
+- Withdraw or transfer funds: Lighter refuses both for a key with a market lock (error 71003). Tested on mainnet
+  9 Dec 2026: a locked key tried to withdraw $1 and Lighter refused it (71003), raw replies at
+  https://stockpit.pro/proof/key-lock-2026-12-09.json
 - Work after its expiry date (error 71001). Lighter allows at most 180 days.
 - Loosen its own lock: only the owner's wallet can sign a new one.
 

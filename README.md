@@ -61,6 +61,8 @@ Stockpit owns no token contract and never holds user funds.
 
 ## Check it yourself
 
+- The agent key trying to withdraw $1 on mainnet and Lighter refusing it (71003), 9 Dec 2026:
+  [stockpit.pro/proof/key-lock-2026-12-09.json](https://stockpit.pro/proof/key-lock-2026-12-09.json).
 - Any account's keys, live from Lighter: [stockpit.pro/security](https://stockpit.pro/security).
 - Any account as anyone can read it (equity, positions, distance to liquidation): `stockpit.pro/agent/<account>`.
 - Real trades sent through Stockpit: the team's own account #56922, listed by Lighter itself
