@@ -3,6 +3,8 @@ import type { StockMarket } from '@/data/lighter-markets'
 import { describeRule, ruleProblemAcross, skippedMarkets, type CarryRule, type Limits, type MarketSpec, type Side } from '@/lib/agent-rule'
 import { scanMarkets } from '@/lib/market-scan'
 import { ruleFromWords, WORDS_EXAMPLE, type RuleFromWords } from '@/lib/rule-from-words'
+import { RULE_TEMPLATES, type RuleTemplate } from '@/lib/rule-templates'
+import { RuleBacktestPanel } from '@/sections/rule-backtest-panel'
 
 // Edit rule (owner's decision, 3 Dec 2026, PLAN 14.7): words on top, numbers below, and a live preview of what the draft
 // would do on the latest market read, before anything is saved. In setup it also holds the limits and saves as the user
@@ -37,6 +39,7 @@ export function AgentRulePanel({ rule, keyMarkets, locked = true, board, specs, 
   const [draft, setDraft] = useState<CarryRule>(rule)
   const [words, setWords] = useState('')
   const [understood, setUnderstood] = useState<RuleFromWords | null>(null)
+  const [template, setTemplate] = useState<string | null>(null)
   const symbols = keyMarkets.map((m) => m.symbol)
   const [draftLimits, setDraftLimits] = useState<Limits>(limits)
   const limitsChanged = editLimits && JSON.stringify(draftLimits) !== JSON.stringify(limits)
@@ -71,12 +74,33 @@ export function AgentRulePanel({ rule, keyMarkets, locked = true, board, specs, 
     e.preventDefault()
     const r = ruleFromWords(words, keyMarkets, draft)
     setUnderstood(r)
+    setTemplate(null)
     setDraft(r.rule)
+  }
+  const pickTemplate = (t: RuleTemplate) => {
+    setDraft({ ...t.rule })
+    setUnderstood(null)
+    setTemplate(t.name)
   }
 
   return (
     <div className="rule-panel">
       {!editLimits && <p className="setup-small">Your limits: {limitsLine}</p>}
+      <div className="rule-templates" role="group" aria-label="Start from a template">
+        <p className="setup-legend">Start from a template</p>
+        <ul>
+          {RULE_TEMPLATES.map((t) => (
+            <li key={t.name}>
+              <button type="button" className={`rule-template${template === t.name ? ' is-picked' : ''}`} aria-pressed={template === t.name} onClick={() => pickTemplate(t)}>
+                <strong>{t.name}</strong>
+                <span>{t.why}</span>
+              </button>
+            </li>
+          ))}
+        </ul>
+        {template && <p className="agent-words-read">Filled from "{template}". Check the numbers below; you can change any of them.</p>}
+      </div>
+
       <form className="agent-words" onSubmit={readWords}>
         <label className="setup-field">
           <span>Say it in your own words</span>
@@ -143,6 +167,7 @@ export function AgentRulePanel({ rule, keyMarkets, locked = true, board, specs, 
         </p>
       </div>
       <p className="agent-rule-text">{describeRule(draft, symbols)}</p>
+      {specs && specs.length > 0 && !problem && <RuleBacktestPanel rule={draft} limits={editLimits ? draftLimits : limits} specs={specs} />}
       {problem && <p className="setup-error">{problem}</p>}
       {!problem && skips.length > 0 && (
         <p className="setup-small">
