@@ -7,9 +7,28 @@
     <meta name="description" content="Stockpit is an agent that trades stock perps from rules you write in plain words. Runs on Lighter Robinhood. Your money stays in your own account and only you can withdraw it, never the agent." />
     <meta name="theme-color" content="#ffffff" />
     <link rel="icon" type="image/png" href="/media/favicon.png" />
+    <link rel="service-desc" type="application/openapi+json" href="/openapi.json" />
+    <link rel="describedby" type="text/plain" href="/llms.txt" />
   </head>
   <body>
     <div id="root"></div>
+    <noscript>
+      <main>
+        <h1>Stockpit</h1>
+        <p>An AI agent that trades stock perps on Lighter Robinhood from rules you set. Your money stays in your own Lighter account. Only you can withdraw it, never the agent.</p>
+        <h2>Proof you can check as data</h2>
+        <ul>
+          <li>Key lock tested on mainnet, 9 Dec 2026: an agent key locked by the wallet to NVDA tried to withdraw 1 USDG. Lighter refused it with error 71003 ("api key with a market whitelist can only trade in its markets") and the balance stayed at 1.761252 USDG. Raw replies: <a href="/proof/key-lock-2026-12-09.json">/proof/key-lock-2026-12-09.json</a></li>
+          <li>The agent trading on its own, 3-4 Dec 2026: 6 orders on the team's account #56922, each with its reason and Lighter tx hash, matched to the fill in Lighter's trade list: <a href="/proof/agent-orders-56922-2026-12-03.json">/proof/agent-orders-56922-2026-12-03.json</a></li>
+          <li>The agent server's public status: <a href="/api/agent/status">/api/agent/status</a></li>
+          <li>Trades of #56922: <a href="/api/v1/accounts/56922/trades">/api/v1/accounts/56922/trades</a>, and Lighter's own read: <a href="https://api.rh.lighter.xyz/api/v1/trades?account_index=56922&amp;market_type=perp&amp;sort_by=timestamp&amp;sort_dir=desc&amp;limit=100">api.rh.lighter.xyz trades</a></li>
+          <li>AI on OffRouter, in a hardware enclave: each market note links its receipt (<a href="/api/agent/market-note">/api/agent/market-note</a>, receipt JSON at offrouter.org/v1/private/receipts/&lt;id&gt;), the agent's runs (<a href="https://offrouter.org/v1/studio/agents/0x3ca045a0b56e544a6a62610f210af323/public">OffRouter public read</a>) and OffRouter's attestation (<a href="https://offrouter.org/v1/gateway/attestation">Intel TDX quote</a>)</li>
+          <li>Code: <a href="https://github.com/Stockpit/stockpit-app">github.com/Stockpit/stockpit-app</a>. API: <a href="/openapi.json">/openapi.json</a>, <a href="/llms.txt">/llms.txt</a>, MCP at <a href="/mcp">/mcp</a></li>
+        </ul>
+        <h2>Risk, said plainly</h2>
+        <p>In Run on its own our server holds a sealed copy of the agent key. A break-in could trade only the markets the key is locked to, until its expiry. It can never withdraw or transfer. Perps can be liquidated and you can lose your margin.</p>
+      </main>
+    </noscript>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>
