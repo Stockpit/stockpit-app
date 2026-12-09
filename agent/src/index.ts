@@ -1,3 +1,4 @@
+import { publicStatusBody, TEAM_ACCOUNT } from './public-status'
 import { readStockMarkets } from '@/data/lighter-markets'
 import { readMarketSpecs, readTradingAccount } from '@/data/lighter-trading'
 import { carryRuleFrom, ruleProblemAcross, type CarryRule, type Limits } from '@/lib/agent-rule'
@@ -205,6 +206,13 @@ async function signIn(b: Body, env: Env): Promise<Response> {
   return json(200, { agent: toView(row), receipts: await recentReceipts(env.DB, account), key: { slot: row.slot, seed, pubKey: row.pubkey } })
 }
 
+/** GET /api/agent/status: the team agent and the latest note as anyone may see them, with proof links. Two D1 reads. */
+async function publicStatus(env: Env): Promise<Response> {
+  const [team, note] = await Promise.all([getAgent(env.DB, TEAM_ACCOUNT), getNote(env.DB)])
+  const body = publicStatusBody(team ? toPublicView(team) : null, note, Date.now())
+  return Response.json(body, { headers: { 'cache-control': 'public, max-age=60' } })
+}
+
 /** GET /api/agent/public?account=N: the agent as anyone may see it, or null. One D1 read, no write. */
 async function publicAgent(req: Request, env: Env): Promise<Response> {
   const raw = new URL(req.url).searchParams.get('account') ?? ''
@@ -362,6 +370,7 @@ async function route(req: Request, env: Env): Promise<Response> {
   const path = new URL(req.url).pathname
   if (req.method === 'GET' && path === '/api/agent/market-note') return marketNote(env)
   if (req.method === 'GET' && path === '/api/agent/public') return publicAgent(req, env)
+  if (req.method === 'GET' && path === '/api/agent/status') return publicStatus(env)
   if (req.method !== 'POST') return json(405, { error: 'POST only' })
   if (path === '/telegram') return telegramWebhook(req, env)
   const b = (await req.json()) as Body
