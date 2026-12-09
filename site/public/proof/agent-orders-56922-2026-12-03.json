@@ -1,0 +1,197 @@
+{
+  "what": "Stockpit's agent trading on its own (mode Run on its own) on Lighter Robinhood mainnet, on the team's own account #56922. Each step is the agent's own receipt from our server: what it did, why, and Lighter's reply with the transaction hash. Every order's tx hash is matched to the fill in Lighter's public trade list.",
+  "account_index": 56922,
+  "agent_key": {
+    "api_key_index": 5,
+    "locked_to": "16 markets, until 2027-01-02",
+    "locked_by": "the account's own wallet"
+  },
+  "rule": {
+    "open_when_funding_a_year_pct_at_least": 15,
+    "close_when_funding_a_year_pct_below": 0,
+    "size_usd": 10,
+    "leverage": 10,
+    "stop_loss_pct": 5
+  },
+  "money": "Small test sizes, about 10 USD per order, paid by the team. Not a track record and not advice.",
+  "period": {
+    "from": "2026-12-03T12:25:53.104Z",
+    "to": "2026-12-04T07:06:13.198Z"
+  },
+  "steps": [
+    {
+      "at": "2026-12-03T12:25:53.104Z",
+      "agent_did": "Handed to the server: running on its own",
+      "why": "Key #5, locked to 16 market(s) until 2027-01-02.",
+      "sent_to_lighter": []
+    },
+    {
+      "at": "2026-12-03T12:26:00.579Z",
+      "agent_did": "Open short 0.229 CRCL, worst price $43.42",
+      "why": "Funding is 150.7% a year, so a short collects 150.7%. Your open level is 15.0%.",
+      "sent_to_lighter": [
+        {
+          "what": "Leverage 10x on CRCL",
+          "lighter_code": 200,
+          "lighter_tx_hash": "5f576c24ab00189446b73be1631fa3ac456590074da44d8a88878665f6492c76e3c7bf71b720069c",
+          "fills": "none (a leverage change, not a trade)"
+        },
+        {
+          "what": "Open short 0.229 CRCL, worst price $43.42",
+          "lighter_code": 200,
+          "lighter_tx_hash": "9f1ef83a0ee2d9816c71abed1039f8c3c1d179af48ee795eb4512cadc70395c86efcf20cde686320",
+          "filled_on_lighter": [
+            {
+              "trade_id": 5000025005,
+              "time": "2026-12-03T12:25:58.679Z",
+              "symbol": "CRCL",
+              "side": "sell",
+              "size": "0.229",
+              "price": "43.821",
+              "usd": "10.035009"
+            }
+          ]
+        }
+      ],
+      "position_after": "short 0.229 CRCL from $43.821"
+    },
+    {
+      "at": "2026-12-03T14:11:00.288Z",
+      "agent_did": "Close short 0.229 CRCL, worst price $46.553",
+      "why": "Down 5.2% from entry. Your stop is 5.0%.",
+      "sent_to_lighter": [
+        {
+          "what": "Close short 0.229 CRCL, worst price $46.553",
+          "lighter_code": 200,
+          "lighter_tx_hash": "ba732783996619fc570a1f8eb02ca9ca8a31f31c84ba24b797835b02a0bfd8fe148c6f12bc34c925",
+          "filled_on_lighter": [
+            {
+              "trade_id": 5000155774,
+              "time": "2026-12-03T14:10:58.322Z",
+              "symbol": "CRCL",
+              "side": "buy",
+              "size": "0.229",
+              "price": "46.141",
+              "usd": "10.566289"
+            }
+          ]
+        }
+      ],
+      "position_after": "no CRCL position"
+    },
+    {
+      "at": "2026-12-04T00:01:00.999Z",
+      "agent_did": "Open short 0.218 CRCL, worst price $45.577",
+      "why": "Funding is 32.4% a year, so a short collects 32.4%. Your open level is 15.0%.",
+      "sent_to_lighter": [
+        {
+          "what": "Leverage 10x on CRCL",
+          "lighter_code": 200,
+          "lighter_tx_hash": "ee65bbc571a8a553056b863e817f195a87035cd2855b19a752278372470a67547d2eb854921aeb05",
+          "fills": "none (a leverage change, not a trade)"
+        },
+        {
+          "what": "Open short 0.218 CRCL, worst price $45.577",
+          "lighter_code": 200,
+          "lighter_tx_hash": "8fc8cde2798953fde541ddf3c1062643566772d712d203416fe9272df9933bfb08c6e3be633166e8",
+          "filled_on_lighter": [
+            {
+              "trade_id": 5000819884,
+              "time": "2026-12-04T00:00:58.866Z",
+              "symbol": "CRCL",
+              "side": "sell",
+              "size": "0.218",
+              "price": "46.028",
+              "usd": "10.034104"
+            }
+          ]
+        }
+      ],
+      "position_after": "short 0.218 CRCL from $46.028"
+    },
+    {
+      "at": "2026-12-04T03:03:21.284Z",
+      "agent_did": "Stop: cancel orders and close positions",
+      "why": "You pressed Stop.",
+      "sent_to_lighter": [
+        {
+          "what": "Close short 0.218 CRCL, worst price $45.525",
+          "lighter_code": 200,
+          "lighter_tx_hash": "3a4ec209fc04c184ad36a061324c1bfea73fb2352862f0c4c13572a3e363788b240f1b4377ecbc35",
+          "filled_on_lighter": [
+            {
+              "trade_id": 5000977698,
+              "time": "2026-12-04T03:03:19.218Z",
+              "symbol": "CRCL",
+              "side": "buy",
+              "size": "0.218",
+              "price": "45.069",
+              "usd": "9.825042"
+            }
+          ]
+        }
+      ],
+      "position_after": "no CRCL position"
+    },
+    {
+      "at": "2026-12-04T06:59:00.959Z",
+      "agent_did": "Open short 1.305 USAR, worst price $7.589",
+      "why": "Funding is 46.4% a year, so a short collects 46.4%. Your open level is 15.0%.",
+      "sent_to_lighter": [
+        {
+          "what": "Leverage 10x on USAR",
+          "lighter_code": 200,
+          "lighter_tx_hash": "1bb7fbbaad9de475f21bb0ff5ec73dcdaeab3127901d1e56507a18369b7089e880a1f68732575ab7",
+          "fills": "none (a leverage change, not a trade)"
+        },
+        {
+          "what": "Open short 1.305 USAR, worst price $7.589",
+          "lighter_code": 200,
+          "lighter_tx_hash": "c0bb2f19f1d8e70fa4d3ff186ce450432c87e9687bdba885033f2f3ca33af79112c4e719bcba22eb",
+          "filled_on_lighter": [
+            {
+              "trade_id": 5001174496,
+              "time": "2026-12-04T06:58:58.976Z",
+              "symbol": "USAR",
+              "side": "sell",
+              "size": "1.305",
+              "price": "7.665",
+              "usd": "10.002825"
+            }
+          ]
+        }
+      ],
+      "position_after": "short 1.305 USAR from $7.665"
+    },
+    {
+      "at": "2026-12-04T07:06:13.198Z",
+      "agent_did": "Stop: cancel orders and close positions",
+      "why": "You pressed Stop.",
+      "sent_to_lighter": [
+        {
+          "what": "Close short 1.305 USAR, worst price $7.737",
+          "lighter_code": 200,
+          "lighter_tx_hash": "a7e1f1b188b061bc4da56d01a3a26fc49b5d6c85e772cfcd3a0be7f7773b77d6ee6e12785576111f",
+          "filled_on_lighter": [
+            {
+              "trade_id": 5001182819,
+              "time": "2026-12-04T07:06:10.144Z",
+              "symbol": "USAR",
+              "side": "buy",
+              "size": "1.305",
+              "price": "7.662",
+              "usd": "9.998910"
+            }
+          ]
+        }
+      ],
+      "position_after": "no USAR position"
+    }
+  ],
+  "check_yourself": {
+    "lighter_trades_of_56922": "https://api.rh.lighter.xyz/api/v1/trades?account_index=56922&market_type=perp&sort_by=timestamp&sort_dir=desc&limit=100",
+    "same_trades_through_stockpit": "https://stockpit.pro/api/v1/accounts/56922/trades",
+    "how": "Find each lighter_tx_hash above in Lighter's list: the fill with the same tx_hash, size and price is that order. Leverage changes leave no fill.",
+    "note": "The receipts come from our server's database, copied on 9 Dec 2026. Lighter's list is the independent part."
+  }
+}

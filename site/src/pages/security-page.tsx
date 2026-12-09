@@ -4,7 +4,7 @@ import { CustomCursor } from '@/components/custom-cursor'
 import { SectionLabel } from '@/components/section-label'
 import { SplitTextReveal } from '@/components/split-text-reveal'
 import { findAccount, readKeys, type LighterKey } from '@/data/lighter-account'
-import { KEY_LOCK_PROOF_URL, PROOF, WITHDRAW_PROOF } from '@/data/key-lock-proof'
+import { AGENT_ORDERS, AGENT_ORDERS_PROOF_URL, KEY_LOCK_PROOF_URL, PROOF, WITHDRAW_PROOF } from '@/data/key-lock-proof'
 import { useAction } from '@/hooks/use-action'
 import { LIGHTER_TERMS_URL, restrictedNames } from '@/lib/lighter-restricted'
 import { SiteFooter } from '@/sections/site-footer'
@@ -124,6 +124,14 @@ export function SecurityPage() {
           <p className="setup-why">
             The balance stayed at 1.761252 USDG. Lighter's replies word for word, with times and links to check the key
             and the balance: <a className="underline underline-offset-4" href={KEY_LOCK_PROOF_URL}>{KEY_LOCK_PROOF_URL}</a>
+          </p>
+          <h3 className="sec-proof-date">3-4 Dec 2026: the agent trades on its own</h3>
+          <ProofLines rows={AGENT_ORDERS} />
+          <p className="setup-why">
+            Run on its own with a $10, 10x rule that opens when funding pays 15% a year or more. Our server sent each order
+            with the locked key and Lighter filled it. Each receipt with its Lighter tx hash, matched to the fill in
+            Lighter's own trade list:{' '}
+            <a className="underline underline-offset-4" href={AGENT_ORDERS_PROOF_URL}>{AGENT_ORDERS_PROOF_URL}</a>
           </p>
           <h3 className="sec-proof-date">1 Dec 2026: the key trades inside its lock</h3>
           <ProofLines rows={PROOF} />

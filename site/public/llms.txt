@@ -50,6 +50,10 @@ Lighter's public API, so every row can be checked without Stockpit.
 
 Example: curl /api/v1/accounts/56922/trades
 
+The agent trading on its own (Run on its own) on #56922, 3-4 Dec 2026: 6 orders it decided and sent with its locked key,
+each with its reason and Lighter tx hash, matched to the fill in Lighter's trade list:
+https://stockpit.pro/proof/agent-orders-56922-2026-12-03.json
+
 Proof that Stockpit trades on Lighter: account #56922 is Stockpit's own account, where its first real orders were sent
 through the app since 1 Dec 2026 (small test trades by the team, about $10 each). Lighter lists them itself:
 https://api.rh.lighter.xyz/api/v1/trades?account_index=56922&market_type=perp&sort_by=timestamp&sort_dir=desc&limit=100
