@@ -54,6 +54,20 @@ Proof that Stockpit trades on Lighter: account #56922 is Stockpit's own account,
 through the app since 1 Dec 2026 (small test trades by the team, about $10 each). Lighter lists them itself:
 https://api.rh.lighter.xyz/api/v1/trades?account_index=56922&market_type=perp&sort_by=timestamp&sort_dir=desc&limit=100
 
+## AI on OffRouter, with receipts you can read
+
+The AI parts run on OffRouter (https://offrouter.org), inside a hardware enclave (TEE, a sealed part of the chip the host
+cannot read). They only read market data and write text; they never hold a Lighter key or send an order.
+
+- The market note: GET https://stockpit.pro/api/agent/market-note returns the current note. When the model wrote it,
+  `note.source` is "ai" and `note.receipt` is the id of the receipt the enclave signed for that call. Read the receipt as
+  JSON at https://offrouter.org/v1/private/receipts/{receipt}: model, time, a hash for each step, `upstream.verified`
+  for the enclave check, and an ed25519 signature from the enclave's key (`key_id` dstack-kms-receipt-ed25519-v1).
+  Example from 9 Dec 2026: https://offrouter.org/v1/private/receipts/rcpt-3c551b8aaeb6f61b14a327be
+- The market agent on OffRouter Studio (id 0x3ca045a0b56e544a6a62610f210af323): its standing, judge score and every
+  run with its receipt ids, as JSON: https://offrouter.org/v1/studio/agents/0x3ca045a0b56e544a6a62610f210af323/public
+  Its page: https://offrouter.org/agents/0x3ca045a0b56e544a6a62610f210af323
+
 ## MCP server (read only)
 
 POST /mcp, Streamable HTTP, one JSON-RPC message per request, one JSON reply (no event stream, no sessions).

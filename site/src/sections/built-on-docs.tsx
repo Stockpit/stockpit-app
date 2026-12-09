@@ -71,7 +71,10 @@ export function BuiltOnDocs() {
       <p>
         Check it yourself: <Link href={OFFROUTER_AGENT_URL}>its page on OffRouter</Link> (every run with its receipts), the{' '}
         <Link href={OFFROUTER_PUBLIC_URL}>raw public read</Link> this block shows, and{' '}
-        <Link href="https://offrouter.org/proof">OffRouter's receipt check</Link>.
+        <Link href="https://offrouter.org/proof">OffRouter's receipt check</Link>. Each AI note's receipt is also JSON: take{' '}
+        <code>note.receipt</code> from <Link href="/api/agent/market-note">/api/agent/market-note</Link> and read{' '}
+        <code>offrouter.org/v1/private/receipts/&lt;receipt&gt;</code> (
+        <Link href="https://offrouter.org/v1/private/receipts/rcpt-3c551b8aaeb6f61b14a327be">example from 9 Dec 2026</Link>).
       </p>
     </>
   )

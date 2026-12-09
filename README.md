@@ -28,7 +28,8 @@ Your money stays in your own Lighter account.
 - **Rules in plain words:** `short when funding is over 15% a year, at most $50, stop at a 5% loss` is read by code,
   with no model, and you check every field before saving.
 - **Market agent:** runs on OffRouter inside a hardware enclave, reads every stock perp every four hours, is scored by a
-  private judge and receipts every model call. It only reads.
+  private judge and receipts every model call. It only reads. Its runs and receipt ids as JSON:
+  [OffRouter public read](https://offrouter.org/v1/studio/agents/0x3ca045a0b56e544a6a62610f210af323/public).
 
 **Trades on Lighter, AI on OffRouter.** Your money, your orders and the key lock live on Lighter. The AI runs on
 [OffRouter](https://offrouter.org), the private AI layer for Robinhood Chain. It never holds a key and never sends an
@@ -36,15 +37,16 @@ order. Step by step, with links to every run and its receipts: [stockpit.pro/doc
 
 **Only you can withdraw.** The agent trades with a separate Lighter API key that your wallet locks to the markets you
 pick (up to 16) and to an expiry date. Lighter itself refuses any withdrawal or transfer from that key (error `71003`).
-We tested it with a real key on mainnet on 1 Dec 2026. What the key can do, what the server holds and what happens when
+On 9 Dec 2026 a locked key tried to withdraw $1 on mainnet and Lighter refused it:
+[the raw replies](https://stockpit.pro/proof/key-lock-2026-12-09.json). What the key can do, what the server holds and what happens when
 something fails: [SECURITY.md](SECURITY.md).
 
 ## Accounts Stockpit controls
 
 | Role | Where | Account |
 | --- | --- | --- |
-| Partner attribution | Lighter Robinhood | [#56922](https://stockpit.pro/agent/56922): orders carry it with a fee of 0, so Lighter counts trades made through Stockpit |
-| Market agent wallet | Robinhood Chain (4663), on OffRouter | [`0xda2599fe2A7c89a29D345b1DdB430DB8ef2e73da`](https://robinhoodchain.blockscout.com/address/0xda2599fe2A7c89a29D345b1DdB430DB8ef2e73da): pays the agent's own runs |
+| Partner attribution and test account | Lighter Robinhood | [#56922](https://stockpit.pro/agent/56922): orders carry it with a fee of 0, so Lighter counts trades made through Stockpit. The team's own test trades through the app: [its trades](https://stockpit.pro/api/v1/accounts/56922/trades) |
+| Market agent wallet | Robinhood Chain (chain id 4663), on OffRouter | [`0xda2599fe2A7c89a29D345b1DdB430DB8ef2e73da`](https://robinhoodchain.blockscout.com/address/0xda2599fe2A7c89a29D345b1DdB430DB8ef2e73da): pays the agent's own runs |
 
 Stockpit owns no token contract and never holds user funds.
 
@@ -68,6 +70,9 @@ Stockpit owns no token contract and never holds user funds.
 - Real trades sent through Stockpit: the team's own account #56922, listed by Lighter itself
   ([Lighter's public API](https://api.rh.lighter.xyz/api/v1/trades?account_index=56922&market_type=perp&sort_by=timestamp&sort_dir=desc&limit=100)),
   or with side and role worked out: [stockpit.pro/api/v1/accounts/56922/trades](https://stockpit.pro/api/v1/accounts/56922/trades).
+- The AI note's enclave receipt as JSON: `note.receipt` from [stockpit.pro/api/agent/market-note](https://stockpit.pro/api/agent/market-note),
+  read at `offrouter.org/v1/private/receipts/<receipt>` ([example, 9 Dec 2026](https://offrouter.org/v1/private/receipts/rcpt-3c551b8aaeb6f61b14a327be)).
+- The market agent's standing and runs as JSON: [OffRouter public read](https://offrouter.org/v1/studio/agents/0x3ca045a0b56e544a6a62610f210af323/public).
 - The market agent's standing, runs and receipts, live from OffRouter: [stockpit.pro/docs](https://stockpit.pro/docs#docs-built),
   or OffRouter's own [agent page](https://offrouter.org/agents/0x3ca045a0b56e544a6a62610f210af323).
 
