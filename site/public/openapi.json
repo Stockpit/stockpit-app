@@ -231,6 +231,67 @@
           }
         }
       }
+    },
+    "/api/v1/accounts/{index}/trades": {
+      "get": {
+        "operationId": "getAccountTrades",
+        "summary": "One Lighter account's latest perp trades, newest first, with Lighter's tx hash and a link to the same read on Lighter",
+        "parameters": [
+          {
+            "name": "index",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "example": 56922
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 25
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Trades read",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccountTrades"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -519,6 +580,95 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/Position"
+            }
+          }
+        }
+      },
+      "AccountTrades": {
+        "type": "object",
+        "required": [
+          "read_at",
+          "source",
+          "lighter_url",
+          "account_index",
+          "count",
+          "more",
+          "trades"
+        ],
+        "properties": {
+          "read_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "source": {
+            "type": "string"
+          },
+          "lighter_url": {
+            "type": "string",
+            "description": "The same read straight from Lighter's public API"
+          },
+          "account_index": {
+            "type": "integer"
+          },
+          "count": {
+            "type": "integer"
+          },
+          "more": {
+            "type": "boolean",
+            "description": "The page was full, so older trades exist"
+          },
+          "trades": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "trade_id": {
+                  "type": "integer"
+                },
+                "time": {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                "symbol": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "market_id": {
+                  "type": "integer"
+                },
+                "side": {
+                  "type": "string",
+                  "enum": [
+                    "buy",
+                    "sell"
+                  ]
+                },
+                "role": {
+                  "type": "string",
+                  "enum": [
+                    "maker",
+                    "taker"
+                  ]
+                },
+                "size": {
+                  "type": "number"
+                },
+                "price": {
+                  "type": "number"
+                },
+                "usd": {
+                  "type": "number"
+                },
+                "lighter_tx_hash": {
+                  "type": "string",
+                  "description": "Lighter's transaction hash (Lighter's own chain, not a Robinhood Chain transaction)"
+                },
+                "lighter_block_height": {
+                  "type": "integer"
+                }
+              }
             }
           }
         }

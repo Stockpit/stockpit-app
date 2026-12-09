@@ -42,6 +42,18 @@ from the liquidation price, in percent).
 
 Example: curl /api/v1/accounts/56922
 
+### GET /api/v1/accounts/{index}/trades?limit=25
+
+One Lighter account's latest perp trades, newest first (limit 1 to 100): time, symbol, side (buy or sell), role (maker
+or taker), size, price, usd, lighter_tx_hash and lighter_block_height. lighter_url is the same read straight from
+Lighter's public API, so every row can be checked without Stockpit.
+
+Example: curl /api/v1/accounts/56922/trades
+
+Proof that Stockpit trades on Lighter: account #56922 is Stockpit's own account, where its first real orders were sent
+through the app since 1 Dec 2026 (small test trades by the team, about $10 each). Lighter lists them itself:
+https://api.rh.lighter.xyz/api/v1/trades?account_index=56922&market_type=perp&sort_by=timestamp&sort_dir=desc&limit=100
+
 ## MCP server (read only)
 
 POST /mcp, Streamable HTTP, one JSON-RPC message per request, one JSON reply (no event stream, no sessions).

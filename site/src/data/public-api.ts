@@ -199,3 +199,59 @@ export function accountBody(index: number, a: TradingAccount, marks: Map<number,
     positions,
   }
 }
+
+/** A trade as Lighter's public `/trades` lists it (only the fields the trades endpoint uses). */
+export type RawAccountTrade = {
+  trade_id: number
+  timestamp: number
+  market_id: number
+  market_symbol?: string
+  size: string
+  price: string
+  usd_amount: string
+  bid_account_id: number
+  ask_account_id: number
+  is_maker_ask: boolean
+  tx_hash: string
+  block_height: number
+}
+
+export const TRADES_LIMIT_MAX = 100
+
+/** Lighter's own public read of one account's trades: the independent source for every row the endpoint returns. */
+export const lighterTradesUrl = (index: number, limit: number) =>
+  `https://${API_SOURCE}/api/v1/trades?account_index=${index}&market_type=perp&sort_by=timestamp&sort_dir=desc&limit=${limit}`
+
+/**
+ * One account's latest perp trades, newest first, each from that account's side: bought or sold, and whether it was the
+ * resting order (maker) or the one that hit it (taker). `lighter_url` is the same read straight from Lighter.
+ */
+export function tradesBody(index: number, raw: RawAccountTrade[], limit: number, readAt: Date) {
+  const trades = raw
+    .filter((t) => t.bid_account_id === index || t.ask_account_id === index)
+    .map((t) => {
+      const sold = t.ask_account_id === index
+      return {
+        trade_id: t.trade_id,
+        time: iso(new Date(t.timestamp)),
+        symbol: t.market_symbol ?? null,
+        market_id: t.market_id,
+        side: sold ? 'sell' : 'buy',
+        role: sold === t.is_maker_ask ? 'maker' : 'taker',
+        size: Number(t.size),
+        price: Number(t.price),
+        usd: Number(t.usd_amount),
+        lighter_tx_hash: t.tx_hash,
+        lighter_block_height: t.block_height,
+      }
+    })
+  return {
+    read_at: iso(readAt),
+    source: API_SOURCE,
+    lighter_url: lighterTradesUrl(index, limit),
+    account_index: index,
+    count: trades.length,
+    more: raw.length === limit,
+    trades,
+  }
+}

@@ -1,5 +1,6 @@
 import { AgentPulse, BuiltOnRow, judgeText } from '@/components/offrouter-proof'
 import { OFFROUTER_AGENT_URL, OFFROUTER_PUBLIC_URL, useOffRouterAgent } from '@/data/offrouter-agent'
+import { lighterTradesUrl } from '@/data/public-api'
 
 // The top of /docs (#docs-built): which part of Stockpit runs on Lighter, which part on OffRouter, and how anyone can
 // check the OffRouter part. The full run list lives on OffRouter's own agent page, linked below.
@@ -58,6 +59,12 @@ export function BuiltOnDocs() {
       <AgentPulse agent={agent} readAt={readAt} error={error} />
       <h3 className="font-mono text-[12px] uppercase tracking-[0.08em] text-muted">On Lighter</h3>
       <MarkList items={ON_LIGHTER} />
+      <p>
+        It trades for real: Stockpit's own account #56922 has sent orders through the app since 1 Dec 2026 (small test
+        trades by the team). Lighter lists them itself: <Link href={lighterTradesUrl(56922, 100)}>its trades on Lighter's API</Link>,
+        or the same rows from ours with the side and role worked out:{' '}
+        <Link href="/api/v1/accounts/56922/trades">/api/v1/accounts/56922/trades</Link>.
+      </p>
       <h3 className="font-mono text-[12px] uppercase tracking-[0.08em] text-muted">On OffRouter</h3>
       <MarkList items={ON_OFFROUTER} />
       <MarkList items={steps} numbered />
