@@ -2,7 +2,7 @@ import { motion } from 'motion/react'
 import { FadeUp } from '@/components/fade-up'
 import { RollText } from '@/components/roll-text'
 import { SectionHeading } from '@/components/section-heading'
-import { KEY_LOCK_PROOF_URL, PROOF, TEST_ACCOUNT, WITHDRAW_PROOF } from '@/data/key-lock-proof'
+import { AGENT_ORDERS_PROOF_URL, KEY_LOCK_PROOF_URL, PROOF, TEST_ACCOUNT, WITHDRAW_PROOF } from '@/data/key-lock-proof'
 import { EASE_OUT_EXPO } from '@/lib/motion-timing'
 
 const LOCKS: [string, string][] = [
@@ -64,8 +64,11 @@ export function KeyLockSection() {
               <a className="underline underline-offset-4" href={KEY_LOCK_PROOF_URL}>
                 the withdrawal test
               </a>{' '}
-              (Lighter's replies word for word)
-              and{' '}
+              (Lighter's replies word for word),{' '}
+              <a className="underline underline-offset-4" href={AGENT_ORDERS_PROOF_URL}>
+                the agent's own orders
+              </a>{' '}
+              (6 filled on 3-4 Dec, each tx hash matched to Lighter) and{' '}
               <a className="underline underline-offset-4" href={`/api/v1/accounts/${TEST_ACCOUNT}/trades`}>
                 the trades of our own account #{TEST_ACCOUNT}
               </a>

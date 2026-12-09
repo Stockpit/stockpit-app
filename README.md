@@ -63,6 +63,8 @@ Stockpit owns no token contract and never holds user funds.
 
 ## Check it yourself
 
+- The agent trading on its own on mainnet, 3-4 Dec 2026: 6 orders with its reasons and Lighter tx hashes, each matched to
+  Lighter's fill: [stockpit.pro/proof/agent-orders-56922-2026-12-03.json](https://stockpit.pro/proof/agent-orders-56922-2026-12-03.json).
 - The agent key trying to withdraw $1 on mainnet and Lighter refusing it (71003), 9 Dec 2026:
   [stockpit.pro/proof/key-lock-2026-12-09.json](https://stockpit.pro/proof/key-lock-2026-12-09.json).
 - Any account's keys, live from Lighter: [stockpit.pro/security](https://stockpit.pro/security).
