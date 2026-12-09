@@ -58,9 +58,9 @@ export function SecurityPage() {
       <main className="wrap app-main sec-main">
         <div className="section-head">
           <SectionLabel>Security</SectionLabel>
-          <h1 className="display" aria-label="It can trade. It can't withdraw.">
+          <h1 className="display" aria-label="It can trade. Only you can withdraw.">
             <SplitTextReveal text="It can trade." onMount />
-            <SplitTextReveal text="It can't withdraw." onMount className="is-serif" unitClassName="accent-text" delay={0.18} />
+            <SplitTextReveal text="Only you can withdraw." onMount className="is-serif" unitClassName="accent-text" delay={0.18} />
           </h1>
           <p className="lead">
             The agent never holds your wallet. It holds a separate Lighter key that your wallet locked. Lighter enforces

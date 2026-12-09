@@ -59,7 +59,7 @@ export const HELP = [
   '/help : this message',
   '',
   'To link this chat, open the Stockpit app with your agent running on our server, press "Server and Telegram", then "Connect Telegram".',
-  'This bot cannot trade, stop or change your agent. Its key can trade only the markets your wallet locked, and can never withdraw or transfer.',
+  'This bot cannot trade, stop or change your agent. Its key can trade only the markets your wallet locked. Only you can withdraw or transfer, never the agent.',
 ].join('\n')
 
 export const NOT_LINKED = 'This chat is not linked to an agent yet. In the Stockpit app, press "Server and Telegram", then "Connect Telegram".'

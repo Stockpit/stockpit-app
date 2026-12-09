@@ -35,7 +35,7 @@ export function SetupWalletStep({ state, account, onAccount }: Props) {
     <SetupStep
       n={1}
       title="Connect your wallet and add USDG"
-      why="Your wallet signs every step. Stockpit never sees its key. Your USDG goes into your own Lighter account, and Stockpit cannot withdraw it."
+      why="Your wallet signs every step. Stockpit never sees its key. Your USDG goes into your own Lighter account, and only you can withdraw it."
       state={state}
     >
       {!w.address && (

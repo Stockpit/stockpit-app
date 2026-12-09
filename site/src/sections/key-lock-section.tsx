@@ -16,7 +16,7 @@ export function KeyLockSection() {
   return (
     <section id="key-lock" className="section bg-paper">
       <div className="wrap">
-        <SectionHeading label="Key lock" title="It can open and close positions." accent="It can never withdraw a cent.">
+        <SectionHeading label="Key lock" title="It can open and close positions." accent="Only you can withdraw.">
           Runs on Lighter Robinhood. Your money stays in your own account. The agent trades with a separate key that your
           wallet locks with one signature, to the markets you pick and a date it expires. The exchange refuses any
           withdrawal or transfer from that key, so not even Stockpit can move your money.

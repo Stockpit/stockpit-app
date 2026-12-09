@@ -14,7 +14,7 @@ type Props = {
 export function AddFundsPanel({ open, onClose, address, account, onAccount }: Props) {
   return (
     <SidePanel open={open} title={account && account.collateral > 0 ? 'Add USDG' : 'Deposit USDG'} onClose={onClose}>
-      <p className="setup-why">Your USDG sits in your own Lighter account. Stockpit cannot withdraw it.</p>
+      <p className="setup-why">Your USDG sits in your own Lighter account. Only you can withdraw it.</p>
       <DepositForm address={address} account={account} onAccount={onAccount} />
     </SidePanel>
   )
