@@ -1,5 +1,6 @@
 import '@rainbow-me/rainbowkit/styles.css'
 import { connectorsForWallets, lightTheme, RainbowKitProvider, useConnectModal, type Chain } from '@rainbow-me/rainbowkit'
+import type { WalletList } from '@rainbow-me/rainbowkit'
 import {
   coinbaseWallet,
   metaMaskWallet,
@@ -34,11 +35,31 @@ const robinhood = {
 // (Coinbase Smart Wallet, Safe) cannot sign them. Coinbase is asked for its classic wallet only; Safe is not offered.
 coinbaseWallet.preference = 'eoaOnly'
 
+const POPULAR: WalletList[number]['wallets'] = [metaMaskWallet, rabbyWallet, coinbaseWallet, okxWallet, phantomWallet, rainbowWallet]
+
+/** rdns of every wallet this browser announces (EIP-6963). Wallets answer the request synchronously. */
+function installedRdns(): Set<string> {
+  const found = new Set<string>()
+  const onAnnounce = (e: Event) => found.add((e as CustomEvent<{ info: { rdns: string } }>).detail.info.rdns)
+  window.addEventListener('eip6963:announceProvider', onAnnounce)
+  window.dispatchEvent(new Event('eip6963:requestProvider'))
+  window.removeEventListener('eip6963:announceProvider', onAnnounce)
+  return found
+}
+
 function makeConfig(projectId: string) {
-  const connectors = connectorsForWallets(
-    [{ groupName: 'Popular', wallets: [metaMaskWallet, rabbyWallet, coinbaseWallet, okxWallet, phantomWallet, rainbowWallet, walletConnectWallet] }],
-    { appName: 'Stockpit', projectId, appUrl: 'https://stockpit.pro', appIcon: 'https://stockpit.pro/media/favicon.png' },
-  )
+  const params = { appName: 'Stockpit', projectId, appUrl: 'https://stockpit.pro', appIcon: 'https://stockpit.pro/media/favicon.png' }
+  // An installed wallet must come from its own EIP-6963 announcement, which wagmi turns into a connector bound to that
+  // exact provider and RainbowKit lists under "Installed". Listing RainbowKit's connector for it as well makes wagmi drop
+  // the announcement (same rdns), and that connector finds the wallet through window.ethereum, which another wallet may
+  // claim: Bitget Wallet sets isMetaMask, so a MetaMask button could open Bitget. Popular keeps only the wallets this
+  // browser does not have, with their install links, deep links and QR codes.
+  const installed = installedRdns()
+  const notInstalled = POPULAR.filter((wallet) => {
+    const rdns = wallet(params).rdns
+    return !rdns || !installed.has(rdns)
+  })
+  const connectors = connectorsForWallets([{ groupName: 'Popular', wallets: [...notInstalled, walletConnectWallet] }], params)
   return createConfig({ connectors, chains: [robinhood], transports: { [robinhood.id]: http(ROBINHOOD_CHAIN.rpc) }, ssr: false })
 }
 
