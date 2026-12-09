@@ -8,7 +8,8 @@ import { activateAgentKey, createAuthToken } from '@/lib/lighter-signer'
 import { personalSignSigner, readWalletLoginMessage, WALLET_LOGIN_MAX_AGE_MS } from '@/lib/wallet-proof'
 import { courierSend, type CourierEnv } from './courier'
 import { KeyCheckError, readKeyLock, type KeyLock } from './lighter-key-check'
-import { makeNote, NOTE_EVERY_MIN, NOTE_MODEL, type AskModel } from './market-note'
+import { makeNote, NOTE_EVERY_MIN } from './market-note'
+import { askOffRouter, noModel } from './offrouter'
 import { openSeed, sealSeed } from './seal'
 import { bootSigner } from './signer-boot'
 import { outageStep, pushBack, pushDown } from './outage'
@@ -20,7 +21,6 @@ import {
   getNote,
   linkChat,
   lockIfChanged,
-  neuronsOn,
   noteIfChanged,
   outageIfChanged,
   putAgent,
@@ -35,6 +35,7 @@ import {
   takeLinkCode,
   toPublicView,
   toView,
+  usdOn,
   wasRemoved,
   type AgentRow,
 } from './store'
@@ -47,9 +48,9 @@ import { HELP, LINK_TTL_MS, linkUrl, marketsText, newLinkCode, NOT_LINKED, parse
 
 type Env = CourierEnv & {
   DB: D1Database
-  /** Workers AI, for the shared market note only. */
-  AI: Ai
   AGENT_SEAL_KEY: string
+  /** OffRouter prepaid key, for the shared market note only. Without it, code writes every note and nothing is spent. */
+  OFFROUTER_KEY?: string
   /** @stockpitai_bot. Without both, the bot is off: no webhook, no messages, everything else works. */
   TELEGRAM_BOT_TOKEN?: string
   TELEGRAM_WEBHOOK_SECRET?: string
@@ -296,31 +297,29 @@ async function telegramWebhook(req: Request, env: Env): Promise<Response> {
  */
 async function marketNote(env: Env): Promise<Response> {
   const n = await getNote(env.DB)
-  const note = n && { text: n.text, source: n.source, paused: n.paused === 1, facts: JSON.parse(n.facts) as string[], readAt: n.read_at, madeAt: n.made_at }
+  const note = n && {
+    text: n.text,
+    source: n.source,
+    paused: n.paused === 1,
+    facts: JSON.parse(n.facts) as string[],
+    readAt: n.read_at,
+    madeAt: n.made_at,
+    receipt: n.receipt,
+  }
   return Response.json({ note }, { headers: { 'cache-control': 'public, max-age=60' } })
 }
 
-/** Workers AI, asked once per note: thinking off (it spent all 1,500 tokens thinking on 3 Dec) and a short answer. */
-const askWorkersAi =
-  (ai: Ai): AskModel =>
-  async (messages) => {
-    const out = (await ai.run(NOTE_MODEL as Parameters<Ai['run']>[0], { messages, max_tokens: 200, chat_template_kwargs: { enable_thinking: false } } as never)) as {
-      choices?: { message?: { content?: string | null } }[]
-      response?: string
-      usage?: { neurons?: number }
-    }
-    return { text: out.choices?.[0]?.message?.content ?? out.response ?? null, neurons: out.usage?.neurons ?? null }
-  }
-
-/** Every 15 minutes: read every stock perp, write the shared note, book its neurons. Never throws into the agent ticks. */
+/** Every 15 minutes: read every stock perp, write the shared note, book its dollars. Never throws into the agent ticks. */
 async function writeMarketNote(env: Env, now: number) {
   try {
     const day = new Date(now).toISOString().slice(0, 10)
-    const [{ markets, readAt }, prevRow, used] = await Promise.all([readStockMarkets(), getNote(env.DB), neuronsOn(env.DB, day)])
+    const [{ markets, readAt }, prevRow, used] = await Promise.all([readStockMarkets(), getNote(env.DB), usdOn(env.DB, day)])
     const prev = prevRow && { snapshot: JSON.parse(prevRow.snapshot) as Record<string, number>, readAt: prevRow.read_at }
-    const n = await makeNote(markets, readAt.getTime(), prev, used, askWorkersAi(env.AI))
-    await putNote(env.DB, { text: n.text, source: n.source, paused: n.paused ? 1 : 0, facts: JSON.stringify(n.facts), snapshot: JSON.stringify(n.snapshot), read_at: n.readAt }, n.neurons, day, Date.now())
-    console.log(JSON.stringify({ note: n.source, paused: n.paused, neurons: n.neurons, usedToday: used + n.neurons }))
+    const ask = env.OFFROUTER_KEY ? askOffRouter(env.OFFROUTER_KEY) : noModel
+    const n = await makeNote(markets, readAt.getTime(), prev, used, ask)
+    const row = { text: n.text, source: n.source, paused: n.paused ? 1 : 0, facts: JSON.stringify(n.facts), snapshot: JSON.stringify(n.snapshot), read_at: n.readAt, receipt: n.receipt }
+    await putNote(env.DB, row, n.usd, day, Date.now())
+    console.log(JSON.stringify({ note: n.source, paused: n.paused, usd: n.usd, usedToday: used + n.usd, receipt: n.receipt }))
   } catch (e) {
     console.log(JSON.stringify({ note: 'failed', error: e instanceof Error ? e.message : String(e) }))
   }

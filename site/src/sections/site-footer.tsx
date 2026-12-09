@@ -1,5 +1,6 @@
 import { motion } from 'motion/react'
 import { BrandMark } from '@/components/brand-mark'
+import { BuiltOnRow } from '@/components/offrouter-proof'
 import { MagneticLink } from '@/components/magnetic-link'
 import { RollText } from '@/components/roll-text'
 import { SectionLabel } from '@/components/section-label'
@@ -37,6 +38,7 @@ export function SiteFooter({ home = true }: { home?: boolean }) {
               Market data is read live from Lighter Robinhood mainnet. Perps can be liquidated and you can lose your margin.
               Nothing here is investment advice.
             </p>
+            <BuiltOnRow size="sm" />
           </div>
           <nav aria-label="Sections" className="grid content-start gap-2">
             <SectionLabel>Site</SectionLabel>

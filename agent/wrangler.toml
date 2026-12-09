@@ -8,6 +8,8 @@
 #   npx wrangler secret put COURIER_SECRET                 (same value as the courier's COURIER_SECRET in Supabase)
 #   npx wrangler secret put TELEGRAM_BOT_TOKEN             (@stockpitai_bot, from BotFather; without it the bot is off)
 #   npx wrangler secret put TELEGRAM_WEBHOOK_SECRET        (random; the same value goes to setWebhook's secret_token)
+#   npx wrangler secret put OFFROUTER_KEY                  (OffRouter prepaid key off_sk_..., for the market note; without it
+#                                                           code writes every note; capped in src/market-note.ts at $0.05 a day)
 # After deploy, point Telegram at the Worker: setWebhook url=https://<agent host>/telegram secret_token=<same secret>
 name = "stockpit-agent"
 main = "src/index.ts"
@@ -34,8 +36,3 @@ migrations_dir = "migrations"
 type = "CompiledWasm"
 globs = ["**/*.wasm"]
 fallthrough = false
-
-# Workers AI for the shared market note (src/market-note.ts). Capped in code at 1,500 neurons a day, since Cloudflare's
-# Workers spend limit does not cover Workers AI.
-[ai]
-binding = "AI"
