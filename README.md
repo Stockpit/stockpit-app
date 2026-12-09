@@ -7,7 +7,6 @@
   <a href="https://stockpit.pro/app">App</a> ·
   <a href="https://stockpit.pro/docs">Docs</a> ·
   <a href="https://stockpit.pro/security">Security</a> ·
-  <a href="https://stockpit.pro/offrouter">OffRouter</a> ·
   <a href="https://x.com/stockpithq">X</a>
 </p>
 
@@ -33,7 +32,7 @@ Your money stays in your own Lighter account.
 
 **Trades on Lighter, AI on OffRouter.** Your money, your orders and the key lock live on Lighter. The AI runs on
 [OffRouter](https://offrouter.org), the private AI layer for Robinhood Chain. It never holds a key and never sends an
-order. Step by step, with every run and its receipts: [stockpit.pro/offrouter](https://stockpit.pro/offrouter).
+order. Step by step, with links to every run and its receipts: [stockpit.pro/docs](https://stockpit.pro/docs#docs-built).
 
 **Only you can withdraw.** The agent trades with a separate Lighter API key that your wallet locks to the markets you
 pick (up to 16) and to an expiry date. Lighter itself refuses any withdrawal or transfer from that key (error `71003`).
@@ -64,7 +63,7 @@ Stockpit owns no token contract and never holds user funds.
 
 - Any account's keys, live from Lighter: [stockpit.pro/security](https://stockpit.pro/security).
 - Any account as anyone can read it (equity, positions, distance to liquidation): `stockpit.pro/agent/<account>`.
-- The market agent's standing, runs and receipts, live from OffRouter: [stockpit.pro/offrouter](https://stockpit.pro/offrouter),
+- The market agent's standing, runs and receipts, live from OffRouter: [stockpit.pro/docs](https://stockpit.pro/docs#docs-built),
   or OffRouter's own [agent page](https://offrouter.org/agents/0x3ca045a0b56e544a6a62610f210af323).
 
 ## Status
