@@ -10,7 +10,6 @@ import { ApiPage } from '@/pages/api-page'
 import { DocsPage } from '@/pages/docs-page'
 import { AppPage } from '@/pages/app-page'
 import { MarketsPage } from '@/pages/markets-page'
-import { OffRouterPage } from '@/pages/offrouter-page'
 import { SecurityPage } from '@/pages/security-page'
 import { StatsPage } from '@/pages/stats-page'
 
@@ -23,7 +22,11 @@ function page() {
   if (path === '/api') return <ApiPage />
   if (path === '/docs') return <DocsPage />
   if (path === '/stats') return <StatsPage />
-  if (path === '/offrouter') return <OffRouterPage />
+  // The old OffRouter page now lives at the top of /docs; links already shared still land there.
+  if (path === '/offrouter') {
+    window.location.replace('/docs#docs-built')
+    return null
+  }
   const agent = /^\/agent\/(\d+)$/.exec(path)
   if (agent) return <AgentPage account={Number(agent[1])} />
   return <HomePage />

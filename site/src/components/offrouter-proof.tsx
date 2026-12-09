@@ -3,7 +3,7 @@ import { OFFROUTER_AGENT_URL, pulse, runLine, type AgentRun, type OffRouterAgent
 import { clock, dayDate, dayTime } from '@/lib/us-time'
 
 // What the site shows of Stockpit's market agent on OffRouter: the two layers it is built on, its live standing, and
-// its runs with the receipts the enclave signed. Shared by the home section, /offrouter and the footer.
+// its runs with the receipts the enclave signed. Shared by the home section, the top of /docs and the footer.
 
 /** Trades on Lighter, AI on OffRouter: both official marks, each linking to where it can be checked. */
 export function BuiltOnRow({ size = 'md' }: { size?: 'sm' | 'md' }) {

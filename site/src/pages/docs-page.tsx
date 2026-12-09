@@ -1,14 +1,15 @@
 import { MotionConfig } from 'motion/react'
-import type { ReactNode } from 'react'
+import { useEffect, type ReactNode } from 'react'
 import { AgentConnectTabs, WorksWith } from '@/components/agent-connect-tabs'
 import { CustomCursor } from '@/components/custom-cursor'
 import { SectionLabel } from '@/components/section-label'
 import { SplitTextReveal } from '@/components/split-text-reveal'
 import { MCP_URL, METHODS, REPO, REPO_URL, SITE_URL, TOOLS } from '@/data/agent-connect'
+import { BuiltOnDocs } from '@/sections/built-on-docs'
 import { SiteFooter } from '@/sections/site-footer'
 import { SiteHeader } from '@/sections/site-header'
 
-// /docs: how to point your own AI agent at Stockpit (MCP, skill, HTTP), what the numbers mean, and where trading
+// /docs: how Stockpit is built (Lighter and OffRouter, at the top; /offrouter lands there), how to point your own AI agent at Stockpit (MCP, skill, HTTP), what the numbers mean, and where trading
 // happens. Commands come from data/agent-connect.ts, the same list the landing page shows.
 
 const C = ({ children }: { children: ReactNode }) => <code className="font-mono text-[0.92em]">{children}</code>
@@ -24,7 +25,7 @@ const Code = ({ children }: { children: string }) => (
 function Block({ id, title, children }: { id: string; title: string; children: ReactNode }) {
   return (
     <section className="sec-block" aria-labelledby={id}>
-      <h2 id={id} className="setup-title">
+      <h2 id={id} className="setup-title docs-anchor">
         {title}
       </h2>
       <div className="grid max-w-[72ch] gap-4 text-[16px] leading-relaxed">{children}</div>
@@ -33,6 +34,7 @@ function Block({ id, title, children }: { id: string; title: string; children: R
 }
 
 const ON_THIS_PAGE: [string, string][] = [
+  ['docs-built', 'How Stockpit is built'],
   ['docs-connect', 'Connect your agent'],
   ['docs-tools', 'Tools'],
   ['docs-http', 'HTTP API'],
@@ -42,6 +44,14 @@ const ON_THIS_PAGE: [string, string][] = [
 ]
 
 export function DocsPage() {
+  // The page is drawn after the browser has looked for the #anchor, so a link from outside (or /offrouter) would stay at
+  // the top. Jump to it once the sections exist.
+  useEffect(() => {
+    const id = decodeURIComponent(window.location.hash.slice(1))
+    // After the web fonts load, since they change the height of everything above the anchor.
+    if (id) void document.fonts.ready.then(() => document.getElementById(id)?.scrollIntoView())
+  }, [])
+
   return (
     <MotionConfig reducedMotion="user">
       <CustomCursor />
@@ -66,6 +76,10 @@ export function DocsPage() {
             </a>
           ))}
         </nav>
+
+        <Block id="docs-built" title="How Stockpit is built">
+          <BuiltOnDocs />
+        </Block>
 
         <Block id="docs-connect" title="Connect your agent">
           <p>

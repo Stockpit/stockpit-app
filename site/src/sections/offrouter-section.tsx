@@ -54,7 +54,7 @@ export function OffRouterSection() {
         </div>
 
         <div className="mt-10 flex flex-wrap items-center gap-6">
-          <a href="/offrouter" className="pill-btn">
+          <a href="/docs#docs-built" className="pill-btn">
             How it works, step by step →
           </a>
           <a href={OFFROUTER_AGENT_URL} className="underline underline-offset-4" target="_blank" rel="noopener noreferrer">
