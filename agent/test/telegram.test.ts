@@ -22,7 +22,7 @@ test('commands, with the bot name groups append and a link code on /start', () =
 
 test('help says what the bot cannot do', () => {
   assert.match(HELP, /cannot trade, stop or change your agent/)
-  assert.match(HELP, /never withdraw or transfer/)
+  assert.match(HELP, /Only you can withdraw or transfer/)
   assert.ok(!/—/.test(HELP))
 })
 

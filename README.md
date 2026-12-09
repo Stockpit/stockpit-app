@@ -35,7 +35,7 @@ Your money stays in your own Lighter account.
 [OffRouter](https://offrouter.org), the private AI layer for Robinhood Chain. It never holds a key and never sends an
 order. Step by step, with every run and its receipts: [stockpit.pro/offrouter](https://stockpit.pro/offrouter).
 
-**The key cannot withdraw.** The agent trades with a separate Lighter API key that your wallet locks to the markets you
+**Only you can withdraw.** The agent trades with a separate Lighter API key that your wallet locks to the markets you
 pick (up to 16) and to an expiry date. Lighter itself refuses any withdrawal or transfer from that key (error `71003`).
 We tested it with a real key on mainnet on 1 Dec 2026. What the key can do, what the server holds and what happens when
 something fails: [SECURITY.md](SECURITY.md).

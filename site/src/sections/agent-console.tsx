@@ -671,7 +671,7 @@ function AgentLive({
           text: !known
             ? serverWait
             : onServer
-              ? 'Run on its own: our server sends orders every minute, also with every page closed. It still cannot withdraw.'
+              ? 'Run on its own: our server sends orders every minute, also with every page closed. Only you can withdraw, not the agent.'
               : 'Ask first: runs only while a Stockpit page is open (behind other tabs is fine). Nothing is sent until you approve.',
           actions: known ? [{ label: 'Change', onClick: () => setOpen({ kind: 'mode' }) }] : [],
         }}

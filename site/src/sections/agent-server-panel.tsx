@@ -70,7 +70,7 @@ export function AgentModePanel({ agentKey, agent, markets, ruleProblem, skipsLin
       <h3 className="setup-legend">{onServer ? 'Now: Run on its own' : 'Now: Ask first'}</h3>
       <p className="setup-why">
         {onServer
-          ? 'Our server reads Lighter every minute and sends orders on your rule without asking, also with every page closed. The key still cannot withdraw or transfer.'
+          ? 'Our server reads Lighter every minute and sends orders on your rule without asking, also with every page closed. Only you can withdraw or transfer, not the agent.'
           : 'An open Stockpit page proposes orders and sends each one only after you approve it. Close every page and nothing trades.'}{' '}
         Our server keeps a sealed copy of the agent key in both modes, so every browser your wallet signs in to shows this same agent. Key expires{' '}
         {day(agent.validUntil)}.
@@ -87,7 +87,7 @@ export function AgentModePanel({ agentKey, agent, markets, ruleProblem, skipsLin
           <h3 className="setup-legend">Run on its own instead</h3>
           <p className="setup-why">
             Our server would send orders without asking. If our server were broken into, someone could make bad trades in {markets} until{' '}
-            {day(agent.validUntil)}, when the key expires. It still cannot withdraw or transfer.
+            {day(agent.validUntil)}, when the key expires. Only you can withdraw or transfer, not the agent.
           </p>
           {ruleProblem && <p className="setup-error">Fix the rule first (Edit rule): {ruleProblem}</p>}
           {!ruleProblem && skipsLine && <p className="setup-small">The server skips {skipsLine} and uses the next best market.</p>}
