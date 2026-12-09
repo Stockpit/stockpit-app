@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { SetupStep, StepNote, type StepState } from '@/components/setup-step'
 import type { LighterAccount } from '@/data/lighter-account'
 import { useAction } from '@/hooks/use-action'
-import { connect, disconnect, switchToRobinhood, useWallet, walletRequest } from '@/lib/browser-wallet'
+import { connect, disconnect, openWalletPicker, pickerReady, switchToRobinhood, useWallet, walletRequest } from '@/lib/browser-wallet'
 import { encBalanceOf, shortAddress, USDG, usdgFromUnits } from '@/lib/lighter-chain'
 import { DepositForm } from '@/sections/deposit-form'
 
@@ -40,7 +40,14 @@ export function SetupWalletStep({ state, account, onAccount }: Props) {
     >
       {!w.address && (
         <>
-          {w.wallets.length === 0 ? (
+          {pickerReady ? (
+            <div className="setup-row">
+              <button type="button" className="setup-btn" onClick={() => void openWalletPicker()}>
+                Connect wallet
+              </button>
+              <span className="setup-small">A browser wallet, or a phone wallet by QR code.</span>
+            </div>
+          ) : w.wallets.length === 0 ? (
             <p className="setup-why">No browser wallet found. Install one (MetaMask, Rabby or Coinbase Wallet), then reload this page.</p>
           ) : (
             <div className="setup-row">

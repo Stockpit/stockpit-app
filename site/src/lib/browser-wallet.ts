@@ -5,7 +5,7 @@ import { ROBINHOOD_CHAIN } from '@/lib/lighter-chain'
 // Coinbase...) and window.ethereum as a fallback. Stockpit never sees the wallet key: it asks the wallet for the
 // address and asks the user to approve every transaction and signature there.
 
-type Eip1193 = {
+export type Eip1193 = {
   request(args: { method: string; params?: unknown[] }): Promise<unknown>
   on?(event: string, fn: (v: unknown) => void): void
   removeListener?(event: string, fn: (v: unknown) => void): void
@@ -38,10 +38,42 @@ const lastRdns = () => {
   }
 }
 
+// The Connect modal (src/lib/wallet-picker.tsx: RainbowKit, phone wallets through WalletConnect) needs a WalletConnect
+// project id. It is public by design (every page that opens the modal sends it), and Reown only answers it for the
+// origins on the project's allowlist: stockpit.pro, www.stockpit.pro and the local dev server. VITE_WALLETCONNECT_PROJECT_ID
+// overrides it; an empty override keeps the plain buttons below, one per wallet this browser announces.
+const STOCKPIT_WALLETCONNECT_PROJECT_ID = '90a3ab838a6f73f1ec115d5ff7761179'
+const WALLETCONNECT_PROJECT_ID = (import.meta.env.VITE_WALLETCONNECT_PROJECT_ID as string | undefined) ?? STOCKPIT_WALLETCONNECT_PROJECT_ID
+export const pickerReady = Boolean(WALLETCONNECT_PROJECT_ID)
+/** rdns of wallets connected through the picker, so a reload knows to bring the picker back to reconnect them. */
+export const PICKER_PREFIX = 'picker:'
+let pickerDisconnect: (() => void) | null = null
+export const setPickerDisconnect = (f: () => void) => {
+  pickerDisconnect = f
+}
+
+/** Opens the Connect modal (loads it the first time). */
+export async function openWalletPicker() {
+  if (!WALLETCONNECT_PROJECT_ID) throw new Error('The wallet picker is not set up.')
+  set({ error: undefined })
+  try {
+    await (await import('@/lib/wallet-picker')).open(WALLETCONNECT_PROJECT_ID)
+  } catch (e) {
+    set({ error: walletError(e) })
+  }
+}
+
+/** A wallet the picker connected: from here on it is used like any other through walletRequest(). */
+export const adopt = (w: FoundWallet) => attach(w, false)
+
 let started = false
 function start() {
   if (started || typeof window === 'undefined') return
   started = true
+  if (WALLETCONNECT_PROJECT_ID && lastRdns()?.startsWith(PICKER_PREFIX)) {
+    const id = WALLETCONNECT_PROJECT_ID
+    void import('@/lib/wallet-picker').then((m) => m.mount(id)).catch(() => remember(undefined))
+  }
   window.addEventListener('eip6963:announceProvider', (e) => {
     const { info, provider } = (e as CustomEvent<FoundWallet>).detail
     if (state.wallets.some((w) => w.info.uuid === info.uuid)) return
@@ -89,6 +121,7 @@ export const connect = (w: FoundWallet) => attach(w, true)
 export function disconnect() {
   state.current?.provider.removeListener?.('accountsChanged', onAccounts)
   state.current?.provider.removeListener?.('chainChanged', onChain)
+  if (state.current?.info.rdns.startsWith(PICKER_PREFIX)) pickerDisconnect?.()
   remember(undefined)
   set({ current: undefined, address: undefined, chainId: undefined })
 }
