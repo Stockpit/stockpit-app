@@ -23,7 +23,10 @@ import {
   dayStart,
   getAgent,
   getNote,
+  isMuted,
   linkChat,
+  muteChat,
+  unmuteChat,
   lockIfChanged,
   noteIfChanged,
   outageIfChanged,
@@ -43,7 +46,7 @@ import {
   wasRemoved,
   type AgentRow,
 } from './store'
-import { HELP, LINK_TTL_MS, linkUrl, marketsText, newLinkCode, NOT_LINKED, parseCommand, pushReceipt, pushStopped, receiptsText, statusText } from './telegram'
+import { HELP, LINK_TTL_MS, linkUrl, marketsText, newLinkCode, NOT_LINKED, parseCommand, pushReceipt, pushStopped, receiptsText, RESUMED, statusText, STOPPED } from './telegram'
 
 // The agent server (owner, 4 Dec 2026: the agent belongs to the Lighter account, not to a browser). /api/agent/* keeps
 // each account's sealed key, rule, limits, mode, status and receipts, so every browser the wallet signs in to shows the
@@ -239,10 +242,11 @@ async function authorized(b: Body, env: Env): Promise<{ row: AgentRow; lock: Key
 
 const telegramOn = (env: Env) => Boolean(env.TELEGRAM_BOT_TOKEN && env.TELEGRAM_WEBHOOK_SECRET)
 
-/** Sends one message to a linked chat. Never throws: a Telegram failure must not stop or retry a trade. */
+/** Sends one message to a linked chat, unless it sent /stop. Never throws: a Telegram failure must not stop or retry a trade. */
 async function tell(env: Env, chatId: string | null, text: string) {
   if (!chatId || !telegramOn(env)) return
   try {
+    if (await isMuted(env.DB, chatId)) return
     const r = await fetch(`https://api.telegram.org/bot${env.TELEGRAM_BOT_TOKEN}/sendMessage`, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
@@ -263,7 +267,16 @@ async function answer(env: Env, chatId: string, text: string): Promise<string> {
     if (account === null) return 'This link has expired or was already used. Make a new one in the app: Manage, then Connect Telegram.'
     if (!(await getAgent(env.DB, account))) return 'That agent is no longer on the server, so there is nothing to follow.'
     await linkChat(env.DB, account, chatId)
+    await unmuteChat(env.DB, chatId)
     return `Linked to the agent for Lighter account #${account}. You will get a message whenever it sends orders or stops.\n\nSend /status to see it now.`
+  }
+  if (c.cmd === 'stop') {
+    await muteChat(env.DB, chatId, Date.now())
+    return STOPPED
+  }
+  if (c.cmd === 'resume') {
+    await unmuteChat(env.DB, chatId)
+    return RESUMED
   }
   if (c.cmd === 'markets') {
     const { markets, readAt } = await readStockMarkets()
@@ -284,7 +297,7 @@ async function answer(env: Env, chatId: string, text: string): Promise<string> {
     await removeAlert(env.DB, chatId, c.symbol)
     return `No more ${c.symbol} alert. /alerts lists the rest.`
   }
-  if (c.cmd === 'unknown') return 'I only know /status, /receipts, /markets, /alert, /alerts, /unalert and /help.'
+  if (c.cmd === 'unknown') return 'I only know /status, /receipts, /markets, /alert, /alerts, /unalert, /stop, /resume and /help.'
   const row = await agentByChat(env.DB, chatId)
   if (!row) return NOT_LINKED
   if (c.cmd === 'receipts') return receiptsText(await recentReceipts(env.DB, row.account, 5))

@@ -4,7 +4,7 @@ import { test } from 'node:test'
 import type { StockMarket } from '../../site/src/data/lighter-markets.ts'
 import type { TradingAccount } from '../../site/src/data/lighter-trading.ts'
 import type { Receipt, ServerAgent } from '../../site/src/lib/agent-run.ts'
-import { HELP, isLinkCode, linkUrl, marketsText, newLinkCode, parseCommand, pushStopped, receiptsText, statusText } from '../src/telegram.ts'
+import { HELP, isLinkCode, linkUrl, marketsText, newLinkCode, parseCommand, pushStopped, receiptsText, RESUMED, statusText, STOPPED } from '../src/telegram.ts'
 
 test('commands, with the bot name groups append and a link code on /start', () => {
   const code = newLinkCode()
@@ -84,4 +84,15 @@ test('markets: top five by size of funding either way, no data kept out', () => 
   ])
   assert.match(text, /A reading, not advice\.$/)
   assert.equal(marketsText([m('D', null)], at), 'No funding from Lighter yet.')
+})
+
+test('/stop and /resume only switch the chat\'s messages, and say the agent keeps running', () => {
+  assert.deepEqual(parseCommand('/stop'), { cmd: 'stop' })
+  assert.deepEqual(parseCommand('/STOP@stockpitai_bot'), { cmd: 'stop' })
+  assert.deepEqual(parseCommand('/resume'), { cmd: 'resume' })
+  assert.ok(HELP.includes('/stop') && HELP.includes('/resume'))
+  assert.match(STOPPED, /not stopped/)
+  assert.match(STOPPED, /\/resume/)
+  assert.match(RESUMED, /on again/)
+  for (const t of [STOPPED, RESUMED]) assert.ok(!t.includes('\u2014'), 'no em dash')
 })

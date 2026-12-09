@@ -2,7 +2,7 @@
 // Runs the real migrations on an in-memory SQLite (node:sqlite) behind a small stand-in for the D1 calls store.ts uses.
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { agentByChat, getAgent, linkChat, outageIfChanged, putAgent, putLinkCode, removeAgent, takeLinkCode } from '../src/store.ts'
+import { agentByChat, getAgent, isMuted, linkChat, muteChat, outageIfChanged, putAgent, putLinkCode, removeAgent, takeLinkCode, unmuteChat } from '../src/store.ts'
 import { memoryD1 } from './memory-d1.ts'
 
 const agent = (account: number) => ({
@@ -102,4 +102,15 @@ test('outage state: written only when it changes, and cleared by a new hand-over
   const again = (await getAgent(db, 1000))!
   assert.equal(again.failing_since, null, 'a fresh hand-over starts with no outage')
   assert.equal(again.failing_told, 0)
+})
+
+test('/stop mutes one chat only, twice is the same as once, /resume clears it', async () => {
+  const db = memoryD1()
+  assert.equal(await isMuted(db, ALICE), false)
+  await muteChat(db, ALICE, NOW)
+  await muteChat(db, ALICE, NOW + 1)
+  assert.equal(await isMuted(db, ALICE), true)
+  assert.equal(await isMuted(db, BOB), false, 'another chat still gets messages')
+  await unmuteChat(db, ALICE)
+  assert.equal(await isMuted(db, ALICE), false)
 })

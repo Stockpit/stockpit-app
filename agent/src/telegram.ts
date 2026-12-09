@@ -17,6 +17,8 @@ export type Command =
   | { cmd: 'receipts' }
   | { cmd: 'markets' }
   | { cmd: 'help' }
+  | { cmd: 'stop' }
+  | { cmd: 'resume' }
   | { cmd: 'alert'; args: string[] }
   | { cmd: 'alerts' }
   | { cmd: 'unalert'; symbol?: string }
@@ -41,6 +43,8 @@ export function parseCommand(text: string): Command {
   if (cmd === '/receipts') return { cmd: 'receipts' }
   if (cmd === '/markets') return { cmd: 'markets' }
   if (cmd === '/help') return { cmd: 'help' }
+  if (cmd === '/stop') return { cmd: 'stop' }
+  if (cmd === '/resume') return { cmd: 'resume' }
   if (cmd === '/alert') return { cmd: 'alert', args: [arg, ...rest].filter((s): s is string => Boolean(s)) }
   if (cmd === '/alerts') return { cmd: 'alerts' }
   if (cmd === '/unalert') return arg ? { cmd: 'unalert', symbol: arg.toUpperCase() } : { cmd: 'unalert' }
@@ -56,11 +60,18 @@ export const HELP = [
   '/alert NVDA 20 : tell me when NVDA funding reaches 20% a year (free, up to 3)',
   '/alerts : my funding alerts',
   '/unalert NVDA : remove one',
+  '/stop : no more messages from me (your agent keeps running)',
+  '/resume : messages again',
   '/help : this message',
   '',
   'To link this chat, open the Stockpit app with your agent running on our server, press "Server and Telegram", then "Connect Telegram".',
   'This bot cannot trade, stop or change your agent. Its key can trade only the markets your wallet locked. Only you can withdraw or transfer, never the agent.',
 ].join('\n')
+
+export const STOPPED =
+  'Messages off. I will not write to this chat on my own: no orders, stops, server news or funding alerts. Your agent is not stopped: it keeps running as before. To stop it, use the Stop button in the app. Send /resume to get messages again.'
+
+export const RESUMED = 'Messages on again. You will hear from me when your agent sends orders or stops, and when a funding alert fires.'
 
 export const NOT_LINKED = 'This chat is not linked to an agent yet. In the Stockpit app, press "Server and Telegram", then "Connect Telegram".'
 
