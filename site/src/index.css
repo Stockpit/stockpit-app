@@ -818,3 +818,20 @@ fieldset.setup-row:disabled { opacity: 0.6; }
 .agent-pulse-dot.is-on { background: var(--color-accent-deep); }
 .agent-run-receipts { margin-top: 6px; color: var(--color-muted); }
 .agent-run-receipts a { margin-right: 10px; color: var(--color-ink); text-decoration: underline; text-underline-offset: 3px; }
+
+/* Docs "On this page" menu (docs-side-menu.tsx): a swipeable row on phones, a column that stays in view on wide screens. */
+.docs-layout { display: grid; gap: 32px; }
+.docs-body { display: grid; min-width: 0; }
+.docs-side { display: flex; gap: 20px; overflow-x: auto; padding-bottom: 10px; font-size: 15px; }
+.docs-side-title { display: none; }
+.docs-side a { white-space: nowrap; color: var(--color-muted); transition: color 150ms ease, border-color 150ms ease; }
+.docs-side a:hover { color: var(--color-ink); }
+.docs-side a.is-on { color: var(--color-ink); font-weight: 600; }
+.docs-side a:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 3px; }
+@media (min-width: 1024px) {
+  .docs-layout { grid-template-columns: 220px minmax(0, 1fr); gap: 56px; align-items: start; }
+  .docs-side { position: sticky; top: 104px; flex-direction: column; gap: 10px; overflow: visible; padding-bottom: 0; }
+  .docs-side-title { display: block; margin-bottom: 6px; font-family: var(--font-mono); font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--color-muted); }
+  .docs-side a { padding-left: 12px; border-left: 2px solid var(--color-line); }
+  .docs-side a.is-on { border-left-color: var(--color-accent); }
+}
