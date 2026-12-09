@@ -2,7 +2,7 @@ import { motion } from 'motion/react'
 import { AgentPulse, AgentRuns, BuiltOnRow, judgeText } from '@/components/offrouter-proof'
 import { RollText } from '@/components/roll-text'
 import { SectionHeading } from '@/components/section-heading'
-import { OFFROUTER_AGENT_URL, useOffRouterAgent } from '@/data/offrouter-agent'
+import { OFFROUTER_AGENT_URL, OFFROUTER_PUBLIC_URL, useOffRouterAgent } from '@/data/offrouter-agent'
 import { EASE_OUT_EXPO } from '@/lib/motion-timing'
 
 // Stockpit is built on Lighter: money and orders live there. Its AI runs on OffRouter, sealed in an enclave, judged and
@@ -59,6 +59,9 @@ export function OffRouterSection() {
           </a>
           <a href={OFFROUTER_AGENT_URL} className="underline underline-offset-4" target="_blank" rel="noopener noreferrer">
             Its page on OffRouter ↗
+          </a>
+          <a href={OFFROUTER_PUBLIC_URL} className="underline underline-offset-4" target="_blank" rel="noopener noreferrer">
+            Its runs and score as data ↗
           </a>
         </div>
       </div>

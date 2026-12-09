@@ -2,7 +2,7 @@ import { motion } from 'motion/react'
 import { FadeUp } from '@/components/fade-up'
 import { RollText } from '@/components/roll-text'
 import { SectionHeading } from '@/components/section-heading'
-import { PROOF, WITHDRAW_PROOF } from '@/data/key-lock-proof'
+import { KEY_LOCK_PROOF_URL, PROOF, TEST_ACCOUNT, WITHDRAW_PROOF } from '@/data/key-lock-proof'
 import { EASE_OUT_EXPO } from '@/lib/motion-timing'
 
 const LOCKS: [string, string][] = [
@@ -60,7 +60,16 @@ export function KeyLockSection() {
               <a className="underline underline-offset-4" href="/security">
                 security page
               </a>
-              .
+              . As data:{' '}
+              <a className="underline underline-offset-4" href={KEY_LOCK_PROOF_URL}>
+                the withdrawal test
+              </a>{' '}
+              (Lighter's replies word for word)
+              and{' '}
+              <a className="underline underline-offset-4" href={`/api/v1/accounts/${TEST_ACCOUNT}/trades`}>
+                the trades of our own account #{TEST_ACCOUNT}
+              </a>
+              , live from Lighter.
             </p>
           </div>
           <div className="lg:col-span-7">

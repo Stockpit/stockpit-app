@@ -157,3 +157,23 @@ export async function handleMcp(text: string, headers: Headers, reads: McpReads)
   }
   return rpcError(200, id, CODE.noMethod, `Method not found: ${method}`)
 }
+
+/**
+ * What a plain GET of /mcp answers: a person or a checker opening the address, not an MCP client (those POST, or GET
+ * with Accept: text/event-stream for a stream this server does not offer, which still gets 405). Same tool list as
+ * tools/list, plus how to call it.
+ */
+export function mcpInfoBody(origin: string) {
+  return {
+    server: SERVER_INFO,
+    transport: 'Streamable HTTP: POST one JSON-RPC message, get one JSON reply. No event stream, no sessions, no key.',
+    protocol_versions: SUPPORTED_VERSIONS,
+    read_only: true,
+    instructions: INSTRUCTIONS,
+    tools: TOOLS.map(({ name, title, description, inputSchema }) => ({ name, title, description, inputSchema })),
+    try_it: `curl -s ${origin}/mcp -H 'content-type: application/json' -H 'accept: application/json, text/event-stream' -H 'mcp-protocol-version: 2025-11-25' -d '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"list_stock_markets","arguments":{}}}'`,
+  }
+}
+
+/** Only an MCP client asks for an event stream; this server has none, so that GET is refused (405) as the spec says. */
+export const wantsEventStream = (accept: string | null) => (accept ?? '').toLowerCase().includes('text/event-stream')
