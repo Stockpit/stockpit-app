@@ -8,7 +8,7 @@ const MODES = [
     tag: '01 · Default',
     steps: [
       'The agent spots a setup that matches your rule.',
-      'You get the order with its reason, on the web or in Telegram.',
+      'You get the order with its reason on the page, while it is open.',
       'You press Approve. Your browser signs it and sends it.',
     ],
     key: 'Your browser',
