@@ -19,6 +19,7 @@ import {
   parseAccountIndex,
   parseHours,
   parseSymbol,
+  tradesBody,
 } from '../src/data/public-api.ts'
 
 const load = (name: string) => JSON.parse(readFileSync(new URL(`./fixtures/${name}`, import.meta.url), 'utf8'))
@@ -138,4 +139,28 @@ test('responses carry cache and CORS headers; errors are JSON', async () => {
   assert.equal(err.status, 404)
   assert.equal(err.headers.get('access-control-allow-origin'), '*')
   assert.deepEqual(await err.json(), { error: 'unknown symbol' })
+})
+
+// Account #56922's real trades on Lighter RH, saved from the public /trades on 9 Dec 2026.
+test('trades body keeps the account side of each real trade and links Lighter', () => {
+  const raw = load('lighter-trades-56922-2026-12-09.json').trades
+  const body = tradesBody(56922, raw, 100, new Date('2026-12-09T08:30:00Z'))
+  assert.equal(body.count, 9)
+  assert.equal(body.more, false)
+  assert.equal(body.lighter_url, 'https://api.rh.lighter.xyz/api/v1/trades?account_index=56922&market_type=perp&sort_by=timestamp&sort_dir=desc&limit=100')
+  const first = body.trades[0]
+  // We were the bid and the ask was the resting order, so we bought as taker.
+  assert.deepEqual(
+    { symbol: first.symbol, side: first.side, role: first.role, size: first.size, price: first.price, usd: first.usd, block: first.lighter_block_height },
+    { symbol: 'USAR', side: 'buy', role: 'taker', size: 1.305, price: 7.662, usd: 9.99891, block: 84904235 },
+  )
+  assert.equal(body.trades[1].side, 'sell')
+  assert.match(first.lighter_tx_hash, /^[0-9a-f]{80}$/)
+  assert.deepEqual([...new Set(body.trades.map((t) => t.symbol))], ['USAR', 'CRCL', 'SMCI'])
+})
+
+test('trades body drops rows of other accounts and flags a full page', () => {
+  const raw = load('lighter-trades-56922-2026-12-09.json').trades
+  assert.equal(tradesBody(1, raw, 100, new Date()).count, 0)
+  assert.equal(tradesBody(56922, raw, 9, new Date()).more, true)
 })

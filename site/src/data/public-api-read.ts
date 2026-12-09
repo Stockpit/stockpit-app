@@ -1,7 +1,18 @@
 import { readFundingHistory, summarizeFunding } from '@/data/lighter-fundings'
 import { LIGHTER_API, readStockMarkets, type RawMarket } from '@/data/lighter-markets'
 import { toTradingAccount, type RawTradingAccount } from '@/data/lighter-trading'
-import { accountBody, accountReplyKind, findMarket, fundingBody, marketsBody, marksById, MARKETS_QUERY_DEFAULT, type MarketsQuery } from '@/data/public-api'
+import {
+  accountBody,
+  accountReplyKind,
+  findMarket,
+  fundingBody,
+  marketsBody,
+  marksById,
+  MARKETS_QUERY_DEFAULT,
+  tradesBody,
+  type MarketsQuery,
+  type RawAccountTrade,
+} from '@/data/public-api'
 
 // The three public reads, shared by the REST API (functions/api/v1) and the MCP server (functions/mcp.ts), so both
 // answer with the same numbers. Each returns the reply body or a failure with the HTTP status it maps to.
@@ -49,6 +60,17 @@ export async function readAccountResult(index: number): Promise<ApiResult> {
     if (kind === 'failed' || details.status !== 200 || !rows) return fail(502, 'Lighter did not answer')
     const raw = (acc.body as { accounts: RawTradingAccount[] }).accounts[0]
     return ok(accountBody(index, toTradingAccount(raw), marksById(rows), new Date()))
+  } catch (e) {
+    return lighterDown(e)
+  }
+}
+
+export async function readAccountTradesResult(index: number, limit: number): Promise<ApiResult> {
+  try {
+    const r = await lighter(`/trades?account_index=${index}&market_type=perp&sort_by=timestamp&sort_dir=desc&limit=${limit}`)
+    const list = (r.body as { trades?: RawAccountTrade[] } | null)?.trades
+    if (r.status !== 200 || !Array.isArray(list)) return fail(502, 'Lighter did not answer')
+    return ok(tradesBody(index, list, limit, new Date()))
   } catch (e) {
     return lighterDown(e)
   }

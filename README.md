@@ -63,6 +63,9 @@ Stockpit owns no token contract and never holds user funds.
 
 - Any account's keys, live from Lighter: [stockpit.pro/security](https://stockpit.pro/security).
 - Any account as anyone can read it (equity, positions, distance to liquidation): `stockpit.pro/agent/<account>`.
+- Real trades sent through Stockpit: the team's own account #56922, listed by Lighter itself
+  ([Lighter's public API](https://api.rh.lighter.xyz/api/v1/trades?account_index=56922&market_type=perp&sort_by=timestamp&sort_dir=desc&limit=100)),
+  or with side and role worked out: [stockpit.pro/api/v1/accounts/56922/trades](https://stockpit.pro/api/v1/accounts/56922/trades).
 - The market agent's standing, runs and receipts, live from OffRouter: [stockpit.pro/docs](https://stockpit.pro/docs#docs-built),
   or OffRouter's own [agent page](https://offrouter.org/agents/0x3ca045a0b56e544a6a62610f210af323).
 
