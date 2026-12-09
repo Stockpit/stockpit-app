@@ -7,6 +7,8 @@ import { useEffect, useState } from 'react'
 export const OFFROUTER_AGENT_ID = '0x3ca045a0b56e544a6a62610f210af323'
 export const OFFROUTER_AGENT_URL = `https://offrouter.org/agents/${OFFROUTER_AGENT_ID}`
 export const OFFROUTER_PUBLIC_URL = `https://offrouter.org/v1/studio/agents/${OFFROUTER_AGENT_ID}/public`
+/** OffRouter's own enclave attestation as JSON: an Intel TDX quote with its event log and VM config (read 9 Dec 2026). */
+export const OFFROUTER_ATTESTATION_URL = 'https://offrouter.org/v1/gateway/attestation'
 /** The schedule set in Studio. The public read does not carry it, so the next run is counted from the last one. */
 export const RUN_EVERY_SEC = 4 * 3600
 /** OffRouter credits are USDG, counted in its 6 decimals: "50000" is $0.05. */

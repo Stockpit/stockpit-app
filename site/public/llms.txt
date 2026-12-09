@@ -64,6 +64,8 @@ cannot read). They only read market data and write text; they never hold a Light
   JSON at https://offrouter.org/v1/private/receipts/{receipt}: model, time, a hash for each step, `upstream.verified`
   for the enclave check, and an ed25519 signature from the enclave's key (`key_id` dstack-kms-receipt-ed25519-v1).
   Example from 9 Dec 2026: https://offrouter.org/v1/private/receipts/rcpt-3c551b8aaeb6f61b14a327be
+- OffRouter's enclave attestation as JSON (Intel TDX quote, event log, VM config):
+  https://offrouter.org/v1/gateway/attestation
 - The market agent on OffRouter Studio (id 0x3ca045a0b56e544a6a62610f210af323): its standing, judge score and every
   run with its receipt ids, as JSON: https://offrouter.org/v1/studio/agents/0x3ca045a0b56e544a6a62610f210af323/public
   Its page: https://offrouter.org/agents/0x3ca045a0b56e544a6a62610f210af323
