@@ -6,6 +6,7 @@
     "types": "npx wrangler@4.169.1 types --include-env=false",
     "dev": "npx wrangler@4.169.1 dev --port 8797 --test-scheduled",
     "test": "node --import ../site/test/alias-loader.mjs --test test/*.test.ts",
-    "typecheck": "../site/node_modules/.bin/tsc -p ."
+    "typecheck": "../site/node_modules/.bin/tsc -p .",
+    "telegram-menu": "node --import ../site/test/alias-loader.mjs scripts/telegram-menu.ts"
   }
 }
