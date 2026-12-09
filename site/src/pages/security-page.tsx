@@ -4,7 +4,7 @@ import { CustomCursor } from '@/components/custom-cursor'
 import { SectionLabel } from '@/components/section-label'
 import { SplitTextReveal } from '@/components/split-text-reveal'
 import { findAccount, readKeys, type LighterKey } from '@/data/lighter-account'
-import { PROOF } from '@/data/key-lock-proof'
+import { KEY_LOCK_PROOF_URL, PROOF, WITHDRAW_PROOF } from '@/data/key-lock-proof'
 import { useAction } from '@/hooks/use-action'
 import { LIGHTER_TERMS_URL, restrictedNames } from '@/lib/lighter-restricted'
 import { SiteFooter } from '@/sections/site-footer'
@@ -19,12 +19,26 @@ const CAN: [string, string][] = [
   ['Read your account', 'With a login token it signs itself.'],
 ]
 const CANNOT: [string, string, string][] = [
-  ['Withdraw', '71003', 'Action not allowed for a key with a market lock.'],
-  ['Transfer to anyone', '71003', 'Same rule: not a trading action.'],
+  ['Withdraw', '71003', 'Tested 9 Dec 2026, see the proof below.'],
+  ['Transfer to anyone', '71003', 'Same rule in Lighter\'s docs. A transfer also needs your wallet\'s signature.'],
   ['Trade another market', '71002', 'Market not allowed.'],
   ['Work after its date', '71001', 'API key has expired.'],
   ['Loosen its own lock', 'wallet only', 'Only your wallet can sign a new lock.'],
 ]
+
+function ProofLines({ rows }: { rows: [string, string, boolean][] }) {
+  return (
+    <ol className="agent-receipts">
+      {rows.map(([step, answer, ok]) => (
+        <li key={step} className="agent-receipt">
+          <p className={ok ? 'is-ok-line' : 'is-refused-line'}>
+            {step}: <strong>{answer}</strong>
+          </p>
+        </li>
+      ))}
+    </ol>
+  )
+}
 
 /** Account number or wallet address, the way people have it at hand. */
 async function resolveAccount(input: string): Promise<number | null> {
@@ -103,17 +117,16 @@ export function SecurityPage() {
         <section className="sec-block" aria-labelledby="sec-proof">
           <h2 id="sec-proof" className="setup-title">Proof on mainnet</h2>
           <p className="setup-why">
-            Our own test on Lighter mainnet, 1 Dec 2026. Each line is Lighter's answer. Check any account's keys below.
+            Our own tests on Lighter mainnet, account #56922. Each line is Lighter's answer. Check any account's keys below.
           </p>
-          <ol className="agent-receipts">
-            {PROOF.map(([step, answer, ok]) => (
-              <li key={step} className="agent-receipt">
-                <p className={ok ? 'is-ok-line' : 'is-refused-line'}>
-                  {step}: <strong>{answer}</strong>
-                </p>
-              </li>
-            ))}
-          </ol>
+          <h3 className="sec-proof-date">9 Dec 2026: the key tries to take the money</h3>
+          <ProofLines rows={WITHDRAW_PROOF} />
+          <p className="setup-why">
+            The balance stayed at 1.761252 USDG. Lighter's replies word for word, with times and links to check the key
+            and the balance: <a className="underline underline-offset-4" href={KEY_LOCK_PROOF_URL}>{KEY_LOCK_PROOF_URL}</a>
+          </p>
+          <h3 className="sec-proof-date">1 Dec 2026: the key trades inside its lock</h3>
+          <ProofLines rows={PROOF} />
         </section>
 
         <section className="sec-block" aria-labelledby="sec-check">

@@ -2,7 +2,7 @@ import { motion } from 'motion/react'
 import { FadeUp } from '@/components/fade-up'
 import { RollText } from '@/components/roll-text'
 import { SectionHeading } from '@/components/section-heading'
-import { PROOF } from '@/data/key-lock-proof'
+import { PROOF, WITHDRAW_PROOF } from '@/data/key-lock-proof'
 import { EASE_OUT_EXPO } from '@/lib/motion-timing'
 
 const LOCKS: [string, string][] = [
@@ -55,7 +55,8 @@ export function KeyLockSection() {
               <span className="font-serif font-normal italic accent-text">The exchange said no.</span>
             </p>
             <p className="mt-6 text-sm leading-relaxed text-muted">
-              A withdrawal or transfer with the key gets the same refusal. Every code is on the{' '}
+              A withdrawal with the key gets the same refusal: we tried $1 on 9 Dec 2026 and Lighter said 71003. Every
+              code and the raw replies are on the{' '}
               <a className="underline underline-offset-4" href="/security">
                 security page
               </a>
@@ -64,7 +65,7 @@ export function KeyLockSection() {
           </div>
           <div className="lg:col-span-7">
             <ol className="border-t border-line text-[15px]">
-              {PROOF.map(([step, result, ok]) => (
+              {[...PROOF, WITHDRAW_PROOF[1]].map(([step, result, ok]) => (
                 <li key={step} className="flex items-baseline justify-between gap-6 border-b border-line py-4">
                   <span>{step}</span>
                   <span className={`shrink-0 font-mono text-[12px] uppercase tracking-[0.08em] ${ok ? 'text-muted' : 'font-semibold text-accent-deep'}`}>
