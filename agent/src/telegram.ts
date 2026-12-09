@@ -51,6 +51,28 @@ export function parseCommand(text: string): Command {
   return { cmd: 'unknown' }
 }
 
+/**
+ * The bot's command menu in Telegram (setMyCommands), in menu order. Keyed by Command, so a new command fails the
+ * typecheck until it has a line here. `npm run telegram-menu` sends it to Telegram when it differs from what is set.
+ */
+const MENU: Record<Exclude<Command['cmd'], 'unknown'>, string> = {
+  status: 'Your agent, its rule and its position now',
+  receipts: 'The latest orders and what Lighter answered',
+  markets: 'Stock perps paying the most funding now',
+  alert: 'Tell me when funding reaches a level, like /alert NVDA 20',
+  alerts: 'My funding alerts',
+  unalert: 'Remove one alert, like /unalert NVDA',
+  stop: 'No more messages from me (your agent keeps running)',
+  resume: 'Messages again',
+  help: 'What I can do',
+  start: 'Start or link this chat',
+}
+
+export const BOT_COMMANDS = Object.entries(MENU).map(([command, description]) => ({ command, description }))
+
+const named = BOT_COMMANDS.filter((c) => c.command !== 'start').map((c) => `/${c.command}`)
+export const UNKNOWN = `I only know ${named.slice(0, -1).join(', ')} and ${named[named.length - 1]}.`
+
 export const HELP = [
   'Stockpit reports what your agent does on Lighter Robinhood.',
   '',

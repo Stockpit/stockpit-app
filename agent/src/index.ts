@@ -46,7 +46,7 @@ import {
   wasRemoved,
   type AgentRow,
 } from './store'
-import { HELP, LINK_TTL_MS, linkUrl, marketsText, newLinkCode, NOT_LINKED, parseCommand, pushReceipt, pushStopped, receiptsText, RESUMED, statusText, STOPPED } from './telegram'
+import { HELP, LINK_TTL_MS, linkUrl, marketsText, newLinkCode, NOT_LINKED, parseCommand, pushReceipt, pushStopped, receiptsText, RESUMED, statusText, STOPPED, UNKNOWN } from './telegram'
 
 // The agent server (owner, 4 Dec 2026: the agent belongs to the Lighter account, not to a browser). /api/agent/* keeps
 // each account's sealed key, rule, limits, mode, status and receipts, so every browser the wallet signs in to shows the
@@ -297,7 +297,7 @@ async function answer(env: Env, chatId: string, text: string): Promise<string> {
     await removeAlert(env.DB, chatId, c.symbol)
     return `No more ${c.symbol} alert. /alerts lists the rest.`
   }
-  if (c.cmd === 'unknown') return 'I only know /status, /receipts, /markets, /alert, /alerts, /unalert, /stop, /resume and /help.'
+  if (c.cmd === 'unknown') return UNKNOWN
   const row = await agentByChat(env.DB, chatId)
   if (!row) return NOT_LINKED
   if (c.cmd === 'receipts') return receiptsText(await recentReceipts(env.DB, row.account, 5))

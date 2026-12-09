@@ -4,7 +4,7 @@ import { test } from 'node:test'
 import type { StockMarket } from '../../site/src/data/lighter-markets.ts'
 import type { TradingAccount } from '../../site/src/data/lighter-trading.ts'
 import type { Receipt, ServerAgent } from '../../site/src/lib/agent-run.ts'
-import { HELP, isLinkCode, linkUrl, marketsText, newLinkCode, parseCommand, pushStopped, receiptsText, RESUMED, statusText, STOPPED } from '../src/telegram.ts'
+import { BOT_COMMANDS, HELP, isLinkCode, linkUrl, marketsText, newLinkCode, parseCommand, pushStopped, receiptsText, RESUMED, statusText, STOPPED, UNKNOWN } from '../src/telegram.ts'
 
 test('commands, with the bot name groups append and a link code on /start', () => {
   const code = newLinkCode()
@@ -95,4 +95,19 @@ test('/stop and /resume only switch the chat\'s messages, and say the agent keep
   assert.match(STOPPED, /\/resume/)
   assert.match(RESUMED, /on again/)
   for (const t of [STOPPED, RESUMED]) assert.ok(!t.includes('\u2014'), 'no em dash')
+})
+
+test('the Telegram menu lists every command the bot knows, in a shape Telegram accepts', () => {
+  assert.equal(BOT_COMMANDS.length, 10)
+  for (const { command, description } of BOT_COMMANDS) {
+    assert.equal(parseCommand(`/${command}`).cmd, command, `/${command} parses to itself`)
+    assert.match(command, /^[a-z0-9_]{1,32}$/)
+    assert.ok(description.length >= 1 && description.length <= 256)
+    assert.ok(!description.includes('\u2014'), 'no em dash')
+    if (command !== 'start') {
+      assert.ok(HELP.includes(`/${command}`), `/help mentions /${command}`)
+      assert.ok(UNKNOWN.includes(`/${command}`), `the unknown reply mentions /${command}`)
+    }
+  }
+  assert.equal(UNKNOWN, 'I only know /status, /receipts, /markets, /alert, /alerts, /unalert, /stop, /resume and /help.')
 })
