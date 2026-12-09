@@ -170,6 +170,15 @@ export const linkChat = (db: D1Database, account: number, chatId: string) =>
 
 export const agentByChat = (db: D1Database, chatId: string) => db.prepare('SELECT * FROM agents WHERE chat_id = ?').bind(chatId).first<AgentRow>()
 
+// /stop and /resume: a muted chat gets no message the bot sends on its own, and still gets replies to its commands.
+export const muteChat = (db: D1Database, chatId: string, now: number) =>
+  db.prepare('INSERT INTO telegram_muted (chat_id, muted_at) VALUES (?, ?) ON CONFLICT (chat_id) DO NOTHING').bind(chatId, now).run()
+
+export const unmuteChat = (db: D1Database, chatId: string) => db.prepare('DELETE FROM telegram_muted WHERE chat_id = ?').bind(chatId).run()
+
+export const isMuted = async (db: D1Database, chatId: string) =>
+  (await db.prepare('SELECT 1 AS m FROM telegram_muted WHERE chat_id = ?').bind(chatId).first<{ m: number }>()) !== null
+
 // The shared market note: one row, and the dollars spent on it per UTC day.
 
 export type NoteRow = {
