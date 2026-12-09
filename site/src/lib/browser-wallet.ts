@@ -39,8 +39,11 @@ const lastRdns = () => {
 }
 
 // The Connect modal (src/lib/wallet-picker.tsx: RainbowKit, phone wallets through WalletConnect) needs a WalletConnect
-// project id. Without one the page keeps the plain buttons below, one per wallet this browser announces.
-const WALLETCONNECT_PROJECT_ID = import.meta.env.VITE_WALLETCONNECT_PROJECT_ID as string | undefined
+// project id. It is public by design (every page that opens the modal sends it), and Reown only answers it for the
+// origins on the project's allowlist: stockpit.pro, www.stockpit.pro and the local dev server. VITE_WALLETCONNECT_PROJECT_ID
+// overrides it; an empty override keeps the plain buttons below, one per wallet this browser announces.
+const STOCKPIT_WALLETCONNECT_PROJECT_ID = '90a3ab838a6f73f1ec115d5ff7761179'
+const WALLETCONNECT_PROJECT_ID = (import.meta.env.VITE_WALLETCONNECT_PROJECT_ID as string | undefined) ?? STOCKPIT_WALLETCONNECT_PROJECT_ID
 export const pickerReady = Boolean(WALLETCONNECT_PROJECT_ID)
 /** rdns of wallets connected through the picker, so a reload knows to bring the picker back to reconnect them. */
 export const PICKER_PREFIX = 'picker:'
