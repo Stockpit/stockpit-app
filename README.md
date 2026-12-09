@@ -1,17 +1,71 @@
+<p align="center">
+  <img src=".github/banner.png" alt="Stockpit. Built on Lighter. AI on OffRouter. Your money and every order stay on Lighter; the AI runs sealed in an enclave." width="100%">
+</p>
+
+<p align="center">
+  <a href="https://stockpit.pro"><b>Website</b></a> ·
+  <a href="https://stockpit.pro/app">App</a> ·
+  <a href="https://stockpit.pro/docs">Docs</a> ·
+  <a href="https://stockpit.pro/security">Security</a> ·
+  <a href="https://stockpit.pro/offrouter">OffRouter</a> ·
+  <a href="https://x.com/stockpithq">X</a>
+</p>
+
+<p align="center">
+  <a href="https://github.com/Stockpit/stockpit-app/actions/workflows/test.yml"><img src="https://github.com/Stockpit/stockpit-app/actions/workflows/test.yml/badge.svg" alt="test"></a>
+  <a href="https://lighter.xyz"><img src="https://img.shields.io/badge/trades%20on-Lighter%20Robinhood-0d0c0a" alt="trades on Lighter Robinhood"></a>
+  <a href="https://offrouter.org/agents/0x3ca045a0b56e544a6a62610f210af323"><img src="https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Foffrouter.org%2Fv1%2Fstudio%2Fagents%2F0x3ca045a0b56e544a6a62610f210af323%2Fpublic&query=%24.status&label=AI%20on%20OffRouter&color=1f2b27" alt="AI on OffRouter, live status"></a>
+  <a href="https://offrouter.org/agents/0x3ca045a0b56e544a6a62610f210af323"><img src="https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Foffrouter.org%2Fv1%2Fstudio%2Fagents%2F0x3ca045a0b56e544a6a62610f210af323%2Fpublic&query=%24.evaluation.score&label=private%20judge&suffix=%2F100&color=1f2b27" alt="private judge score, live"></a>
+</p>
+
 # Stockpit
 
-[![test](https://github.com/Stockpit/stockpit-app/actions/workflows/test.yml/badge.svg)](https://github.com/Stockpit/stockpit-app/actions/workflows/test.yml)
-
-An AI agent that trades stock perps on Lighter Robinhood from rules you set. Live at https://stockpit.pro.
-
-Two modes:
+Stockpit is an AI agent that trades stock perps on Lighter Robinhood from rules you write in plain words. Free to use.
+Your money stays in your own Lighter account.
 
 - **Ask first** (default): the agent proposes each order with its reason, and your browser signs and sends it.
-- **Run on its own**: the agent signs and sends orders inside the limits you set.
+- **Run on its own:** the agent signs and sends orders inside the limits you set: largest position, daily loss cap and
+  a stop button, checked when an order is built and again before it is sent.
+- **Rules in plain words:** `short when funding is over 15% a year, at most $50, stop at a 5% loss` is read by code,
+  with no model, and you check every field before saving.
+- **Market agent:** runs on OffRouter inside a hardware enclave, reads every stock perp every four hours, is scored by a
+  private judge and receipts every model call. It only reads.
 
-Its Lighter API key is locked to the markets you pick and to an expiry date, so Lighter itself refuses withdrawals and
-transfers made with it (error `71003`). What the key can do, what the server holds and what happens when something fails:
-[SECURITY.md](SECURITY.md).
+**Trades on Lighter, AI on OffRouter.** Your money, your orders and the key lock live on Lighter. The AI runs on
+[OffRouter](https://offrouter.org), the private AI layer for Robinhood Chain. It never holds a key and never sends an
+order. Step by step, with every run and its receipts: [stockpit.pro/offrouter](https://stockpit.pro/offrouter).
+
+**The key cannot withdraw.** The agent trades with a separate Lighter API key that your wallet locks to the markets you
+pick (up to 16) and to an expiry date. Lighter itself refuses any withdrawal or transfer from that key (error `71003`).
+We tested it with a real key on mainnet on 1 Dec 2026. What the key can do, what the server holds and what happens when
+something fails: [SECURITY.md](SECURITY.md).
+
+## Accounts Stockpit controls
+
+| Role | Where | Account |
+| --- | --- | --- |
+| Partner attribution | Lighter Robinhood | [#56922](https://stockpit.pro/agent/56922): orders carry it with a fee of 0, so Lighter counts trades made through Stockpit |
+| Market agent wallet | Robinhood Chain (4663), on OffRouter | [`0xda2599fe2A7c89a29D345b1DdB430DB8ef2e73da`](https://robinhoodchain.blockscout.com/address/0xda2599fe2A7c89a29D345b1DdB430DB8ef2e73da): pays the agent's own runs |
+
+Stockpit owns no token contract and never holds user funds.
+
+## Where the key code is
+
+| File | What it does |
+| --- | --- |
+| [`site/src/sections/setup-key-step.tsx`](site/src/sections/setup-key-step.tsx) | Creates the agent key in the browser with Lighter's signer and has your wallet lock it to markets and a date |
+| [`agent/src/lighter-key-check.ts`](agent/src/lighter-key-check.ts) | The server takes a key only after Lighter shows it registered on that account and locked |
+| [`agent/src/seal.ts`](agent/src/seal.ts) | Seals the key seed with AES-256-GCM, bound to its account and slot |
+| [`site/src/lib/agent-rule.ts`](site/src/lib/agent-rule.ts) | The rule both modes run, in the browser and on the server |
+| [`site/src/lib/integrator.ts`](site/src/lib/integrator.ts) | The fee-0 partner attribution to #56922 |
+| [`site/src/lib/lighter-restricted.ts`](site/src/lib/lighter-restricted.ts) | The countries Lighter's terms exclude, refused by both modes |
+
+## Check it yourself
+
+- Any account's keys, live from Lighter: [stockpit.pro/security](https://stockpit.pro/security).
+- Any account as anyone can read it (equity, positions, distance to liquidation): `stockpit.pro/agent/<account>`.
+- The market agent's standing, runs and receipts, live from OffRouter: [stockpit.pro/offrouter](https://stockpit.pro/offrouter),
+  or OffRouter's own [agent page](https://offrouter.org/agents/0x3ca045a0b56e544a6a62610f210af323).
 
 ## Status
 
