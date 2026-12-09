@@ -1,6 +1,6 @@
 import { useEffect } from 'react'
 import { useCountdown, type LogKind } from '@/components/agent-loop-log'
-import { noteLabel, receiptUrl, type SharedNote } from '@/data/market-note'
+import { noteLabel, receiptJsonUrl, receiptUrl, type SharedNote } from '@/data/market-note'
 import { clock } from '@/lib/us-time'
 import { towardOpen, type Scan, type ScanRow } from '@/lib/market-scan'
 
@@ -30,7 +30,12 @@ export function noteSteps(note: SharedNote | null): CycleStep[] {
       {' '}
       <a href={receiptUrl(note.receipt)} target="_blank" rel="noreferrer">
         Check its receipt
+      </a>{' '}
+      (
+      <a href={receiptJsonUrl(note.receipt)} target="_blank" rel="noreferrer">
+        as data
       </a>
+      )
     </>
   )
   return [

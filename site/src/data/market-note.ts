@@ -18,6 +18,8 @@ export type SharedNote = {
 
 /** OffRouter's proof page, opened on one receipt: the reader's own browser checks the enclave signed it. */
 export const receiptUrl = (id: string) => `https://offrouter.org/proof?receipt=${encodeURIComponent(id)}`
+/** The same receipt as JSON from OffRouter: model, time, step hashes, the enclave check and its ed25519 signature. */
+export const receiptJsonUrl = (id: string) => `https://offrouter.org/v1/private/receipts/${encodeURIComponent(id)}`
 
 export const NOTE_PATH = '/api/agent/market-note'
 const REFRESH_MS = 60_000

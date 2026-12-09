@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import type { ApiResult } from '../src/data/public-api-read.ts'
-import { handleMcp, TOOLS } from '../src/data/stockpit-mcp.ts'
+import { handleMcp, mcpInfoBody, TOOLS, wantsEventStream } from '../src/data/stockpit-mcp.ts'
 
 const calls: string[] = []
 const reads = {
@@ -76,4 +76,15 @@ test('malformed bodies', async () => {
   assert.equal((await handleMcp('{', new Headers(), reads)).status, 400)
   assert.equal((await send([rpc('ping')])).status, 400, 'batches are not part of the current spec')
   assert.equal(result(await send(rpc('ping'))).hasOwnProperty('_meta'), true)
+})
+
+test('a plain GET describes the server; an event stream request does not get one', () => {
+  const info = mcpInfoBody('https://stockpit.pro')
+  assert.equal(info.read_only, true)
+  assert.deepEqual(info.tools.map((t) => t.name), TOOLS.map((t) => t.name))
+  assert.match(info.try_it, /^curl -s https:\/\/stockpit\.pro\/mcp /)
+  assert.equal(wantsEventStream('text/event-stream'), true)
+  assert.equal(wantsEventStream('application/json, text/event-stream'), true)
+  assert.equal(wantsEventStream('text/html,application/xhtml+xml'), false)
+  assert.equal(wantsEventStream(null), false)
 })
