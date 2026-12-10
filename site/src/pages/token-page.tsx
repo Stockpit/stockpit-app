@@ -7,6 +7,10 @@ import { TOKEN_ADDRESS, TOKEN_TICKER, tokenLinks } from '@/data/stockpit-token'
 import { SiteFooter } from '@/sections/site-footer'
 import { SiteHeader } from '@/sections/site-header'
 
+// Official marks, from each brand's own files (10 Dec 2026): Blockscout's icon from blockscout/frontend in its brand
+// purple, GeckoTerminal's symbol from geckoterminal.com, Pons's logo from ponsfamily.com.
+const LOGOS: Record<string, string> = { Blockscout: '/logos/blockscout.svg', GeckoTerminal: '/logos/geckoterminal.svg', Pons: '/logos/pons.png' }
+
 // /token: the full contract address and where to check it. main.tsx only routes here once TOKEN_LIVE. No utility,
 // burns or holder perks are listed: none is switched on.
 export function TokenPage() {
@@ -38,7 +42,8 @@ export function TokenPage() {
           <ul className="token-links">
             {tokenLinks(TOKEN_ADDRESS).map(([name, href]) => (
               <li key={name}>
-                <a className="setup-link" href={href} target="_blank" rel="noopener noreferrer">
+                <a className="setup-link token-link" href={href} target="_blank" rel="noopener noreferrer">
+                  <img src={LOGOS[name]} alt="" width={20} height={20} />
                   {name} ↗
                 </a>
               </li>

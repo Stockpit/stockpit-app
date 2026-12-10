@@ -252,6 +252,8 @@ html:has(dialog[open]) .cursor { display: none; }
 .ca-box code { font-family: var(--font-mono); font-size: 15px; overflow-wrap: anywhere; }
 @media (min-width: 768px) { .ca-box { padding: 20px 120px 20px 20px; } .ca-box-copy { top: 50%; bottom: auto; transform: translateY(-50%); } }
 .token-links { display: flex; flex-wrap: wrap; gap: 8px 24px; }
+.token-link { gap: 8px; }
+.token-link img { width: 20px; height: 20px; object-fit: contain; }
 @media (max-width: 767px) {
   .hero-media img { object-position: 62% center; }
   /* on a phone the copy sits over the bars, so the top half stays near white */
