@@ -12,6 +12,8 @@ import { AppPage } from '@/pages/app-page'
 import { MarketsPage } from '@/pages/markets-page'
 import { SecurityPage } from '@/pages/security-page'
 import { StatsPage } from '@/pages/stats-page'
+import { TokenPage } from '@/pages/token-page'
+import { TOKEN_LIVE } from '@/data/stockpit-token'
 
 // One bundle, one page per path. Cloudflare Pages serves index.html for every path that is not a file.
 function page() {
@@ -22,6 +24,8 @@ function page() {
   if (path === '/api') return <ApiPage />
   if (path === '/docs') return <DocsPage />
   if (path === '/stats') return <StatsPage />
+  // Before launch /token is the home page, like any unknown path.
+  if (path === '/token' && TOKEN_LIVE) return <TokenPage />
   // The old OffRouter page now lives at the top of /docs; links already shared still land there.
   if (path === '/offrouter') {
     window.location.replace('/docs#docs-built')
