@@ -7,7 +7,7 @@ import { EASE_OUT_EXPO } from '@/lib/motion-timing'
 
 const LOCKS: [string, string][] = [
   ['Markets', 'The key trades only the markets you pick, up to 16.'],
-  ['Withdraw', 'Withdrawals and transfers are refused, every time.'],
+  ['Withdraw', "The agent's key can't withdraw or transfer. Only you can, from your wallet."],
   ['Expiry', 'The key stops working after at most 180 days.'],
   ['Our limits', 'Largest position, daily loss cap and a stop button, checked when an order is built and again before it is sent.'],
 ]
