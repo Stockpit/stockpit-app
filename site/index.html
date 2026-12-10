@@ -3,8 +3,8 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Stockpit · A stock perp agent that cannot move your money</title>
-    <meta name="description" content="Stockpit is an agent that trades stock perps from rules you write in plain words. Runs on Lighter Robinhood. Your money stays in your own account and only you can withdraw it, never the agent." />
+    <title>Stockpit · Write a stock perp rule in plain words, test it on 30 days</title>
+    <meta name="description" content="Write a stock perp rule in plain words and see which of 47 Lighter Robinhood markets it acts on now. Replay it on the last 30 days, no wallet needed. When you start it, its key is locked to your markets and cannot withdraw." />
     <meta name="theme-color" content="#ffffff" />
     <link rel="icon" type="image/png" href="/media/favicon.png" />
     <link rel="service-desc" type="application/openapi+json" href="/openapi.json" />
@@ -15,7 +15,9 @@
     <noscript>
       <main>
         <h1>Stockpit</h1>
-        <p>An AI agent that trades stock perps on Lighter Robinhood from rules you set. Your money stays in your own Lighter account. Only you can withdraw it, never the agent.</p>
+        <p>An agent that trades stock perps on Lighter Robinhood from a rule you write in plain words. Your money stays in your own Lighter account. Only you can withdraw it, never the agent.</p>
+        <h2>Try it without a wallet</h2>
+        <p>Open <a href="/app#rule">stockpit.pro/app#rule</a> (step 03, Rule &amp; limits). Type a rule in plain words, like "short when funding is over 15% a year, at most $50", and the numbers fill in. It shows which of the 47 stock perps it would act on now, from Lighter's live data. Press "Test this rule on the last 30 days" to replay it on Lighter's real hourly funding and prices: a simulation, nothing is sent. Steps 02 and 03 need no wallet; step 04, Key &amp; start, needs a wallet with USDG.</p>
         <h2>Proof you can check as data</h2>
         <ul>
           <li>Key lock tested on mainnet, 9 Dec 2026: an agent key locked by the wallet to NVDA tried to withdraw 1 USDG. Lighter refused it with error 71003 ("api key with a market whitelist can only trade in its markets") and the balance stayed at 1.761252 USDG. Raw replies: <a href="/proof/key-lock-2026-12-09.json">/proof/key-lock-2026-12-09.json</a></li>
