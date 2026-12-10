@@ -7,9 +7,9 @@ import { TOKEN_ADDRESS, TOKEN_TICKER, tokenLinks } from '@/data/stockpit-token'
 import { SiteFooter } from '@/sections/site-footer'
 import { SiteHeader } from '@/sections/site-header'
 
-// Official marks, from each brand's own files (10 Dec 2026): Blockscout's icon from blockscout/frontend in its brand
-// purple, GeckoTerminal's symbol from geckoterminal.com, Pons's logo from ponsfamily.com.
-const LOGOS: Record<string, string> = { Blockscout: '/logos/blockscout.svg', GeckoTerminal: '/logos/geckoterminal.svg', Pons: '/logos/pons.png' }
+// Official marks, the files each brand serves itself (10 Dec 2026): Blockscout's icon from blockscout.com/favicon,
+// GeckoTerminal's symbol from geckoterminal.com, Pons's logo from ponsfamily.com. Never recoloured.
+const LOGOS: Record<string, string> = { Blockscout: '/logos/blockscout.png', GeckoTerminal: '/logos/geckoterminal.svg', Pons: '/logos/pons.png' }
 
 // /token: the full contract address and where to check it. main.tsx only routes here once TOKEN_LIVE. No utility,
 // burns or holder perks are listed: none is switched on.
