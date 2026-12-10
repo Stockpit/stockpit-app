@@ -66,3 +66,12 @@ test('bar toward the open level stays between 0 and 1', () => {
     if (r.opens) assert.equal(t, 1, r.symbol)
   }
 })
+
+test('the home "Top funding now" box: the highest pay on the board, either side, on the side Lighter pays', () => {
+  const top = scanMarkets({ enterAprPct: 0 }, markets).best
+  assert.ok(top && top.side && top.carryPct !== null)
+  const highest = Math.max(...markets.filter((m) => m.fundingAprPct !== null).map((m) => Math.abs(m.fundingAprPct!)))
+  assert.equal(top.carryPct, highest)
+  const m = markets.find((x) => x.id === top.id)!
+  assert.equal(top.side, m.fundingAprPct! >= 0 ? 'short' : 'long', 'positive funding pays shorts, negative pays longs')
+})

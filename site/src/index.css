@@ -291,6 +291,8 @@ html:has(dialog[open]) .cursor { display: none; }
 }
 .stats dt { font-family: var(--font-mono); font-size: 11px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--color-muted); }
 .stats dd { margin-top: 6px; font-size: clamp(26px, 2.6vw, 40px); font-weight: 700; letter-spacing: -0.03em; }
+.stats-note { margin-top: 4px; font-family: var(--font-mono); font-size: 11px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--color-muted); }
+.stats-note strong { font-size: 13px; font-weight: 700; color: var(--color-ink); }
 
 /* ---------- manifesto ---------- */
 .manifesto { display: grid; gap: 32px; padding-block: 140px; }
