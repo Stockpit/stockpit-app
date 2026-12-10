@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import type { StockMarket } from '@/data/lighter-markets'
 import { describeRule, ruleProblemAcross, skippedMarkets, type CarryRule, type Limits, type MarketSpec, type Side } from '@/lib/agent-rule'
-import { scanMarkets } from '@/lib/market-scan'
+import { closestHint, scanMarkets, sizeThatFits } from '@/lib/market-scan'
 import { ruleFromWords, WORDS_EXAMPLE, type RuleFromWords } from '@/lib/rule-from-words'
 import { RULE_TEMPLATES, type RuleTemplate } from '@/lib/rule-templates'
 import { RuleBacktestPanel } from '@/sections/rule-backtest-panel'
@@ -64,6 +64,13 @@ export function AgentRulePanel({ rule, keyMarkets, locked = true, board, specs, 
     board.filter((m) => keyMarkets.some((k) => k.id === m.id)),
   )
   const all = scanMarkets(draft, board)
+  const hint = closestHint(draft, mine, all)
+  // A market skipped only because the size is under Lighter's smallest there: the size that fits, at today's price.
+  const fitsAt = (id: number) => {
+    const m = specs?.find((s) => s.id === id)
+    const n = m ? sizeThatFits(draft, draftLimits, m) : null
+    return n === null ? '' : `; $${n} or more fits`
+  }
 
   const setField = (k: keyof CarryRule) => (e: React.ChangeEvent<HTMLInputElement>) => setDraft({ ...draft, [k]: Number(e.target.value) })
   const setSide = (e: React.ChangeEvent<HTMLSelectElement>) => {
@@ -165,13 +172,14 @@ export function AgentRulePanel({ rule, keyMarkets, locked = true, board, specs, 
             mine.opening[0].side &&
             ` First: ${mine.opening[0].symbol}, ${mine.opening[0].side}s collect ${mine.opening[0].carryPct.toFixed(1)}% a year.`}
         </p>
+        {hint && <p className="rule-preview-hint">{hint}</p>}
       </div>
       <p className="agent-rule-text">{describeRule(draft, symbols)}</p>
       {specs && specs.length > 0 && !problem && <RuleBacktestPanel rule={draft} limits={editLimits ? draftLimits : limits} specs={specs} />}
       {problem && <p className="setup-error">{problem}</p>}
       {!problem && skips.length > 0 && (
         <p className="setup-small">
-          Skipped with this rule, because of Lighter's limits there: {skips.map((x) => `${x.symbol} (${x.why})`).join(', ')}. The agent uses the next best
+          Skipped with this rule, because of Lighter's limits there: {skips.map((x) => `${x.symbol} (${x.why}${fitsAt(x.id)})`).join(', ')}. The agent uses the next best
           market.
         </p>
       )}
