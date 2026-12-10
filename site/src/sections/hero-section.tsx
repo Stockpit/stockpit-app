@@ -4,7 +4,8 @@ import { CountUp } from '@/components/count-up'
 import { SectionLabel } from '@/components/section-label'
 import { SplitTextReveal } from '@/components/split-text-reveal'
 import type { MarketsState } from '@/data/use-stock-markets'
-import { usd, usdCompact } from '@/lib/format-number'
+import { usdCompact } from '@/lib/format-number'
+import { scanMarkets } from '@/lib/market-scan'
 import { EASE_OUT_EXPO, INTRO_DELAY } from '@/lib/motion-timing'
 
 const ROTATE_MS = 2200
@@ -108,12 +109,14 @@ export function HeroSection({ board }: { board: MarketsState }) {
   )
 }
 
-// Live board totals under the hero. Each number counts up the first time it is seen.
+// Live board totals under the hero. Each number counts up the first time it is seen. The last box is the highest
+// funding on the board right now and the side Lighter pays it to (owner, 10 Dec 2026: it showed NVDA's price alone),
+// ranked the same way the agent preview ranks markets (scanMarkets with no open level and no side).
 export function StatsStrip({ board }: { board: MarketsState }) {
   const live = board.markets.length > 0
   const volume = board.markets.reduce((s, m) => s + m.volumeUsd, 0)
   const oi = board.markets.reduce((s, m) => s + m.openInterestUsd, 0)
-  const nvda = board.markets.find((m) => m.symbol === 'NVDA')
+  const top = scanMarkets({ enterAprPct: 0 }, board.markets).best
   const none = <span className="text-base font-normal text-muted">no data yet</span>
   return (
     <dl className="wrap">
@@ -131,8 +134,9 @@ export function StatsStrip({ board }: { board: MarketsState }) {
           <dd>{live ? <CountUp value={oi} format={usdCompact} /> : none}</dd>
         </div>
         <div>
-          <dt>NVDA perp</dt>
-          <dd>{nvda ? <CountUp value={nvda.price} format={usd} /> : none}</dd>
+          <dt>Top funding now</dt>
+          <dd>{top?.side && top.carryPct !== null ? <CountUp value={top.carryPct} format={(v) => `${v.toFixed(1)}%`} /> : none}</dd>
+          {top?.side && <p className="stats-note">a year to <strong>{top.symbol}</strong> {top.side === 'long' ? 'longs (buy side)' : 'shorts (sell side)'}</p>}
         </div>
       </div>
     </dl>
