@@ -11,6 +11,7 @@ import { freeKeySlot, LIGHTER_CHAIN_ID, restrictionMessage, TX_TYPE } from '@/li
 import { loadSigner } from '@/lib/browser-signer-loader'
 import { APPROVAL_DAYS, integratorFor, INTEGRATOR, type IntegratorFee } from '@/lib/integrator'
 import { activateAgentKey, createKeyClient, newKeySeed, signApproveIntegrator, signChangePubKey } from '@/lib/lighter-signer'
+import type { Waiting } from '@/lib/setup-order'
 import { dayDate } from '@/lib/us-time'
 
 type Props = {
@@ -25,6 +26,8 @@ type Props = {
   /** Saved with the key on our server. */
   rule: CarryRule
   limits: Limits
+  /** What the step still needs before the key can be made, and the step that gives it. */
+  waiting: Waiting | null
 }
 
 const date = (unix: number) => dayDate(unix * 1000)
@@ -32,7 +35,7 @@ const date = (unix: number) => dayDate(unix * 1000)
 // Step 4, the last: a new Lighter API key made in this browser (then kept sealed on our server), registered with one wallet signature, then locked with a second
 // one to the picked markets and an expiry. The lock is signed by the wallet, so whoever holds the key cannot loosen it:
 // Lighter refuses withdrawals, transfers and any market outside the list (error 71003).
-export function SetupKeyStep({ state, address, account, picked, days, markets, saved, onSaved, rule, limits }: Props) {
+export function SetupKeyStep({ state, address, account, picked, days, markets, saved, onSaved, rule, limits, waiting }: Props) {
   const act = useAction()
   const [checked, setChecked] = useState<string | null>(null)
   const names = (ids: number[]) => ids.map((id) => markets.find((m) => m.id === id)?.symbol ?? `#${id}`).join(', ')
@@ -144,7 +147,22 @@ export function SetupKeyStep({ state, address, account, picked, days, markets, s
     })
 
   return (
-    <SetupStep n={4} title="Lock the agent key and start" why="A separate trading key, kept sealed on our server so every browser you sign in to has it. Locked by your wallet: it can trade, it can't withdraw. Free: Stockpit adds no fee." state={state}>
+    <SetupStep
+      n={4}
+      title="Lock the agent key and start"
+      why="A separate trading key, kept sealed on our server so every browser you sign in to has it. Locked by your wallet: it can trade, it can't withdraw. Free: Stockpit adds no fee."
+      state={state}
+      waiting={
+        waiting && (
+          <p className="setup-waiting">
+            {waiting.text}{' '}
+            <a className="setup-link" href={`#${waiting.goTo}`}>
+              {waiting.label}
+            </a>
+          </p>
+        )
+      }
+    >
       {saved && (
         <dl className="setup-facts">
           <div>

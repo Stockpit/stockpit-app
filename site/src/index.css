@@ -376,7 +376,9 @@ html:has(dialog[open]) .cursor { display: none; }
 .setup { display: grid; border-top: 1px solid var(--color-line); }
 .setup-step { display: grid; grid-template-columns: 40px minmax(0, 1fr); gap: 16px; padding-block: 32px; border-bottom: 1px solid var(--color-line); }
 @media (min-width: 900px) { .setup-step { grid-template-columns: 88px minmax(0, 1fr); padding-block: 44px; } }
-.setup-step.is-later { opacity: 0.45; }
+/* A waiting step fades its title and why, not the note that says what it needs (owner, 10 Dec 2026: "jangan buram"). */
+.setup-step.is-later > .setup-num, .setup-step.is-later .setup-head, .setup-step.is-later .setup-body > .setup-why { opacity: 0.45; }
+.setup-waiting { margin-top: 10px; max-width: 60ch; font-size: 16px; line-height: 1.5; color: var(--color-ink); }
 .setup-num { font-family: var(--font-mono); font-size: 13px; color: var(--color-accent-deep); padding-top: 0.5em; }
 .setup-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 8px 24px; }
 .setup-title { font-size: clamp(26px, 3.4vw, 44px); font-weight: 800; line-height: 1; letter-spacing: var(--track-display); text-transform: uppercase; }
@@ -598,7 +600,7 @@ fieldset.setup-row:disabled { opacity: 0.6; }
 .strip-wrap > .console-setup-head { margin-bottom: 12px; }
 .strip-done > summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .strip-done[open] > summary { margin-bottom: 12px; }
-.strip { display: grid; gap: 16px; }
+.strip { display: grid; gap: 16px; scroll-margin-top: 88px; }
 /* As many equal columns as there are steps, so removing or adding a step never leaves an empty column. */
 .strip-steps { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); border: 1px solid var(--color-line); }
 .strip-steps li + li { border-left: 1px solid var(--color-line); }

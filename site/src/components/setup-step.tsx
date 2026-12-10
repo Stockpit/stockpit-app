@@ -5,8 +5,9 @@ export type StepState = 'done' | 'now' | 'later'
 const STATE_WORD: Record<StepState, string> = { done: 'Done', now: 'Next', later: 'Waiting' }
 
 // One row of the /app setup: number, title, a one-line why, its status word, then the step's own controls.
-// A later step stays readable but its controls are hidden until the steps before it are done.
-export function SetupStep({ n, title, why, state, children }: { n: number; title: string; why: string; state: StepState; children?: ReactNode }) {
+// A later step stays readable but its controls are hidden until the steps before it are done; `waiting` says what it
+// still needs and links to the step that gives it.
+export function SetupStep({ n, title, why, state, waiting, children }: { n: number; title: string; why: string; state: StepState; waiting?: ReactNode; children?: ReactNode }) {
   return (
     <li className={`setup-step is-${state}`} aria-current={state === 'now' ? 'step' : undefined}>
       <span className="setup-num">0{n}</span>
@@ -16,6 +17,7 @@ export function SetupStep({ n, title, why, state, children }: { n: number; title
           <span className="setup-state">{STATE_WORD[state]}</span>
         </div>
         <p className="setup-why">{why}</p>
+        {state === 'later' && waiting && <div className="setup-controls">{waiting}</div>}
         {state !== 'later' && children && <div className="setup-controls">{children}</div>}
       </div>
     </li>

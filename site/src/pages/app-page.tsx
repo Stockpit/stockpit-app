@@ -1,7 +1,6 @@
 import { MotionConfig } from 'motion/react'
 import { useEffect, useState } from 'react'
 import { CustomCursor } from '@/components/custom-cursor'
-import type { StepState } from '@/components/setup-step'
 import type { ServerState } from '@/data/agent-server'
 import { findAccount, type LighterAccount } from '@/data/lighter-account'
 import { useStockMarkets } from '@/data/use-stock-markets'
@@ -9,6 +8,7 @@ import { loadAgentKey, type SavedAgentKey } from '@/lib/agent-key-store'
 import { DEFAULT_RULE, ruleProblemAcross, type CarryRule, type Limits } from '@/lib/agent-rule'
 import { DEFAULT_LIMITS, loadLimits, loadPicked, loadRule, saveLimits, savePicked, saveRule } from '@/lib/agent-store'
 import { useWallet } from '@/lib/browser-wallet'
+import { keyStepWaiting, setupStates } from '@/lib/setup-order'
 import { AddFundsPanel } from '@/sections/add-funds-panel'
 import { AgentConsole } from '@/sections/agent-console'
 import { AgentSignIn } from '@/sections/agent-sign-in'
@@ -21,7 +21,6 @@ import { SiteFooter } from '@/sections/site-footer'
 import { SiteHeader } from '@/sections/site-header'
 
 const NVDA = 15
-const stepState = (done: boolean, open: boolean): StepState => (done ? 'done' : open ? 'now' : 'later')
 
 // /app: the agent dashboard (PLAN 14). The action bar, the money card (Add USDG, Withdraw), then the setup steps as one
 // strip (folded away once done), then the agent, the markets and the results. Everything that moves money or touches the key is signed
@@ -110,24 +109,28 @@ export function AppPage() {
   // The rule fits the picked markets and Lighter's limits there (the same check as at hand-over), so the key may be made.
   const pickedSpecs = board.markets.filter((m) => picked.includes(m.id)).map((m) => m.spec)
   const ruleProblem = picked.length ? ruleProblemAcross(rule, pickedSpecs, limits) : 'Pick at least one market in the Markets step.'
+  const progress = { ready, funded, keyLocked, noMarkets: picked.length === 0, ruleProblem: picked.length ? ruleProblem : null }
+  const states = setupStates(progress)
 
   const setup = (
     <SetupStrip
       steps={[
         {
+          id: 'wallet',
           title: 'Wallet & USDG',
           done: ready && funded,
           notReady: ready ? 'Add USDG first: the first deposit opens your Lighter account.' : 'Connect your wallet first.',
-          node: <SetupWalletStep state={stepState(ready && funded, true)} account={account} onAccount={setAccount} />,
+          node: <SetupWalletStep state={states.wallet} account={account} onAccount={setAccount} />,
         },
         {
+          id: 'markets',
           title: 'Markets',
           done: keyLocked,
           ready: picked.length > 0,
           notReady: 'Pick at least one market.',
           node: (
             <SetupMarketsStep
-              state={stepState(keyLocked, ready)}
+              state={states.markets}
               markets={board.markets}
               rule={rule}
               limits={limits}
@@ -139,13 +142,14 @@ export function AppPage() {
           ),
         },
         {
+          id: 'rule',
           title: 'Rule & limits',
           done: keyLocked,
           ready: !ruleProblem,
           notReady: ruleProblem ?? undefined,
           node: (
             <SetupRuleStep
-              state={stepState(keyLocked, ready)}
+              state={states.rule}
               rule={rule}
               limits={limits}
               picked={picked}
@@ -156,11 +160,13 @@ export function AppPage() {
           ),
         },
         {
+          id: 'key',
           title: 'Key & start',
           done: keyLocked,
           node: (
             <SetupKeyStep
-              state={stepState(keyLocked, funded && !ruleProblem)}
+              state={states.key}
+              waiting={keyStepWaiting(progress)}
               address={wallet.address}
               account={account}
               picked={picked}
