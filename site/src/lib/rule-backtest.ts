@@ -1,6 +1,7 @@
-import { propose, type CarryRule, type Limits, type MarketSpec, type Side } from '@/lib/agent-rule'
+import { carryFor, propose, type CarryRule, type Limits, type MarketSpec, type Side } from '@/lib/agent-rule'
 import type { Candle } from '@/data/lighter-markets'
 import type { FundingHour } from '@/data/lighter-fundings'
+import { dayTime } from '@/lib/us-time'
 
 // "What would this rule have done over the last 30 days?" (owner, 8 Dec 2026). A simulation on Lighter's real hourly
 // funding and prices, run through the same `propose` the agent uses, so the backtest and the agent read the rule alike.
@@ -35,6 +36,13 @@ export type BacktestResult = {
   hoursHeld: number
   /** Worst point of the running total, dollars (0 or below). */
   worst: number
+  /**
+   * The best pay the rule's side could collect at any hour it looked, % a year, with that side and the hour (ms). Null
+   * when Lighter gave no funding rate at all. Lets a run with no trades say how far the market stayed from the rule.
+   */
+  peak: { carryPct: number; side: Side; at: number } | null
+  /** Hours the rule wanted to open but could not (Lighter's minimum size, the daily loss limit), with the first reason. */
+  blocked: { hours: number; reason: string } | null
 }
 
 const H = 3600_000
@@ -55,6 +63,8 @@ export function backtest(rule: CarryRule, limits: Limits, spec: MarketSpec, cand
   let realized = 0
   let worst = 0
   let hoursHeld = 0
+  let peak = null as BacktestResult['peak']
+  let blocked = null as BacktestResult['blocked']
   // Margin is assumed; equity starts at the largest-position limit so the daily loss limit has something to measure.
   const startEquity = limits.maxPositionUsd
   let dayStart = startEquity
@@ -77,6 +87,14 @@ export function backtest(rule: CarryRule, limits: Limits, spec: MarketSpec, cand
     const m: MarketSpec = { ...spec, mark: prev.c, fundingAprPct: prevPct === undefined ? null : yearly(prevPct) }
     const position = open ? { base: open.side === 'long' ? open.base : -open.base, entry: open.entry, unrealizedPnl: unrealized(open, prev.c), liquidationPrice: 0 } : null
     const p = propose(rule, limits, m, position, { equity, available: Number.MAX_SAFE_INTEGER, dayStartEquity: dayStart })
+
+    // The side this rule would hold at this rate (its only side, or whichever side Lighter pays) and what that collects.
+    if (m.fundingAprPct !== null) {
+      const side: Side = rule.only ?? (m.fundingAprPct >= 0 ? 'short' : 'long')
+      const carryPct = carryFor(side, m.fundingAprPct)
+      if (!peak || carryPct > peak.carryPct) peak = { carryPct, side, at: prev.t + H }
+    }
+    if (!open && p.kind === 'blocked') blocked = { hours: (blocked?.hours ?? 0) + 1, reason: blocked?.reason ?? p.reason }
 
     if (open && p.kind === 'close') {
       open.closeAt = prev.t + H
@@ -103,5 +121,28 @@ export function backtest(rule: CarryRule, limits: Limits, spec: MarketSpec, cand
   if (open) open.pricePnl = unrealized(open, last.c)
   const pricePnl = trades.reduce((a, t) => a + t.pricePnl, 0)
   const fundingPnl = trades.reduce((a, t) => a + t.fundingPnl, 0)
-  return { from: bars[0].t, to: last.t + H, hours: bars.length, trades, pricePnl, fundingPnl, net: pricePnl + fundingPnl, hoursHeld, worst }
+  return { from: bars[0].t, to: last.t + H, hours: bars.length, trades, pricePnl, fundingPnl, net: pricePnl + fundingPnl, hoursHeld, worst, peak, blocked }
+}
+
+const pct = (n: number) => `${n.toFixed(1)}%`
+
+/**
+ * Why a run found no trades, in plain words, from the same hours the run read (owner, 10 Dec 2026: a rule opening at
+ * 100% a year gave all zeros and looked broken). Null when it did trade, or when no reason below applies.
+ * `reasonShown`: Lighter's reason for the market is already on screen, so a blocked run only adds its hours.
+ */
+export function zeroTradeReason(r: BacktestResult, rule: Pick<CarryRule, 'enterAprPct'>, symbol: string, reasonShown = false): string | null {
+  if (r.trades.length > 0) return null
+  if (r.blocked) {
+    const hours = `${r.blocked.hours} hour${r.blocked.hours === 1 ? '' : 's'}`
+    return reasonShown
+      ? `No trades: your rule reached its open level for ${hours} in these 30 days but could not open there.`
+      : `No trades: your rule reached its open level for ${hours} but could not open. ${r.blocked.reason}`
+  }
+  if (!r.peak) return `No trades: Lighter gave no funding rates for ${symbol} in these 30 days.`
+  const { carryPct, side, at } = r.peak
+  if (carryPct >= rule.enterAprPct) return null
+  if (carryPct <= 0)
+    return `No trades: on ${symbol} ${side}s paid funding every hour of these 30 days, at least ${pct(-carryPct)} a year. Your rule opens a ${side} only when it collects ${pct(rule.enterAprPct)}.`
+  return `No trades: in these 30 days the most ${symbol} paid ${side}s was ${pct(carryPct)} a year (${dayTime(at)}). Your rule opens at ${pct(rule.enterAprPct)}.`
 }

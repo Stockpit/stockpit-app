@@ -690,9 +690,11 @@ fieldset.setup-row:disabled { opacity: 0.6; }
 .rule-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
 .rule-fields .setup-legend { grid-column: 1 / -1; }
 .rule-fields .setup-field input, .rule-fields .setup-field select, .rule-fields .setup-field.is-narrow input { width: 100%; }
-.rule-preview { display: flex; align-items: baseline; gap: 14px; padding: 14px 16px; border: 1px solid var(--color-accent); background: var(--color-accent-soft); }
+.rule-preview { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px 14px; padding: 14px 16px; border: 1px solid var(--color-accent); background: var(--color-accent-soft); }
 .rule-preview-count { flex: none; font-size: 28px; font-weight: 800; color: var(--color-accent-deep); }
-.rule-preview-text { font-size: 14px; line-height: 1.45; }
+.rule-preview-text { flex: 1 1 220px; font-size: 14px; line-height: 1.45; }
+/* When nothing would open: the closest market, on its own line across the box. */
+.rule-preview-hint { flex-basis: 100%; font-size: 14px; line-height: 1.45; color: var(--color-muted); }
 
 /* Results, receipts and withdraw. */
 .results { display: grid; gap: 14px; align-content: start; padding: 20px; border: 1px solid var(--color-line); min-width: 0; }
@@ -809,6 +811,8 @@ fieldset.setup-row:disabled { opacity: 0.6; }
 .rule-template.is-picked { border-color: var(--color-accent-deep); box-shadow: inset 3px 0 0 var(--color-accent); }
 .rule-template:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; }
 .rule-backtest { display: grid; gap: 12px; padding-top: 20px; border-top: 1px solid var(--color-line); }
+/* The run's notes (simulation, skip, why no trades) as separate lines, not one block. */
+.rule-backtest-run > p + p { margin-top: 8px; }
 .agent-receipt p { white-space: pre-line; }
 
 /* Built on Lighter, AI on OffRouter: both official marks side by side (offrouter-proof.tsx). */
