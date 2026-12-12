@@ -1,4 +1,4 @@
-// Plain words to a rule, English and Indonesian. The first sentence is the example from PLAN.md section 2.
+// Plain words to a rule, in English. The first sentence is the example from PLAN.md section 2.
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { DEFAULT_RULE, type CarryRule } from '../src/lib/agent-rule.ts'
@@ -11,8 +11,8 @@ const markets = [
 ]
 const current: CarryRule = DEFAULT_RULE
 
-test('PLAN example, Indonesian', () => {
-  const r = ruleFromWords('short NVDA kalau carry di atas 15%/tahun, maksimal $500, stop kalau rugi 5%', markets, current)
+test('PLAN example', () => {
+  const r = ruleFromWords('short NVDA when carry is above 15% a year, at most $500, stop if loss 5%', markets, current)
   assert.deepEqual(r.rule, { ...current, only: 'short', enterAprPct: 15, sizeUsd: 500, stopLossPct: 5 })
   assert.match(r.marketNote ?? '', /naming NVDA does not limit it\. To trade only NVDA, lock only NVDA in the Markets step/)
   assert.deepEqual(r.heard, ['Short only', 'Open at 15% a year', 'Size $500', 'Stop at a loss of 5%'])
@@ -25,8 +25,8 @@ test('English, every field, negative funding for a long', () => {
   assert.deepEqual(r.assumed, [])
 })
 
-test('Indonesian words for size and leverage, decimal comma, no side', () => {
-  const r = ruleFromWords('buka SPY kalau funding 15,5% setahun, leverage 3, ukuran 100 dolar, tutup kalau di bawah 1%', markets, current)
+test('size in dollars, leverage, decimal comma, no side', () => {
+  const r = ruleFromWords('open SPY when funding is 15,5% a year, leverage 3, size 100 dollars, close under 1%', markets, current)
   assert.equal(r.rule.enterAprPct, 15.5)
   assert.equal(r.rule.leverage, 3)
   assert.equal(r.rule.sizeUsd, 100)

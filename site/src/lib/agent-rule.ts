@@ -14,6 +14,8 @@ export type CarryRule = {
   leverage: number
   /** Close when the position is down this much from its entry, % of its entry value. */
   stopLossPct: number
+  /** Close when the position is up this much from its entry, % of its entry value. Unset or 0: no profit target. */
+  takeProfitPct?: number
   /** Open only this side. Unset: whichever side Lighter pays. */
   only?: Side
 }
@@ -83,7 +85,8 @@ export function describeRule(r: CarryRule, symbols: string[]): string {
   return (
     `Watch ${where}. Open a $${r.sizeUsd} ${what} at ${r.leverage}x ${when}${pick}, once that pay reaches ` +
     `${pct(r.enterAprPct)} a year. One position at a time. Close it when the pay falls under ${pct(r.exitAprPct)} a year, ` +
-    `or when it is down ${pct(r.stopLossPct)} from entry.`
+    `or when it is down ${pct(r.stopLossPct)} from entry` +
+    `${r.takeProfitPct && r.takeProfitPct > 0 ? `, or up ${pct(r.takeProfitPct)}` : ''}.`
   )
 }
 
@@ -105,6 +108,11 @@ export function carryRuleFrom(v: unknown): { rule: CarryRule } | { error: string
     stopLossPct: r.stopLossPct as number,
   }
   if (r.only === 'long' || r.only === 'short') rule.only = r.only
+  // The profit target is optional: absent, null and 0 all mean none, so rules saved before it existed keep working.
+  if (r.takeProfitPct !== undefined && r.takeProfitPct !== null) {
+    if (typeof r.takeProfitPct !== 'number' || !Number.isFinite(r.takeProfitPct)) return { error: 'rule.takeProfitPct must be a number' }
+    if (r.takeProfitPct !== 0) rule.takeProfitPct = r.takeProfitPct
+  }
   return { rule }
 }
 
@@ -122,6 +130,8 @@ export function ruleProblem(r: CarryRule, m: Pick<MarketSpec, 'minQuote' | 'maxL
   if (!(r.enterAprPct > 0)) return 'The open level must be above 0% a year.'
   if (!(r.exitAprPct < r.enterAprPct)) return 'The close level must be under the open level.'
   if (!(r.stopLossPct > 0 && r.stopLossPct < 100)) return 'The stop must be between 0% and 100%.'
+  if (r.takeProfitPct !== undefined && !(r.takeProfitPct >= 0 && r.takeProfitPct <= 1000))
+    return 'The take profit must be between 0% and 1000%, or empty for none.'
   return null
 }
 
@@ -192,8 +202,12 @@ export function propose(rule: CarryRule, limits: Limits, m: MarketSpec, position
     // The stop needs no funding rate, so it is checked first (3 Dec 2026: with no rate the agent skipped the stop too).
     if (lossPct >= rule.stopLossPct)
       return close(`Down ${pct(lossPct)} from entry. Your stop is ${pct(rule.stopLossPct)}.`)
+    // The profit target needs no funding rate either, so it sits beside the stop (owner, 12 Dec 2026: "profit stop").
+    const gainPct = -lossPct
+    const target = rule.takeProfitPct ?? 0
+    if (target > 0 && gainPct >= target) return close(`Up ${pct(gainPct)} from entry. Your take profit is ${pct(target)}.`)
     if (m.fundingAprPct === null)
-      return { kind: 'hold', reason: `Holding the ${side}, ${down} from entry. No ${m.symbol} funding rate from Lighter right now, so only your stop is checked.` }
+      return { kind: 'hold', reason: `Holding the ${side}, ${down} from entry. No ${m.symbol} funding rate from Lighter right now, so only your stop${target > 0 ? ' and take profit are' : ' is'} checked.` }
     const carry = carryFor(side, m.fundingAprPct)
     if (carry < rule.exitAprPct)
       return close(`The ${side} now collects ${pct(carry)} a year, under your close level of ${pct(rule.exitAprPct)}.`)

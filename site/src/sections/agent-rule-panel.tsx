@@ -73,6 +73,11 @@ export function AgentRulePanel({ rule, keyMarkets, locked = true, board, specs, 
   }
 
   const setField = (k: keyof CarryRule) => (e: React.ChangeEvent<HTMLInputElement>) => setDraft({ ...draft, [k]: Number(e.target.value) })
+  // The profit target is optional: an empty box removes it (0 also means none), so typing "0.5" is not cut short.
+  const setTakeProfit = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const { takeProfitPct: _, ...rest } = draft
+    setDraft(e.target.value === '' ? rest : { ...rest, takeProfitPct: Number(e.target.value) })
+  }
   const setSide = (e: React.ChangeEvent<HTMLSelectElement>) => {
     const { only: _, ...rest } = draft
     setDraft(e.target.value ? { ...rest, only: e.target.value as Side } : rest)
@@ -140,6 +145,7 @@ export function AgentRulePanel({ rule, keyMarkets, locked = true, board, specs, 
         <NumberField label="Size, $" value={draft.sizeUsd} onChange={setField('sizeUsd')} />
         <NumberField label="Leverage, x" value={draft.leverage} onChange={setField('leverage')} />
         <NumberField label="Stop at a loss of, %" value={draft.stopLossPct} onChange={setField('stopLossPct')} />
+        <NumberField label="Take profit at a gain of, % (empty: none)" value={draft.takeProfitPct} onChange={setTakeProfit} />
         {editLimits && (
           <>
             <NumberField
@@ -211,11 +217,11 @@ export function AgentRulePanel({ rule, keyMarkets, locked = true, board, specs, 
   )
 }
 
-function NumberField({ label, value, onChange }: { label: string; value: number; onChange: (e: React.ChangeEvent<HTMLInputElement>) => void }) {
+function NumberField({ label, value, onChange }: { label: string; value: number | undefined; onChange: (e: React.ChangeEvent<HTMLInputElement>) => void }) {
   return (
     <label className="setup-field is-narrow">
       <span>{label}</span>
-      <input type="number" inputMode="decimal" step={1} value={Number.isFinite(value) ? value : ''} onChange={onChange} />
+      <input type="number" inputMode="decimal" step={1} value={value !== undefined && Number.isFinite(value) ? value : ''} onChange={onChange} />
     </label>
   )
 }

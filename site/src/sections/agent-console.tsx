@@ -335,7 +335,8 @@ function AgentLive({
       if ('side' in p) {
         add(
           'act',
-          `→ propose ${p.kind} ${p.side} ${p.base} ${p.symbol} ≈ ${usd(p.notionalUsd)}${p.kind === 'open' ? ` at ${p.leverage}x` : ''} · waiting for your approve`,
+          // With Run on its own the server sends this itself on its next minute: there is nothing here to approve.
+          `→ ${onServer ? 'rule says' : 'propose'} ${p.kind} ${p.side} ${p.base} ${p.symbol} ≈ ${usd(p.notionalUsd)}${p.kind === 'open' ? ` at ${p.leverage}x` : ''} · ${onServer ? 'our server sends it, nothing to approve here' : 'waiting for your approve'}`,
           r.readAt,
         )
       } else {
@@ -347,7 +348,7 @@ function AgentLive({
       add('warn', `could not read Lighter · ${msg}`)
     }
     setLastRead(Date.now())
-  }, [address, agentKey, rule, limits, add, notNow])
+  }, [address, agentKey, rule, limits, add, notNow, onServer])
 
   // What the approve and stop jobs say, and how they end, goes into the log too.
   useEffect(() => {
@@ -740,6 +741,7 @@ function AgentLive({
             plan={order}
             source="agent"
             stopLossPct={rule.stopLossPct}
+            takeProfitPct={rule.takeProfitPct}
             freeUsd={reading?.account.available ?? null}
             readAt={reading?.readAt ?? null}
             busy={act.busy}
@@ -776,6 +778,7 @@ function AgentLive({
             plan={open.plan}
             source="close-now"
             stopLossPct={rule.stopLossPct}
+            takeProfitPct={rule.takeProfitPct}
             freeUsd={reading?.account.available ?? null}
             readAt={open.readAt}
             busy={act.busy}

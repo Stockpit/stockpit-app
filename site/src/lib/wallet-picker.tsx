@@ -112,6 +112,9 @@ export function mount(projectId: string): Promise<void> {
         <QueryClientProvider client={queryClient}>
           <RainbowKitProvider
             initialChain={robinhood}
+            // English for everyone: left alone, the Connect modal follows the browser and shows Indonesian on an Indonesian
+            // browser (owner, 12 Dec 2026: no Indonesian on the website).
+            locale="en-US"
             modalSize="compact"
             theme={lightTheme({ accentColor: '#0d0c0a', accentColorForeground: '#ffffff', borderRadius: 'small', fontStack: 'system' })}
           >
