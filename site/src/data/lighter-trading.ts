@@ -106,6 +106,14 @@ export const accountView = (a: TradingAccount, dayStartEquity: number): AccountV
 /** A fill on Lighter, only the fields we read. `timestamp` is ms; the account is the buyer when it is `bid_account_id`. */
 export type RawTrade = { trade_id: number; timestamp: number; type: string; market_id: number; size: string; price: string; ask_account_id: number; bid_account_id: number }
 
+/**
+ * One funding payment of an account, as Lighter's public /positionFunding lists it (only the fields we read). `change` is the
+ * amount in USDG, positive when the account received it. Matched on 12 Dec 2026 against real trades of account #56922:
+ * 0.222 CRCL long at a rate of -0.0044% an hour is 0.000441, 1.305 USAR short at 0.0053% is 0.000530, and the 3 Dec SMCI
+ * short's 0.00004 is the 0.000039 the account balance moved by. `timestamp` is in seconds, the other reads here use ms.
+ */
+export type RawFundingPayment = { timestamp: number; market_id: number; change: string }
+
 /** One fill of ours: `base` is positive when we bought, negative when we sold. */
 export type Fill = { at: number; market: number; base: number; price: number }
 
@@ -153,3 +161,44 @@ export async function readAccountTrades(account: number, sinceMs: number): Promi
   const list = j.trades ?? []
   return { fills: toFills(list, account, sinceMs), more: list.length === 100 && list[99].timestamp >= sinceMs, readAt: new Date() }
 }
+
+/** USDG received as funding on `markets` since `sinceMs` (negative when the account paid more than it received). */
+export const fundingReceived = (raw: RawFundingPayment[], sinceMs: number, markets: number[]): number =>
+  raw.filter((p) => p.timestamp * 1000 >= sinceMs && markets.includes(p.market_id)).reduce((sum, p) => sum + Number(p.change), 0)
+
+/**
+ * Funding payments since `sinceMs` from Lighter's public /positionFunding (no login needed). Reads one page of 100, newest
+ * first; `more` says the page was full and still reached back past `sinceMs`, so older payments may be missing.
+ */
+export async function readAccountFunding(account: number, sinceMs: number, markets: number[]): Promise<{ received: number; more: boolean; readAt: Date }> {
+  const j = await getJson<{ position_fundings?: RawFundingPayment[] }>(`/positionFunding?account_index=${account}&limit=100`)
+  const list = j.position_fundings ?? []
+  const oldest = list.length ? Math.min(...list.map((p) => p.timestamp)) : Infinity
+  return { received: fundingReceived(list, sinceMs, markets), more: list.length === 100 && oldest * 1000 >= sinceMs, readAt: new Date() }
+}
+
+/** The fee rates a market lists on Lighter, as fractions ("0.0000" is none). */
+export type FeeRates = Map<number, { taker: number; maker: number }>
+
+/** Every market's listed taker and maker fee, from the same /orderBookDetails the markets are read from. */
+export async function readFeeRates(): Promise<FeeRates> {
+  const d = await getJson<{ order_book_details?: { market_id: number; taker_fee?: string; maker_fee?: string }[] }>('/orderBookDetails')
+  return new Map((d.order_book_details ?? []).map((m) => [m.market_id, { taker: Number(m.taker_fee), maker: Number(m.maker_fee) }]))
+}
+
+/**
+ * Fees paid, only when Lighter lists no fee at all on every market we traded: then it is $0 and the page says so with the
+ * read time. A trade row carries no fee field, and an account's tier can differ from the listed rate, so when any traded
+ * market lists a fee, or none is listed, this answers null ("no data yet") instead of a number worked out from a rate.
+ */
+export function feesPaid(fills: Fill[], rates: FeeRates): number | null {
+  for (const m of new Set(fills.map((f) => f.market))) {
+    const r = rates.get(m)
+    if (!r || !(r.taker === 0 && r.maker === 0)) return null
+  }
+  return 0
+}
+
+/** What the account kept: the price result plus funding received, minus fees. Null while any of the three is unknown. */
+export const netResult = (realizedPnl: number | null, funding: number | null, fees: number | null): number | null =>
+  realizedPnl === null || funding === null || fees === null ? null : realizedPnl + funding - fees
