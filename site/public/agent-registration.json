@@ -1,0 +1,19 @@
+{
+  "type": "https://eips.ethereum.org/EIPS/eip-8004#registration-v1",
+  "name": "Stockpit",
+  "description": "An AI agent that trades stock perps on Lighter Robinhood with the owner's rule, USDG margin. It proposes each order for the owner to approve, or trades on its own inside the owner's limits with a Lighter key that cannot withdraw. Other agents can read live markets, funding and accounts through its MCP server or HTTP API: read only, free, no key. Perps can be liquidated and margin can be lost.",
+  "image": "https://stockpit.pro/media/agent-512.png",
+  "services": [
+    { "name": "web", "endpoint": "https://stockpit.pro/" },
+    { "name": "MCP", "endpoint": "https://stockpit.pro/mcp", "version": "2026-07-28" },
+    { "name": "OpenAPI", "endpoint": "https://stockpit.pro/openapi.json" },
+    { "name": "skill", "endpoint": "https://stockpit.pro/SKILL.md" },
+    { "name": "docs", "endpoint": "https://stockpit.pro/docs" },
+    { "name": "source code", "endpoint": "https://github.com/Stockpit/stockpit-app" }
+  ],
+  "x402Support": false,
+  "active": true,
+  "registrations": [
+    { "agentId": 26989, "agentRegistry": "eip155:4663:0x8004A169FB4a3325136EB29fA0ceB6D2e539a432" }
+  ]
+}
