@@ -7,6 +7,7 @@
   <a href="https://stockpit.pro/app">App</a> ·
   <a href="https://stockpit.pro/docs">Docs</a> ·
   <a href="https://stockpit.pro/security">Security</a> ·
+  <a href="https://stockpit.pro/token">$STOCKPIT</a> ·
   <a href="https://x.com/stockpithq">X</a>
 </p>
 
@@ -48,7 +49,15 @@ something fails: [SECURITY.md](SECURITY.md).
 | Partner attribution and test account | Lighter Robinhood | [#56922](https://stockpit.pro/agent/56922): orders carry it with a fee of 0, so Lighter counts trades made through Stockpit. The team's own test trades through the app: [its trades](https://stockpit.pro/api/v1/accounts/56922/trades) |
 | Market agent wallet | Robinhood Chain (chain id 4663), on OffRouter | [`0xda2599fe2A7c89a29D345b1DdB430DB8ef2e73da`](https://robinhoodchain.blockscout.com/address/0xda2599fe2A7c89a29D345b1DdB430DB8ef2e73da): pays the agent's own runs |
 
-Stockpit owns no token contract and never holds user funds.
+Stockpit never holds user funds. The app is free and works the same without the token.
+
+## Token
+
+`$STOCKPIT` on Robinhood Chain, launched on Pons: `0x8D059B48950DC9F9B7A21648cd390eCd023b7DE7`
+
+Check it on [Blockscout](https://robinhoodchain.blockscout.com/token/0x8D059B48950DC9F9B7A21648cd390eCd023b7DE7),
+[GeckoTerminal](https://www.geckoterminal.com/robinhood/tokens/0x8D059B48950DC9F9B7A21648cd390eCd023b7DE7) or [Pons](https://ponsfamily.com/launchpad/0x8D059B48950DC9F9B7A21648cd390eCd023b7DE7).
+This is the only contract; the same address is on [stockpit.pro/token](https://stockpit.pro/token) and in @stockpithq's bio.
 
 ## Where the key code is
 

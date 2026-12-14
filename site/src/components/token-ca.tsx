@@ -17,7 +17,7 @@ function useCopy(text: string) {
   return { copied, copy }
 }
 
-// Hero line: "$STOCKPIT CA 0x1234…abcd". One click copies the full address; "$STOCKPIT page" opens /token.
+// Hero line: "$STOCKPIT CA 0x1234…abcd". One click copies the full address. The header links to /token.
 export function HeroCa() {
   const { copied, copy } = useCopy(TOKEN_ADDRESS)
   if (!TOKEN_LIVE) return null
@@ -27,7 +27,6 @@ export function HeroCa() {
         <strong>${TOKEN_TICKER}</strong> <span className="text-muted">CA</span> {shortAddress(TOKEN_ADDRESS)}{' '}
         <span aria-live="polite" className="text-muted">{copied ? 'Copied' : 'Copy'}</span>
       </button>
-      <a className="setup-link" href="/token">${TOKEN_TICKER} page</a>
     </div>
   )
 }

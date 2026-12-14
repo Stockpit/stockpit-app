@@ -4,7 +4,7 @@
 import { ROBINHOOD_CHAIN } from '../lib/lighter-chain.ts'
 
 export const TOKEN_TICKER = 'STOCKPIT'
-export const TOKEN_ADDRESS: string = ''
+export const TOKEN_ADDRESS: string = '0x8D059B48950DC9F9B7A21648cd390eCd023b7DE7'
 
 export const isAddress = (a: string) => /^0x[0-9a-fA-F]{40}$/.test(a)
 export const TOKEN_LIVE = isAddress(TOKEN_ADDRESS)

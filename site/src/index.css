@@ -158,6 +158,8 @@ html:has(dialog[open]) .cursor { display: none; }
 .nav.is-scrolled { background: color-mix(in srgb, var(--color-paper) 88%, transparent); backdrop-filter: blur(12px); border-color: var(--color-line); }
 .nav-links { display: none; gap: 36px; font-size: 13px; font-weight: 500; letter-spacing: 0.04em; text-transform: uppercase; }
 @media (min-width: 900px) { .nav-links { display: flex; } }
+/* five links: tighter until there is room beside the logo */
+@media (min-width: 900px) and (max-width: 1099px) { .nav-links { gap: 22px; } }
 
 /* ---------- mobile menu (under 900px) ---------- */
 .nav.is-open { background: var(--color-paper); backdrop-filter: none; }
