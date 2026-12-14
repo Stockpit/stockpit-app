@@ -3,6 +3,7 @@ import path from 'node:path'
 import tailwindcss from '@tailwindcss/vite'
 import react from '@vitejs/plugin-react'
 import { defineConfig, type Plugin } from 'vite'
+import { TOKEN_ADDRESS, tokenNoscriptHtml } from './src/data/stockpit-token.ts'
 
 // The agent skill lives in the repo (skills/stockpit/SKILL.md) for `npx skills add`; the site also serves it at
 // /SKILL.md so `hermes skills install <site>/SKILL.md` and plain fetches get the same file.
@@ -22,8 +23,13 @@ function agentSkill(): Plugin {
   }
 }
 
+// The $STOCKPIT CA in index.html's plain-HTML block, from the same setting the hero reads; nothing before launch.
+function tokenCa(): Plugin {
+  return { name: 'stockpit-token-ca', transformIndexHtml: (html) => html.replace('<!--token-ca-->', tokenNoscriptHtml(TOKEN_ADDRESS)) }
+}
+
 export default defineConfig({
-  plugins: [react(), tailwindcss(), agentSkill()],
+  plugins: [react(), tailwindcss(), agentSkill(), tokenCa()],
   resolve: { alias: { '@': path.resolve(import.meta.dirname, 'src') } },
   // Candles go through our own origin: in production functions/lighter/candles.ts relays Lighter /candles with a 60 s
   // shared cache; in dev this proxy stands in.

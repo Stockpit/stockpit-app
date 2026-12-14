@@ -3,6 +3,7 @@ import { useEffect, useRef, useState, type MouseEvent } from 'react'
 import { BrandMark } from '@/components/brand-mark'
 import { RollText } from '@/components/roll-text'
 import { SocialLinks } from '@/components/social-links'
+import { TOKEN_LIVE, TOKEN_TICKER } from '@/data/stockpit-token'
 import { EASE_IN_OUT, EASE_OUT_EXPO, INTRO_DELAY } from '@/lib/motion-timing'
 
 // Pages, and the landing page's sections. A section link stays in-page on the landing page and goes back to it from
@@ -12,6 +13,7 @@ const NAV: { label: string; to: string; section?: boolean }[] = [
   { label: 'Stats', to: '/stats' },
   { label: 'Docs', to: '/docs' },
   { label: 'Security', to: '/security' },
+  ...(TOKEN_LIVE ? [{ label: `$${TOKEN_TICKER}`, to: '/token' }] : []),
 ]
 export const sectionLinks = (home: boolean) => NAV.map((n) => ({ label: n.label, href: n.section && !home ? `/${n.to}` : n.to }))
 

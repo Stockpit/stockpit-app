@@ -3,6 +3,7 @@ import { useEffect, useRef, useState, type PointerEvent } from 'react'
 import { CountUp } from '@/components/count-up'
 import { SectionLabel } from '@/components/section-label'
 import { SplitTextReveal } from '@/components/split-text-reveal'
+import { HeroCa } from '@/components/token-ca'
 import type { MarketsState } from '@/data/use-stock-markets'
 import { usdCompact } from '@/lib/format-number'
 import { scanMarkets } from '@/lib/market-scan'
@@ -97,6 +98,7 @@ export function HeroSection({ board }: { board: MarketsState }) {
                 </AnimatePresence>
               </span>
             </p>
+            <HeroCa />
           </motion.div>
         </div>
 
