@@ -12,10 +12,9 @@ test('ERC-8004 registration file has the fields the standard requires', () => {
   for (const s of file.services) assert.match(s.endpoint, /^https:\/\/(stockpit\.pro|github\.com\/Stockpit)\//)
 })
 
-// Empty until the owner registers; then one entry in the Identity Registry on Robinhood Chain (4663).
-test('any registration points at the registry on Robinhood Chain', () => {
-  for (const r of file.registrations) {
-    assert.ok(Number.isInteger(r.agentId))
-    assert.equal(r.agentRegistry, 'eip155:4663:0x8004A169FB4a3325136EB29fA0ceB6D2e539a432')
-  }
+// Registered 14 Dec 2026 in the Identity Registry on Robinhood Chain (4663), tx 0x503ecef5…14f1.
+test('the registration is agent #26989 in the registry on Robinhood Chain', () => {
+  assert.deepEqual(file.registrations, [
+    { agentId: 26989, agentRegistry: 'eip155:4663:0x8004A169FB4a3325136EB29fA0ceB6D2e539a432' },
+  ])
 })

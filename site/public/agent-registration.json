@@ -13,5 +13,7 @@
   ],
   "x402Support": false,
   "active": true,
-  "registrations": []
+  "registrations": [
+    { "agentId": 26989, "agentRegistry": "eip155:4663:0x8004A169FB4a3325136EB29fA0ceB6D2e539a432" }
+  ]
 }
