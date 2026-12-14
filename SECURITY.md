@@ -23,13 +23,18 @@ that could move a user's money.
 
 ## What the server holds
 
-Only in "Run on its own" mode. The key's seed is sealed with AES-256-GCM under a Worker secret, with the account and key
-slot bound in as associated data, so a sealed seed cannot be moved to another row (`agent/src/seal.ts`). It is opened
-only inside the Worker to sign an order, and no reply carries it: `toView()` in `agent/src/store.ts` leaves it out. All
-database queries use bound parameters.
+A sealed copy of the agent key, in both modes, so every browser the user's wallet signs in to shows the same agent. The
+key's seed is sealed with AES-256-GCM under a Worker secret, with the account and key slot bound in as associated data,
+so a sealed seed cannot be moved to another row (`agent/src/seal.ts`).
 
-In "Ask first" mode (the default) the seed stays in the user's browser and every order waits for the user to press
-Approve.
+The Worker opens it for two things only:
+
+- In "Run on its own" mode, and when the user presses Stop, to sign for the agent.
+- At sign-in, to hand the key to a browser whose wallet has just signed a sign-in message and owns the account on
+  Lighter (`signIn` in `agent/src/index.ts`). No other reply carries it: `toView()` in `agent/src/store.ts` leaves it out.
+
+In "Ask first" mode (the default) the user's browser signs with its own copy of the key, and every order waits for the
+user to press Approve. "Remove agent" deletes the server's copy. All database queries use bound parameters.
 
 ## Before an order is sent
 

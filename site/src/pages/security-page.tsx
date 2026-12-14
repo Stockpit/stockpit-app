@@ -174,11 +174,12 @@ export function SecurityPage() {
         <section className="sec-block" aria-labelledby="sec-server">
           <h2 id="sec-server" className="setup-title">Ask first or run on its own</h2>
           <p className="setup-why">
-            Ask first: the key stays in your browser and nothing is sent until you press Approve. Run on its own: our
-            server keeps a sealed copy and sends orders for you, through a relay in Tokyo. The lock still holds: no
-            withdrawal, no transfer, no other market. What changes is the risk if our server were broken into: someone
-            could make bad trades in your locked markets until the key expires. You can stop it, or take the key back,
-            at any time. Orders are checked against your limits when they are built and again before they are sent.
+            Your agent key is in your browser, and our server keeps a sealed copy in both modes, so every browser your
+            wallet signs in to shows the same agent. Ask first: your browser signs, and nothing is sent until you press
+            Approve. Run on its own: our server signs and sends orders for you, through a relay in Tokyo. The lock holds
+            in both: no withdrawal, no transfer, no other market. If our server were broken into, someone could make bad
+            trades in your locked markets until the key expires. You can stop the agent at any time, and Remove agent
+            deletes our copy. Orders are checked against your limits when they are built and again before they are sent.
           </p>
         </section>
 

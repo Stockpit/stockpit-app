@@ -2,10 +2,10 @@ import { secp256k1 } from '@noble/curves/secp256k1.js'
 import { keccak_256 } from '@noble/hashes/sha3.js'
 import { bytesToHex, hexToBytes, utf8ToBytes } from '@noble/hashes/utils.js'
 
-// "Open with wallet" (owner, 4 Dec 2026): the agent key lives in the browser that made it, so another browser (or the
-// live site after a test on localhost) showed "not running yet" while the agent traded on our server. The wallet that
-// owns the Lighter account signs one plain message (personal_sign: no gas, sends nothing), and the server checks the
-// signature against the account's wallet on Lighter. Shared by the site, which builds the message, and the server.
+// "Open with wallet" (owner, 4 Dec 2026): our server keeps the sealed agent key in both modes, so another browser can open
+// the same agent. Before the server hands the key over, the wallet that owns the Lighter account signs one plain message
+// (personal_sign: no gas, sends nothing), and the server checks the signature against the account's wallet on Lighter.
+// Shared by the site, which builds the message, and the server.
 
 /** How long a signed message is accepted after its time, either way (clock skew). */
 export const WALLET_LOGIN_MAX_AGE_MS = 10 * 60_000

@@ -11,7 +11,7 @@ const MODES = [
       'You get the order with its reason on the page, while it is open.',
       'You press Approve. Your browser signs it and sends it.',
     ],
-    key: 'Your browser',
+    signer: 'Your browser, after you approve',
   },
   {
     name: 'Run on its own',
@@ -21,7 +21,7 @@ const MODES = [
       'When your rule fires, it signs and sends the order inside your limits.',
       'You get the receipt. One button stops it.',
     ],
-    key: 'Our server, encrypted and locked',
+    signer: 'Our server, inside your limits',
   },
 ]
 
@@ -31,7 +31,8 @@ export function ModesSection() {
     <section id="modes" className="section bg-paper">
       <div className="wrap">
         <SectionHeading label="Two modes" title="Approve each trade," accent="or let it run.">
-          Both modes use the same rules and the same limits. The only difference is who presses the button.
+          Both modes use the same rules and the same limits. The only difference is who presses the button. Our
+          server keeps a sealed copy of the agent key in both, and that key can't withdraw.
         </SectionHeading>
         <ol>
           {MODES.map((m, i) => (
@@ -57,7 +58,7 @@ export function ModesSection() {
                   ))}
                 </ul>
                 <p className="mode-key">
-                  KEY LIVES IN <b className="ml-2">{m.key}</b>
+                  SIGNED BY <b className="ml-2">{m.signer}</b>
                 </p>
               </div>
             </motion.li>
