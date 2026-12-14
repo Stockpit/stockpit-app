@@ -20,7 +20,7 @@ export function TokenPage() {
       <SiteHeader home={false} />
       <main className="wrap app-main sec-main">
         <div className="section-head">
-          <SectionLabel>Token</SectionLabel>
+          <SectionLabel>{`$${TOKEN_TICKER}`}</SectionLabel>
           <h1 className="display" aria-label={`$${TOKEN_TICKER} on Robinhood Chain.`}>
             <SplitTextReveal text={`$${TOKEN_TICKER}`} onMount />
             <SplitTextReveal text="on Robinhood Chain." onMount className="is-serif" unitClassName="accent-text" delay={0.18} />
