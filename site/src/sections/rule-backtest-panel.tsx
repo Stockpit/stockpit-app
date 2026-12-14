@@ -3,14 +3,15 @@ import { readBacktestData } from '@/data/lighter-fundings'
 import { useAction } from '@/hooks/use-action'
 import type { CarryRule, Limits, MarketSpec } from '@/lib/agent-rule'
 import { signedUsd } from '@/lib/format-number'
-import { backtest, type BacktestResult } from '@/lib/rule-backtest'
+import { skipNote } from '@/lib/market-scan'
+import { backtest, zeroTradeReason, type BacktestResult } from '@/lib/rule-backtest'
 import { dayDate, dayTime } from '@/lib/us-time'
 
 // "Test this rule on the last 30 days" under the rule (owner, 8 Dec 2026). Reads Lighter's real hourly funding and
 // prices for one market and replays the draft rule over them (lib/rule-backtest.ts). Labelled as a simulation every
 // time: it is not a record of trades, and nothing here is sent anywhere.
 
-type Run = { symbol: string; rule: CarryRule; result: BacktestResult | null }
+type Run = { symbol: string; rule: CarryRule; result: BacktestResult | null; skip: string | null }
 
 export function RuleBacktestPanel({ rule, limits, specs }: { rule: CarryRule; limits: Limits; specs: MarketSpec[] }) {
   const act = useAction()
@@ -22,10 +23,11 @@ export function RuleBacktestPanel({ rule, limits, specs }: { rule: CarryRule; li
   const start = () =>
     void act.run(async () => {
       const { candles, fundings } = await readBacktestData(spec.id)
-      setRun({ symbol: spec.symbol, rule, result: backtest(rule, limits, spec, candles, fundings) })
+      setRun({ symbol: spec.symbol, rule, result: backtest(rule, limits, spec, candles, fundings), skip: skipNote(rule, limits, spec) })
     })
   const stale = run && JSON.stringify(run.rule) !== JSON.stringify(rule)
   const r = run?.result
+  const none = run && r ? zeroTradeReason(r, run.rule, run.symbol, Boolean(run.skip)) : null
 
   return (
     <section className="rule-backtest" aria-labelledby="rule-backtest-title">
@@ -53,12 +55,14 @@ export function RuleBacktestPanel({ rule, limits, specs }: { rule: CarryRule; li
 
       {run && !r && <p className="setup-small">Lighter gave too little history for {run.symbol} to test.</p>}
       {run && r && (
-        <div aria-live="polite">
+        <div className="rule-backtest-run" aria-live="polite">
           <p className="setup-small">
             Simulation on Lighter's real hourly funding and prices for {run.symbol}, {dayDate(r.from)} to {dayDate(r.to)}. Fills at
             the hour's close, no slippage, no fees, checked once an hour. Not a record of real trades and not a promise.
             {stale && ' The rule changed since this run: run it again to see the new one.'}
           </p>
+          {run.skip && <p className="setup-small">{run.skip}</p>}
+          {none && <p className="setup-small">{none}</p>}
           <dl className="setup-facts">
             <div>
               <dt>Trades</dt>

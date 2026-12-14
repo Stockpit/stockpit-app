@@ -1,14 +1,16 @@
 import { useEffect, useState } from 'react'
-import { readAccountTrades, tradeResults, type Fill } from '@/data/lighter-trading'
+import { feesPaid, netResult, readAccountFunding, readAccountTrades, readFeeRates, tradeResults, type FeeRates, type Fill } from '@/data/lighter-trading'
 import type { Receipt } from '@/lib/agent-run'
-import { signedUsd } from '@/lib/format-number'
+import { signedUsd, usd } from '@/lib/format-number'
 import { clock, dayTime } from '@/lib/us-time'
 
 // Results and receipts (owner's decision, 3 Dec 2026, PLAN 14.5). Every number comes from Lighter with its read time.
-// Funding received and fees paid stay "no data yet": Lighter's API docs do not say which /positionFunding field holds the
-// amount (or its sign), nor the unit of a trade's fee fields, and we do not guess money numbers. Net needs both.
+// Funding received is the sum of the `change` of Lighter's own /positionFunding list (USDG, matched against real trades on
+// 12 Dec 2026, see RawFundingPayment). Fees paid is $0 only while Lighter lists no fee on the markets traded; otherwise, and
+// whenever a read is missing or cut short, the cell says "no data yet": money numbers are not guessed here. Net needs all three.
 
 type Trades = { fills: Fill[]; more: boolean; readAt: Date }
+type Funding = { received: number; more: boolean; readAt: Date }
 
 export function AgentResults({
   accountIndex,
@@ -28,6 +30,8 @@ export function AgentResults({
   showReceipts?: boolean
 }) {
   const [trades, setTrades] = useState<Trades | null | 'error'>(null)
+  const [funding, setFunding] = useState<Funding | null | 'error'>(null)
+  const [rates, setRates] = useState<FeeRates | null | 'error'>(null)
   // Count again whenever a new receipt lands; otherwise once per visit is enough.
   const last = receipts[0]?.at ?? 0
   useEffect(() => {
@@ -35,13 +39,26 @@ export function AgentResults({
     readAccountTrades(accountIndex, since)
       .then((t) => alive && setTrades(t))
       .catch(() => alive && setTrades('error'))
+    readAccountFunding(accountIndex, since, markets)
+      .then((f) => alive && setFunding(f))
+      .catch(() => alive && setFunding('error'))
+    readFeeRates()
+      .then((r) => alive && setRates(r))
+      .catch(() => alive && setRates('error'))
     return () => {
       alive = false
     }
-  }, [accountIndex, since, last])
+    // `markets` is the key's lock, which only changes with a new key.
+  }, [accountIndex, since, last, markets.join(',')])
 
   const got = trades && trades !== 'error' ? trades : null
-  const sum = got ? tradeResults(got.fills.filter((f) => markets.includes(f.market))) : null
+  const mine = got ? got.fills.filter((f) => markets.includes(f.market)) : []
+  const sum = got ? tradeResults(mine) : null
+  const fund = funding && funding !== 'error' && !funding.more ? funding : null
+  const fees = got && rates && rates !== 'error' ? feesPaid(mine, rates) : null
+  const realized = sum && got && !got.more ? sum.realizedPnl : null
+  const net = netResult(realized, fund ? fund.received : null, fees)
+  const waiting = trades === null || funding === null || rates === null
   const cells: [string, string, string | null][] = [
     [
       'Trades',
@@ -53,9 +70,17 @@ export function AgentResults({
       trades === null ? '…' : !sum || !got || got.more ? 'no data yet' : signedUsd(sum.realizedPnl),
       got ? `from your fills on Lighter · ${clock(got.readAt)}` : null,
     ],
-    ['Funding received', 'no data yet', null],
-    ['Fees paid', 'no data yet', null],
-    ['Net', 'no data yet', 'needs funding and fees'],
+    [
+      'Funding received',
+      funding === null ? '…' : !fund ? 'no data yet' : signedUsd(fund.received, 4),
+      fund ? `Lighter's funding payments · ${clock(fund.readAt)}` : null,
+    ],
+    [
+      'Fees paid',
+      rates === null ? '…' : fees === null ? 'no data yet' : usd(fees),
+      fees === null ? null : `Lighter lists 0% fees on these markets · ${got ? clock(got.readAt) : ''}`,
+    ],
+    ['Net', waiting ? '…' : net === null ? 'no data yet' : signedUsd(net, 4), net === null ? 'needs all three above' : 'price result + funding − fees'],
   ]
 
   return (
@@ -73,8 +98,8 @@ export function AgentResults({
         ))}
       </dl>
       <p className="setup-small">
-        Funding and fees show once we have matched Lighter's funding and fee fields against a real trade. Lighter's docs do not say their units yet, and money
-        numbers are not guessed here.
+        Funding is Lighter's own list of funding payments for this account. Fees show $0 only while Lighter lists no fee on the markets traded. Anything
+        Lighter did not give, or gave only in part, says no data yet: money numbers are not guessed here.
       </p>
 
       {showReceipts && <h3 className="setup-legend">Receipts</h3>}

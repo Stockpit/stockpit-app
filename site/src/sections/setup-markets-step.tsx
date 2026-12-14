@@ -4,6 +4,7 @@ import type { StockMarket } from '@/data/lighter-markets'
 import type { CarryRule, Limits } from '@/lib/agent-rule'
 import { MAX_KEY_DAYS, MAX_KEY_MARKETS } from '@/lib/lighter-chain'
 import { marketPicks } from '@/lib/market-pick'
+import { sizeThatFits } from '@/lib/market-scan'
 import { signedPct, usd } from '@/lib/format-number'
 
 const DAY_CHOICES = [7, 30, 90, MAX_KEY_DAYS]
@@ -59,6 +60,8 @@ export function SetupMarketsStep({ state, markets, rule, limits, picked, onPick,
           const m = p.market
           const on = picked.includes(m.id)
           const status = p.skip ? 'is-skip' : p.opens ? 'is-opens' : 'is-wait'
+          // Skipped for size: the smallest whole-dollar size Lighter takes there at today's price, when that size fits.
+          const needs = p.skip ? sizeThatFits(rule, limits, m.spec) : null
           return (
             <button
               key={m.id}
@@ -67,7 +70,7 @@ export function SetupMarketsStep({ state, markets, rule, limits, picked, onPick,
               aria-pressed={on}
               disabled={!on && full}
               onClick={() => toggle(m.id)}
-              title={p.skip ? `Skipped: ${m.symbol} ${p.skip}.` : undefined}
+              title={p.skip ? `Skipped: ${m.symbol} ${p.skip}${needs ? `; $${needs} or more fits` : ''}.` : undefined}
             >
               <span className="setup-market-sym">{m.symbol}</span>
               <span className="setup-market-pay">
@@ -81,7 +84,7 @@ export function SetupMarketsStep({ state, markets, rule, limits, picked, onPick,
               </span>
               <span className={`setup-market-status ${status}`}>
                 {p.skip
-                  ? `skipped: ${p.skip.startsWith('allows up to') ? `max ${m.spec.maxLeverage}x` : 'order too small'}`
+                  ? `skipped: ${p.skip.startsWith('allows up to') ? `max ${m.spec.maxLeverage}x` : needs ? `needs $${needs}+` : 'order too small'}`
                   : p.opens
                     ? `past your ${rule.enterAprPct}%`
                     : p.toOpenPct === null

@@ -108,7 +108,7 @@ with their numbers, and an AI model on OffRouter (`gemma-4-31b`, in a GPU enclav
 not all in the facts is replaced by one code writes. Each AI note links the receipt OffRouter's enclave signed for it
 (`offrouter.org/proof`). The model only explains; the rule decides every trade.
 
-Rules can be typed in plain words (English or Indonesian) and are read without a model by
+Rules can be typed in plain words and are read without a model by
 `site/src/lib/rule-from-words.ts`; the user checks the filled fields before saving.
 
 Fees: none. Orders carry Lighter partner attribution to account #56922 with a fee of 0 (`site/src/lib/integrator.ts`), so

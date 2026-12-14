@@ -170,6 +170,13 @@ export const linkChat = (db: D1Database, account: number, chatId: string) =>
 
 export const agentByChat = (db: D1Database, chatId: string) => db.prepare('SELECT * FROM agents WHERE chat_id = ?').bind(chatId).first<AgentRow>()
 
+/** Every chat that follows an agent set to "Run on its own", running or stopped: the ones that depend on the courier. */
+export const serverChats = (db: D1Database) =>
+  db
+    .prepare("SELECT DISTINCT chat_id FROM agents WHERE mode = 'server' AND chat_id IS NOT NULL")
+    .all<{ chat_id: string }>()
+    .then((r) => r.results.map((x) => x.chat_id))
+
 // /stop and /resume: a muted chat gets no message the bot sends on its own, and still gets replies to its commands.
 export const muteChat = (db: D1Database, chatId: string, now: number) =>
   db.prepare('INSERT INTO telegram_muted (chat_id, muted_at) VALUES (?, ?) ON CONFLICT (chat_id) DO NOTHING').bind(chatId, now).run()

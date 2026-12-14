@@ -13,6 +13,7 @@ type Props = {
   /** The agent's proposal, or the user's "Close now" from the position card. */
   source: 'agent' | 'close-now'
   stopLossPct: number
+  takeProfitPct?: number
   /** Free margin on Lighter at the same read, to set the order's margin against. */
   freeUsd: number | null
   readAt: Date | null
@@ -23,8 +24,8 @@ type Props = {
   ownOrder?: ReactNode
 }
 
-const ROWS = (plan: OrderPlan, stopLossPct: number, freeUsd: number | null): [string, ReactNode][] => {
-  const t = ticketFacts(plan, stopLossPct)
+const ROWS = (plan: OrderPlan, stopLossPct: number, takeProfitPct: number | undefined, freeUsd: number | null): [string, ReactNode][] => {
+  const t = ticketFacts(plan, stopLossPct, takeProfitPct)
   return [
     ['Market', plan.symbol],
     ['Order', `${plan.kind === 'open' ? 'Open' : 'Close'} ${plan.side}`],
@@ -34,10 +35,11 @@ const ROWS = (plan: OrderPlan, stopLossPct: number, freeUsd: number | null): [st
     ['Margin', t.marginUsd === null ? 'frees the margin it holds' : `${usd(t.marginUsd)}${freeUsd === null ? '' : ` of ${usd(freeUsd)} free on Lighter`}`],
     ['Fees', 'none from Stockpit. Lighter charges 0% on its Standard tier.'],
     ['Stop', t.stopPrice === null ? 'not for a close' : `about ${usd(t.stopPrice)}, where it is down ${stopLossPct}%`],
+    ...(t.profitPrice === null ? [] : ([['Take profit', `about ${usd(t.profitPrice)}, where it is up ${takeProfitPct}%`]] as [string, ReactNode][])),
   ]
 }
 
-export function AgentOrderTicket({ plan, source, stopLossPct, freeUsd, readAt, busy, onApprove, onNotNow, ownOrder }: Props) {
+export function AgentOrderTicket({ plan, source, stopLossPct, takeProfitPct, freeUsd, readAt, busy, onApprove, onNotNow, ownOrder }: Props) {
   const [own, setOwn] = useState(false)
   if (own && ownOrder)
     return (
@@ -55,7 +57,7 @@ export function AgentOrderTicket({ plan, source, stopLossPct, freeUsd, readAt, b
         {plan.kind === 'open' ? 'Open' : 'Close'} {plan.side} <span className="num">{plan.base}</span> {plan.symbol}
       </p>
       <dl className="ticket-facts">
-        {ROWS(plan, stopLossPct, freeUsd).map(([k, v]) => (
+        {ROWS(plan, stopLossPct, takeProfitPct, freeUsd).map(([k, v]) => (
           <div key={k}>
             <dt>{k}</dt>
             <dd className="num">{v}</dd>

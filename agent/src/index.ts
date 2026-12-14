@@ -36,6 +36,7 @@ import {
   recentReceipts,
   removeAgent,
   runningAgents,
+  serverChats,
   setMode,
   setRule,
   setStatus,
@@ -46,6 +47,7 @@ import {
   wasRemoved,
   type AgentRow,
 } from './store'
+import { checkCourier, isHealthSlot, pushCourierDown } from './courier-health'
 import { HELP, LINK_TTL_MS, linkUrl, marketsText, newLinkCode, NOT_LINKED, parseCommand, pushReceipt, pushStopped, receiptsText, RESUMED, statusText, STOPPED, UNKNOWN } from './telegram'
 
 // The agent server (owner, 4 Dec 2026: the agent belongs to the Lighter account, not to a browser). /api/agent/* keeps
@@ -61,6 +63,8 @@ type Env = CourierEnv & {
   /** @stockpitai_bot. Without both, the bot is off: no webhook, no messages, everything else works. */
   TELEGRAM_BOT_TOKEN?: string
   TELEGRAM_WEBHOOK_SECRET?: string
+  /** The courier's Supabase project's public anon key. Only used for the daily check, to keep that project awake. */
+  SUPABASE_ANON_KEY?: string
 }
 
 const json = (status: number, body: unknown) => Response.json(body, { status, headers: { 'cache-control': 'no-store' } })
@@ -475,6 +479,18 @@ async function trackOutage(env: Env, row: AgentRow, ok: boolean, now: number, wh
   }
 }
 
+/** The daily courier check. Silent when the courier answers; otherwise every chat that depends on it hears why. Never throws. */
+async function runCourierHealth(env: Env) {
+  try {
+    const h = await checkCourier(env)
+    console.log(JSON.stringify({ courier_check: h.ok ? 'ok' : h.why }))
+    if (h.ok) return
+    for (const chat of await serverChats(env.DB)) await tell(env, chat, pushCourierDown(h.why))
+  } catch (e) {
+    console.log(JSON.stringify({ courier_check_error: e instanceof Error ? e.message : String(e) }))
+  }
+}
+
 /** One tick for one agent. Never throws: whatever happens ends up in the agent's note. */
 async function tick(env: Env, row: AgentRow) {
   const now = Date.now()
@@ -526,6 +542,7 @@ export default {
       ctx.waitUntil(writeMarketNote(env, event.scheduledTime))
       ctx.waitUntil(runFundingAlerts(env))
     }
+    if (isHealthSlot(event.scheduledTime)) ctx.waitUntil(runCourierHealth(env))
     const rows = await runningAgents(env.DB)
     // One at a time: the signer holds one active key per account and each tick reads Lighter a few times.
     ctx.waitUntil((async () => {

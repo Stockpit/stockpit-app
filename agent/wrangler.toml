@@ -10,6 +10,10 @@
 #   npx wrangler secret put TELEGRAM_WEBHOOK_SECRET        (random; the same value goes to setWebhook's secret_token)
 #   npx wrangler secret put OFFROUTER_KEY                  (OffRouter prepaid key off_sk_..., for the market note; without it
 #                                                           code writes every note; capped in src/market-note.ts at $0.05 a day)
+#   npx wrangler secret put SUPABASE_ANON_KEY              (optional; the courier project's PUBLIC anon key, Dashboard > Project
+#                                                           Settings > API. The daily 03:00 UTC courier check touches the project
+#                                                           with it to keep the free project from pausing; without it the check
+#                                                           still runs and tells Telegram when the courier does not answer)
 # After deploy, point Telegram at the Worker: setWebhook url=https://<agent host>/telegram secret_token=<same secret>
 name = "stockpit-agent"
 main = "src/index.ts"
