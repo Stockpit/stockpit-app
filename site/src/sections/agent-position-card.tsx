@@ -5,7 +5,8 @@ import type { PositionFacts } from '@/lib/position-facts'
 // The position card (owner's decision, 3 Dec 2026, PLAN 14.4): the open position against the rule, from one Lighter read.
 // The stop line fills as the loss grows toward the stop; the carry line shows the pay against the close level.
 
-export function AgentPositionCard({ facts, readAt, busy, onClose }: { facts: PositionFacts; readAt: Date; busy: boolean; onClose?: () => void }) {
+/** `exits`: who closes this position at the stop and the close level, in one sentence. */
+export function AgentPositionCard({ facts, exits, readAt, busy, onClose }: { facts: PositionFacts; exits?: string; readAt: Date; busy: boolean; onClose?: () => void }) {
   const f = facts
   const stopFill = Math.min(1, f.stopUsed)
   const carryGap = f.carryPct === null ? null : f.carryPct - f.closeUnderPct
@@ -77,10 +78,12 @@ export function AgentPositionCard({ facts, readAt, busy, onClose }: { facts: Pos
         </p>
         {carryGap !== null && (
           <p className={`setup-small ${carryGap < 0 ? 'setup-error' : ''}`}>
-            {carryGap < 0 ? 'Under the close level: the agent proposes to close.' : `${carryGap.toFixed(1)} points above the close level.`}
+            {carryGap < 0 ? 'Under the close level.' : `${carryGap.toFixed(1)} points above the close level.`}
           </p>
         )}
       </div>
+
+      {exits && <p className="setup-small">{exits}</p>}
 
       <div className="position-foot">
         {onClose && (

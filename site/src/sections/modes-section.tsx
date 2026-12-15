@@ -9,9 +9,9 @@ const MODES = [
     steps: [
       'The agent spots a setup that matches your rule.',
       'You get the order with its reason on the page, while it is open.',
-      'You press Approve. Your browser signs it and sends it.',
+      'You press Approve. Your browser signs it and sends it. Our server then closes it at your exits, page closed or not.',
     ],
-    signer: 'Your browser, after you approve',
+    signer: 'Your browser to open, our server to close',
   },
   {
     name: 'Run on its own',
@@ -31,8 +31,8 @@ export function ModesSection() {
     <section id="modes" className="section bg-paper">
       <div className="wrap">
         <SectionHeading label="Two modes" title="Approve each trade," accent="or let it run.">
-          Both modes use the same rules and the same limits. The only difference is who presses the button. Our
-          server keeps a sealed copy of the agent key in both, and that key can't withdraw.
+          Both modes use the same rules and the same limits. The only difference is who opens a trade. Our server
+          closes it at your exits in both, with a sealed copy of the agent key, and that key can't withdraw.
         </SectionHeading>
         <ol>
           {MODES.map((m, i) => (

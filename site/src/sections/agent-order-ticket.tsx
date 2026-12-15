@@ -87,6 +87,7 @@ export function AgentOrderTicket({ plan, source, stopLossPct, takeProfitPct, fre
         {source === 'close-now' ? 'Sends' : 'Approve sends'} only after a second read. If the numbers changed, nothing is sent.
         {onNotNow &&
           ' Not now sends nothing and skips this market and side for an hour, or until its pay dips under your open level. Stop is different: it closes everything.'}{' '}
+        {plan.kind === 'open' && 'Once it fills, our server runs the stop and your other exits, also with every page closed. '}
         Fees and the stop are estimates before the fill. The receipt shows Lighter's answer.
       </p>
     </div>

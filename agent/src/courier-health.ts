@@ -56,4 +56,4 @@ export async function checkCourier(env: HealthEnv, doFetch: typeof fetch = fetch
 
 export const pushCourierDown = (why: string) =>
   `The check on Stockpit's order courier failed today: ${why}.\n` +
-  'While it is down, "Run on its own" cannot send orders or close positions. This check runs once a day, and you hear again if it is still down.'
+  'While it is down, "Run on its own" cannot send orders, and our server cannot close positions at your stop in either mode. This check runs once a day, and you hear again if it is still down.'

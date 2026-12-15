@@ -101,8 +101,9 @@ const utc = (ms: number) => new Date(ms).toISOString().slice(0, 16).replace('T',
 const day = (unix: number) => new Date(unix * 1000).toISOString().slice(0, 10)
 
 export function statusText(a: ServerAgent, markets: { id: number; symbol: string }[], account: TradingAccount | null, readAt: Date): string {
+  const running = a.mode === 'ask' ? 'running, Ask first' : 'running on its own'
   return [
-    `Agent for Lighter account #${a.account}: ${a.status === 'running' ? 'running on its own' : 'stopped'}.`,
+    `Agent for Lighter account #${a.account}: ${a.status === 'running' ? running : 'stopped'}.`,
     `Rule: ${describeRule(a.rule, markets.map((m) => m.symbol))}`,
     `Key #${a.slot} trades only its locked markets until ${day(a.validUntil)}.`,
     a.note ? `Last check: ${a.note}` : 'Last check: no data yet.',

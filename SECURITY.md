@@ -17,7 +17,7 @@ that could move a user's money.
 - Before it is used, the key is locked on Lighter to the markets the user picked and to an expiry date. Lighter then
   refuses withdrawals and transfers made with it (error `71003`) and refuses every action after the date (`71001`).
   The server takes a key only after Lighter itself shows that lock (`agent/src/lighter-key-check.ts`).
-- The key carries no IP lock. In "Run on its own" orders leave through a relay whose address changes, and Lighter only
+- The key carries no IP lock. Orders our server sends leave through a relay whose address changes, and Lighter only
   accepts fixed addresses. Accepted risk: someone who broke into our server could make bad trades in the locked markets
   until the key expires. They could not withdraw or transfer. The user can stop the agent or take the key back at any time.
 
@@ -29,12 +29,16 @@ so a sealed seed cannot be moved to another row (`agent/src/seal.ts`).
 
 The Worker opens it for two things only:
 
-- In "Run on its own" mode, and when the user presses Stop, to sign for the agent.
+- To sign for the agent: every order in "Run on its own", the closing order in "Ask first", and when the user presses
+  Stop.
 - At sign-in, to hand the key to a browser whose wallet has just signed a sign-in message and owns the account on
   Lighter (`signIn` in `agent/src/index.ts`). No other reply carries it: `toView()` in `agent/src/store.ts` leaves it out.
 
-In "Ask first" mode (the default) the user's browser signs with its own copy of the key, and every order waits for the
-user to press Approve. "Remove agent" deletes the server's copy. All database queries use bound parameters.
+In "Ask first" mode (the default) the user's browser signs with its own copy of the key, and nothing opens until the
+user presses Approve. Right before that order is sent the page hands the position to the server, which closes it at the
+user's stop, take profit or close level with every page closed (`agent/src/ask-exits.ts`). The server never opens a
+position in this mode, its closing orders are reduce-only, and it leaves positions opened outside Stockpit alone. If the
+server does not answer, the page sends nothing. "Remove agent" deletes the server's copy. All database queries use bound parameters.
 
 ## Before an order is sent
 
@@ -48,9 +52,12 @@ user to press Approve. "Remove agent" deletes the server's copy. All database qu
 
 ## When something fails
 
-- Anything Lighter does not accept, or a send that gets no answer, stops the agent instead of retrying. A refusal such as
+- In "Run on its own", anything Lighter does not accept, or a send that gets no answer, stops the agent instead of
+  retrying. A refusal such as
   "not enough margin" would repeat, and an unanswered send may have landed. The user checks the receipt and presses
   Start again (`tick` in `agent/src/index.ts`).
+- In "Ask first", a close Lighter does not accept is tried again every minute from a fresh read: stopping would leave the
+  position without a stop, and a reduce-only order can never open or flip one. The chat hears about it once.
 - If the agent cannot run (Lighter unreachable, or any other error), the linked Telegram chat hears about it after five
   minutes and again when it runs again (`agent/src/outage.ts`). Missed minutes are not replayed: each minute reads the
   market fresh, so an old signal never becomes a trade.

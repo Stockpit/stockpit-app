@@ -19,9 +19,10 @@ import {
   type OrderPlan,
   type Side,
 } from '@/lib/agent-rule'
-import { describePositions, readAndPropose, readCloseNow, sendApproved, sendCloseNow, stopAll, type Reading, type Receipt } from '@/lib/agent-run'
+import { describePositions, readAndPropose, readCloseNow, sendApproved, sendCloseNow, stopAll, type Guard, type Reading, type Receipt } from '@/lib/agent-run'
 import { limitsText, loadLimits, loadNotNow, saveNotNow } from '@/lib/agent-store'
 import { browserAgentRuntime } from '@/lib/browser-agent-runtime'
+import { exitWatch, serverCloses } from '@/lib/exit-watch'
 import { usd } from '@/lib/format-number'
 import { staleNote } from '@/lib/stale-read'
 import { scanMarkets, type Scan } from '@/lib/market-scan'
@@ -35,6 +36,7 @@ import { AgentRulePanel } from '@/sections/agent-rule-panel'
 import { AgentModePanel, TelegramLogo } from '@/sections/agent-server-panel'
 import {
   AgentServerError,
+  guardPosition,
   keyGone,
   noServerAgent,
   postReceipt,
@@ -91,7 +93,7 @@ const capital = (t: string) => t.charAt(0).toUpperCase() + t.slice(1)
 // strip, then the agent on the left and the markets on the right, and below them the results and receipts. Money in and
 // out sits on the bar's Money line.
 // Before the key is locked it runs as a preview with the user's rule (the default until they change it); after, "Ask first" reads Lighter while this page is
-// open and nothing is sent until the user approves in the order ticket.
+// open and nothing opens until the user approves in the order ticket; our server then closes it at the user's exits.
 export function AgentConsole(props: Props) {
   // Keyed by wallet: another wallet is another agent, so its saved state is read fresh at mount.
   return props.address && props.agentKey ? (
@@ -261,11 +263,13 @@ function AgentLive({
   const known = agent !== null
   const onServer = agent?.mode === 'server'
   const stopped = agent?.status === 'stopped'
-  // By their text, so a new answer with the same rule does not start an extra pass.
+  // By their text, so a new answer with the same rule and guards does not start an extra pass.
   const ruleText = JSON.stringify(agent?.rule ?? pageRule)
   const limitsText_ = JSON.stringify(agent?.limits ?? loadLimits(address))
+  const guardsText = JSON.stringify(agent?.guards ?? [])
   const rule = useMemo(() => JSON.parse(ruleText) as CarryRule, [ruleText])
   const limits = useMemo(() => JSON.parse(limitsText_) as Limits, [limitsText_])
+  const guards = useMemo(() => JSON.parse(guardsText) as Guard[], [guardsText])
   const receipts = server?.receipts ?? []
 
   // The page's own copy (setup strip, this browser) follows the server's rule and limits.
@@ -333,10 +337,11 @@ function AgentLive({
       add('read', `read account #${agentKey.account} · free margin ${usd(r.account.available)} · ${describePositions(r.account, r.specs)}`, r.readAt)
       const p = r.proposal
       if ('side' in p) {
+        // The server sends this itself on its next minute: there is nothing here to approve.
+        const byServer = onServer || serverCloses(p, r, rule, guards)
         add(
           'act',
-          // With Run on its own the server sends this itself on its next minute: there is nothing here to approve.
-          `→ ${onServer ? 'rule says' : 'propose'} ${p.kind} ${p.side} ${p.base} ${p.symbol} ≈ ${usd(p.notionalUsd)}${p.kind === 'open' ? ` at ${p.leverage}x` : ''} · ${onServer ? 'our server sends it, nothing to approve here' : 'waiting for your approve'}`,
+          `→ ${byServer ? 'rule says' : 'propose'} ${p.kind} ${p.side} ${p.base} ${p.symbol} ≈ ${usd(p.notionalUsd)}${p.kind === 'open' ? ` at ${p.leverage}x` : ''} · ${byServer ? 'our server sends it, nothing to approve here' : 'waiting for your approve'}`,
           r.readAt,
         )
       } else {
@@ -348,7 +353,7 @@ function AgentLive({
       add('warn', `could not read Lighter · ${msg}`)
     }
     setLastRead(Date.now())
-  }, [address, agentKey, rule, limits, add, notNow, onServer])
+  }, [address, agentKey, rule, limits, guards, add, notNow, onServer])
 
   // What the approve and stop jobs say, and how they end, goes into the log too.
   useEffect(() => {
@@ -393,6 +398,8 @@ function AgentLive({
   // A margin block says how much is missing; the bar's main button becomes Add USDG with that amount.
   const needsUsd = asking && proposal && 'needsUsd' in proposal ? proposal.needsUsd : undefined
   const order = asking && proposal && 'side' in proposal ? proposal : null
+  // A close our server makes by itself within a minute. Review stays there for whoever wants it sooner.
+  const autoClose = order && reading && serverCloses(order, reading, rule, guards) ? order : null
   const close = () => setOpen(null)
 
   /** Shown here at once, then kept on our server for every browser and the Telegram chat. */
@@ -401,15 +408,8 @@ function AgentLive({
     postReceipt(agentKey, r).then(setServer, (e: unknown) => add('warn', `receipt not saved on our server · ${errorText(e)}`))
   }
 
-  // In "Ask first" this page is the agent: closing it stops the proposals, closes included. The browser asks before it
-  // closes, and the tab title says when an order waits for approval, so a background tab still gets noticed.
-  useEffect(() => {
-    if (!asking) return
-    const warn = (e: BeforeUnloadEvent) => e.preventDefault()
-    window.addEventListener('beforeunload', warn)
-    return () => window.removeEventListener('beforeunload', warn)
-  }, [asking])
-  const waiting = order ? `Approve? ${order.kind} ${order.side} ${order.symbol}` : null
+  // The tab title says when an order waits for approval, so a background tab still gets noticed.
+  const waiting = order && !autoClose ? `Approve? ${order.kind} ${order.side} ${order.symbol}` : null
   useEffect(() => {
     if (!waiting) return
     const before = document.title
@@ -423,6 +423,15 @@ function AgentLive({
   const held = reading?.specs.find((m) => (reading.account.positions.get(m.id)?.base ?? 0) !== 0)
   const heldPos = held && reading ? reading.account.positions.get(held.id) : undefined
   const facts = held && heldPos ? positionFacts(heldPos, held, rule) : null
+  const exits = agent && facts ? exitWatch(agent, facts) : null
+  // Only this page proposes the close of a position our server does not watch, so the browser asks before closing it.
+  const pageNeeded = exits?.closes === 'page'
+  useEffect(() => {
+    if (!pageNeeded) return
+    const warn = (e: BeforeUnloadEvent) => e.preventDefault()
+    window.addEventListener('beforeunload', warn)
+    return () => window.removeEventListener('beforeunload', warn)
+  }, [pageNeeded])
 
   // "Not now": nothing is sent; this market and side are not proposed again for an hour, or until the pay dips under the
   // open level. The read that follows can propose the next market.
@@ -452,6 +461,10 @@ function AgentLive({
     act.run(async (say) => {
       if (!order) return
       close()
+      if (order.kind === 'open') {
+        say('Asking our server to take over the stop…')
+        setServer(await guardPosition(agentKey, { market: order.market, side: order.side, by: 'rule' }))
+      }
       sent(await sendApproved(agentKey, rule, limits, order, browserAgentRuntime(address), notNow, say), say)
       await read()
     })
@@ -538,25 +551,27 @@ function AgentLive({
               text: proposal ? `Our server decides on the same read every minute. ${proposal.reason ?? ''}` : 'Our server decides every minute.',
               tone: 'hold',
             }
-          : order
-            ? {
-                label: 'Decision',
-                at,
-                text: `Proposes: ${order.kind} ${order.side} ${order.base} ${order.symbol} ≈ ${usd(order.notionalUsd)}${order.kind === 'open' ? ` at ${order.leverage}x` : ''}. Waiting for you in the order ticket.`,
-                tone: 'act',
-              }
-            : proposal
+          : autoClose
+            ? { label: 'Decision', at, text: `Close ${autoClose.side} ${autoClose.base} ${autoClose.symbol}. Our server sends it within a minute. ${autoClose.reason}`, tone: 'act' }
+            : order
               ? {
                   label: 'Decision',
                   at,
-                  text: `${proposal.kind === 'blocked' ? 'Blocked' : 'Hold'}. ${proposal.reason}`,
-                  tone: proposal.kind === 'blocked' ? 'warn' : 'hold',
+                  text: `Proposes: ${order.kind} ${order.side} ${order.base} ${order.symbol} ≈ ${usd(order.notionalUsd)}${order.kind === 'open' ? ` at ${order.leverage}x` : ''}. Waiting for you in the order ticket.`,
+                  tone: 'act',
                 }
-              : {
-                  label: 'Decision',
-                  text: readError ? NOT_ANSWERING : 'Waiting for the first read.',
-                  tone: readError ? 'warn' : 'hold',
-                }
+              : proposal
+                ? {
+                    label: 'Decision',
+                    at,
+                    text: `${proposal.kind === 'blocked' ? 'Blocked' : 'Hold'}. ${proposal.reason}`,
+                    tone: proposal.kind === 'blocked' ? 'warn' : 'hold',
+                  }
+                : {
+                    label: 'Decision',
+                    text: readError ? NOT_ANSWERING : 'Waiting for the first read.',
+                    tone: readError ? 'warn' : 'hold',
+                  }
   const liveSteps: CycleStep[] = [
     {
       label: 'Read markets',
@@ -582,11 +597,13 @@ function AgentLive({
       ? 'Stopped. The agent sends and proposes nothing until you start it again.'
       : onServer
         ? 'Our server reads Lighter every minute and acts on your rule. This page reads along.'
-        : order
-          ? `The agent proposes to ${order.kind} a ${order.side} on ${order.symbol}. Nothing is sent until you approve it in the order ticket.`
-          : proposal
-            ? proposal.reason
-            : 'Reading Lighter…'
+        : autoClose
+          ? `${autoClose.reason} Our server closes the ${autoClose.side} on ${autoClose.symbol} within a minute, or press Review to send it now.`
+          : order
+            ? `The agent proposes to ${order.kind} a ${order.side} on ${order.symbol}. Nothing is sent until you approve it in the order ticket.`
+            : proposal
+              ? proposal.reason
+              : 'Reading Lighter…'
 
   const barNow = act.busy
     ? (act.note ?? 'Working…')
@@ -598,13 +615,15 @@ function AgentLive({
           ? 'Running on our server. It sends orders without asking. Its receipts are below.'
           : stale
             ? stale
-            : order
-              ? `Proposes: ${order.kind} ${order.side} ${order.symbol} ≈ ${usd(order.notionalUsd)}${order.kind === 'open' ? ` at ${order.leverage}x` : ''}.`
-              : proposal
-                ? withLabel(proposal.kind === 'blocked' ? 'Blocked' : 'Holding', proposal.reason)
-                : readError
-                  ? NOT_ANSWERING
-                  : 'Reading Lighter…'
+            : autoClose
+              ? `Our server closes the ${autoClose.side} on ${autoClose.symbol} within a minute. ${autoClose.reason}`
+              : order
+                ? `Proposes: ${order.kind} ${order.side} ${order.symbol} ≈ ${usd(order.notionalUsd)}${order.kind === 'open' ? ` at ${order.leverage}x` : ''}.`
+                : proposal
+                  ? withLabel(proposal.kind === 'blocked' ? 'Blocked' : 'Holding', proposal.reason)
+                  : readError
+                    ? NOT_ANSWERING
+                    : 'Reading Lighter…'
 
   const barActions = stopped ? (
     <button type="button" className="setup-btn" disabled={act.busy} onClick={() => void resume()}>
@@ -673,7 +692,7 @@ function AgentLive({
             ? serverWait
             : onServer
               ? 'Run on its own: our server sends orders every minute, also with every page closed. Only you can withdraw, not the agent.'
-              : 'Ask first: runs only while a Stockpit page is open (behind other tabs is fine). Nothing is sent until you approve.',
+              : 'Ask first: nothing opens until you approve it here. Our server closes it at your exits, page open or not.',
           actions: known ? [{ label: 'Change', onClick: () => setOpen({ kind: 'mode' }) }] : [],
         }}
       />
@@ -696,7 +715,7 @@ function AgentLive({
       <div className="dash-grid">
         <div className="dash-left">
           {facts && reading && (
-            <AgentPositionCard facts={facts} readAt={reading.readAt} busy={act.busy || onServer} onClose={() => void askCloseNow(facts.market)} />
+            <AgentPositionCard facts={facts} exits={exits?.text} readAt={reading.readAt} busy={act.busy || onServer} onClose={() => void askCloseNow(facts.market)} />
           )}
           <Panel title="Agent">
             <AgentHeadline>{headline}</AgentHeadline>
@@ -807,7 +826,7 @@ function AgentLive({
           onSave={(r, l) => void saveNewRule(r, l)}
           editLimits
         />
-        <p className="setup-small">Saved on our server: every browser and, with Run on its own, the server use it from the next minute.</p>
+        <p className="setup-small">Saved on our server: every browser and the server use it from the next minute, also for a position that is already open.</p>
         <StepNote note={null} error={act.error} />
       </SidePanel>
 
@@ -852,7 +871,7 @@ function PreviewFacts({ count }: { count: number }) {
         <dt>After setup</dt>
         <dd>
           Your markets (Markets step) replace this list, the rule stays yours to change any time (Edit rule), and your account, positions and results show here
-          (Key & start step). From then on it proposes real orders, and nothing is sent until you approve.
+          (Key & start step). From then on it proposes real orders, and nothing opens until you approve.
         </dd>
       </div>
     </dl>

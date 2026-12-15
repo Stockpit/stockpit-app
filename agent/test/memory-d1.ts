@@ -11,7 +11,8 @@ export function memoryD1(): D1Database {
   const statement = (query: string, args: Arg[] = []) => ({
     bind: (...next: Arg[]) => statement(query, next),
     first: async () => (sql.prepare(query).get(...args) as unknown) ?? null,
-    all: async () => ({ results: sql.prepare(query).all(...args) }),
+    // Plain objects, as D1 gives them (node:sqlite rows have no prototype).
+    all: async () => ({ results: sql.prepare(query).all(...args).map((r) => ({ ...r })) }),
     run: async () => {
       sql.prepare(query).run(...args)
       return { success: true }

@@ -2,7 +2,7 @@
 // and the cron, and a removed key can never be saved back.
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { getAgent, lockIfChanged, putAgent, removeAgent, runningAgents, setMode, setRule, wasRemoved } from '../src/store.ts'
+import { dropGuards, getAgent, getGuards, linkChat, lockIfChanged, putAgent, putGuard, removeAgent, replaceGuards, runningAgents, serverChats, setMode, setRule, setStatus, wasRemoved } from '../src/store.ts'
 import { memoryD1 } from './memory-d1.ts'
 
 const NOW = 1_796_100_000_000
@@ -76,4 +76,36 @@ test('a removed key is gone from the server and remembered, other keys are not',
   // Removing twice (two tabs) is fine.
   await removeAgent(db, 1, 'pk-1', NOW + 2)
   assert.equal(await wasRemoved(db, 1, 'pk-1'), true)
+})
+
+const guard = (market: number, at = NOW) => ({ market, side: 'short' as const, by: 'rule' as const, at })
+
+test('an Ask first agent is ticked only while it runs and has a position to close', async () => {
+  const db = memoryD1()
+  await putAgent(db, agent(1, 'ask'), NOW)
+  await linkChat(db, 1, 'chat-1')
+  const ticked = async () => (await runningAgents(db)).map((r) => r.account)
+  assert.deepEqual(await ticked(), [])
+  assert.deepEqual(await serverChats(db), [], 'nothing of it depends on the courier yet')
+
+  await putGuard(db, 1, guard(15))
+  assert.deepEqual(await ticked(), [1])
+  assert.deepEqual(await serverChats(db), ['chat-1'], 'its stop leaves through the courier, so it hears when that is down')
+  await setStatus(db, 1, 'stopped', 'Stopped by you.', NOW + 1)
+  assert.deepEqual(await ticked(), [], 'stopped means stopped')
+})
+
+test('one guard per market, replaced when approved again, dropped only as the tick saw it', async () => {
+  const db = memoryD1()
+  await putAgent(db, agent(1, 'ask'), NOW)
+  await putGuard(db, 1, guard(15))
+  const seen = await getGuards(db, 1)
+  await putGuard(db, 1, { market: 15, side: 'long', by: 'own', at: NOW + 60_000 })
+  await dropGuards(db, 1, seen)
+  assert.deepEqual(await getGuards(db, 1), [{ market: 15, side: 'long', by: 'own', at: NOW + 60_000 }], 'approved again while the tick ran: it stays')
+
+  await replaceGuards(db, 1, [guard(3), guard(4)])
+  assert.deepEqual((await getGuards(db, 1)).map((g) => g.market).sort(), [3, 4])
+  await removeAgent(db, 1, 'pk-1', NOW)
+  assert.deepEqual(await getGuards(db, 1), [], 'gone with the agent')
 })

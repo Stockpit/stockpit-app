@@ -2,11 +2,12 @@ import { publicStatusBody, TEAM_ACCOUNT } from './public-status'
 import { readStockMarkets } from '@/data/lighter-markets'
 import { readMarketSpecs, readTradingAccount } from '@/data/lighter-trading'
 import { carryRuleFrom, ruleProblemAcross, type CarryRule, type Limits } from '@/lib/agent-rule'
-import { runOnce, stopAll, type AgentKey, type AgentMode, type AgentRuntime, type Receipt } from '@/lib/agent-run'
+import { runOnce, stopAll, type AgentKey, type AgentMode, type AgentRuntime, type Guard, type Receipt } from '@/lib/agent-run'
 import { LIGHTER_CHAIN_ID } from '@/lib/lighter-chain'
 import { isRestrictedCountry } from '@/lib/lighter-restricted'
 import { activateAgentKey, createAuthToken } from '@/lib/lighter-signer'
 import { personalSignSigner, readWalletLoginMessage, WALLET_LOGIN_MAX_AGE_MS } from '@/lib/wallet-proof'
+import { askTick, guardsFor } from './ask-exits'
 import { courierSend, type CourierEnv } from './courier'
 import { KeyCheckError, readKeyLock, type KeyLock } from './lighter-key-check'
 import { ALERT_USAGE, checkAlerts, listText, MAX_ALERTS_PER_CHAT, parseAlert, setText } from './funding-alerts'
@@ -22,6 +23,7 @@ import {
   agentByChat,
   dayStart,
   getAgent,
+  getGuards,
   getNote,
   isMuted,
   linkChat,
@@ -31,10 +33,12 @@ import {
   noteIfChanged,
   outageIfChanged,
   putAgent,
+  putGuard,
   putLinkCode,
   putNote,
   recentReceipts,
   removeAgent,
+  replaceGuards,
   runningAgents,
   serverChats,
   setMode,
@@ -52,8 +56,9 @@ import { HELP, LINK_TTL_MS, linkUrl, marketsText, newLinkCode, NOT_LINKED, parse
 
 // The agent server (owner, 4 Dec 2026: the agent belongs to the Lighter account, not to a browser). /api/agent/* keeps
 // each account's sealed key, rule, limits, mode, status and receipts, so every browser the wallet signs in to shows the
-// same agent. A cron tick every minute runs the rule for agents set to "Run on its own"; in "Ask first" an open page
-// proposes and the user approves, and the page reports what it sent here.
+// same agent. A cron tick every minute runs the rule for agents set to "Run on its own". In "Ask first" an open page
+// proposes, the user approves, and the page reports what it sent here; the same tick then runs the exits of what it opened
+// (ask-exits.ts).
 
 type Env = CourierEnv & {
   DB: D1Database
@@ -71,8 +76,8 @@ const json = (status: number, body: unknown) => Response.json(body, { status, he
 
 /** What every call answers with: the agent as stored now (without its seed) and its latest receipts. */
 async function agentState(env: Env, account: number): Promise<Response> {
-  const row = await getAgent(env.DB, account)
-  return json(200, { agent: row ? toView(row) : null, receipts: await recentReceipts(env.DB, account) })
+  const [row, guards, receipts] = await Promise.all([getAgent(env.DB, account), getGuards(env.DB, account), recentReceipts(env.DB, account)])
+  return json(200, { agent: row ? toView(row, guards) : null, receipts })
 }
 
 class BadRequest extends Error {}
@@ -104,6 +109,16 @@ function readReceipt(v: unknown): Receipt {
     throw new BadRequest('receipt is malformed')
   if (JSON.stringify(r).length > 8000) throw new BadRequest('receipt is too long')
   return r as unknown as Receipt
+}
+
+/** The position an Ask first page is about to open, for our server to run its exits. */
+function readGuard(v: unknown, markets: number[], now: number): Guard {
+  const g = (v ?? {}) as Record<string, unknown>
+  const market = int(g.market, 'guard.market')
+  if (!markets.includes(market)) throw new BadRequest('That market is not one your agent key is locked to.')
+  if (g.side !== 'long' && g.side !== 'short') throw new BadRequest('guard.side must be "long" or "short"')
+  if (g.by !== 'rule' && g.by !== 'own') throw new BadRequest('guard.by must be "rule" or "own"')
+  return { market, side: g.side, by: g.by, at: now }
 }
 
 const int = (v: unknown, name: string) => {
@@ -165,6 +180,8 @@ async function saveAgent(req: Request, b: Body, env: Env): Promise<Response> {
   if (problem) throw new BadRequest(problem)
 
   const now = Date.now()
+  // Before the new mode is stored: what our server traded on its own keeps its exits in Ask first.
+  if (current && current.mode !== mode) await replaceGuards(env.DB, account, mode === 'ask' ? guardsFor(acct, lock.markets, now) : [])
   await putAgent(
     env.DB,
     {
@@ -210,7 +227,8 @@ async function signIn(b: Body, env: Env): Promise<Response> {
   const row = await getAgent(env.DB, account)
   if (!row) throw new NoAgent('Our server has no agent for this account.')
   const seed = await openSeed(env.AGENT_SEAL_KEY, row.account, row.slot, row.seed_sealed)
-  return json(200, { agent: toView(row), receipts: await recentReceipts(env.DB, account), key: { slot: row.slot, seed, pubKey: row.pubkey } })
+  const [guards, receipts] = await Promise.all([getGuards(env.DB, account), recentReceipts(env.DB, account)])
+  return json(200, { agent: toView(row, guards), receipts, key: { slot: row.slot, seed, pubKey: row.pubkey } })
 }
 
 /** GET /api/agent/status: the team agent and the latest note as anyone may see them, with proof links. Two D1 reads. */
@@ -419,8 +437,11 @@ async function route(req: Request, env: Env): Promise<Response> {
       const problem = ruleProblemAcross(JSON.parse(row.rule), await readMarketSpecs(lock.markets), JSON.parse(row.limits))
       if (problem) throw new BadRequest(problem)
       await setMode(env.DB, row.account, 'server', 'running', 'Running on its own.', now)
+      await replaceGuards(env.DB, row.account, [])
     } else {
-      await setMode(env.DB, row.account, 'ask', row.status, 'Ask first: an open page proposes, and you approve each order.', now)
+      // Guards first: if the switch failed halfway, an open position would be left without its exits.
+      await replaceGuards(env.DB, row.account, guardsFor(await readTradingAccount(row.account), lock.markets, now))
+      await setMode(env.DB, row.account, 'ask', row.status, 'Ask first: an open page proposes, you approve, and our server runs the exits.', now)
     }
     await addReceipt(env.DB, row.account, { at: now, action: mode === 'server' ? 'Switched to Run on its own' : 'Switched to Ask first', reason: 'Changed by you.', sent: [] })
     return agentState(env, row.account)
@@ -435,6 +456,13 @@ async function route(req: Request, env: Env): Promise<Response> {
     if (!change) return agentState(env, row.account)
     await setRule(env.DB, row.account, JSON.stringify(rule), JSON.stringify(limits), now)
     await addReceipt(env.DB, row.account, change)
+    return agentState(env, row.account)
+  }
+  if (path === '/api/agent/guard') {
+    // An Ask first page asks this before it sends an approved open, so no position starts without our server on its exits.
+    if (row.mode !== 'ask') throw new BadRequest('This agent is not in Ask first any more.')
+    if (row.status !== 'running') throw new BadRequest('This agent is stopped. Press Start again first.')
+    await putGuard(env.DB, row.account, readGuard(b.guard, lock.markets, now))
     return agentState(env, row.account)
   }
   if (path === '/api/agent/receipt') {
@@ -496,10 +524,14 @@ async function tick(env: Env, row: AgentRow) {
   const now = Date.now()
   try {
     if (row.valid_until <= now / 1000) {
-      const note = 'The key expired, so the agent stopped. Lock it again in the Key & start step and hand it over again.'
+      const note = 'The key expired, so the agent stopped and cannot close positions. Lock it again in the Key & start step, then press Start again.'
       await setStatus(env.DB, row.account, 'stopped', note, now)
       await tell(env, row.chat_id, pushStopped(note))
       return
+    }
+    if (row.mode === 'ask') {
+      await askTick(env.DB, row, await agentKey(env, row), runtime(env, row), (text) => tell(env, row.chat_id, text), now)
+      return await trackOutage(env, row, true, now)
     }
     const { reading, receipt } = await runOnce(await agentKey(env, row), JSON.parse(row.rule), JSON.parse(row.limits), runtime(env, row))
     await trackOutage(env, row, true, now)

@@ -5,6 +5,11 @@ Versions follow [Semantic Versioning](https://semver.org); every version is also
 
 ## Unreleased
 
+### Agent and trading
+
+- Ask first: your stop loss, take profit and close level now run on our server every minute, also with every page closed.
+  Nothing opens until you approve it, and positions you open on Lighter yourself are left alone.
+
 ## v0.1.0 - 2026-12-15
 
 The first tagged version. It collects everything shipped from 1 to 15 December 2026.

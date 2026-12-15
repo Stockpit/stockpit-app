@@ -1,12 +1,13 @@
 import { nextNonce, type LighterReply } from '@/data/lighter-account'
 import { accountView, readMarketSpec, readMarketSpecs, readTradingAccount, type TradingAccount } from '@/data/lighter-trading'
-import { activeNotNow, closeOrder, ownOrder, proposeAcross, stillValid, type CarryRule, type Limits, type MarketSpec, type NotNow, type OrderPlan, type Proposal, type Side } from '@/lib/agent-rule'
+import { activeNotNow, closeOrder, exitProposal, ownOrder, proposeAcross, stillValid, type CarryRule, type Limits, type MarketSpec, type NotNow, type OpenedBy, type OrderPlan, type Proposal, type Side } from '@/lib/agent-rule'
 import { LIGHTER_CHAIN_ID, TX_TYPE } from '@/lib/lighter-chain'
 import { activateAgentKey, signCancelMarket, signLeverage, signMarketOrder } from '@/lib/lighter-signer'
 
-// One agent loop for both modes. "Ask first" runs it in the browser and sends only after the user approves; "Run on its
-// own" runs it in the Cloudflare Worker every minute. Either way: read Lighter, propose, read again, check again, sign
-// with the locked agent key, send. Nothing here touches the wallet, and the key cannot withdraw or transfer.
+// One agent loop for both modes. "Ask first" runs it in the browser and opens only after the user approves, while the
+// Cloudflare Worker closes what it opened (runGuards). "Run on its own" runs all of it in the Worker every minute. Either
+// way: read Lighter, propose, read again, check again, sign with the locked agent key, send. Nothing here touches the
+// wallet, and the key cannot withdraw or transfer.
 
 /** What one action did: its reason, Lighter's answer per transaction, and the position read afterwards. */
 export type Receipt = {
@@ -19,6 +20,9 @@ export type Receipt = {
   after?: string
 }
 
+/** A position opened through Stockpit in Ask first: our server runs its exits, also with every page closed. */
+export type Guard = { market: number; side: Side; by: OpenedBy; /** Unix ms it was approved. */ at: number }
+
 export type AgentMode = 'ask' | 'server'
 
 /** An agent as our server shows it to its owner, in either mode: everything except the sealed key. */
@@ -30,9 +34,11 @@ export type ServerAgent = {
   rule: CarryRule
   limits: Limits
   status: 'running' | 'stopped'
-  /** Who trades with the key: our server ('server', Run on its own) or an open page after each approve ('ask', Ask first). */
+  /** Who opens positions: our server ('server', Run on its own) or an open page after each approve ('ask', Ask first). */
   mode: AgentMode
   note: string | null
+  /** In Ask first: the positions our server closes by itself. */
+  guards?: Guard[]
   /** A Telegram chat follows this agent through @stockpitai_bot. */
   telegramLinked?: boolean
   updatedAt: number
@@ -201,6 +207,60 @@ export async function runOnce(key: AgentKey, rule: CarryRule, limits: Limits, rt
     if (e instanceof StaleProposalError) return { reading }
     throw e
   }
+}
+
+/** A guard is written before its order is sent, so an empty account this soon after may only mean "not filled yet". */
+export const GUARD_GRACE_MS = 5 * 60_000
+
+/** The open position a guard stands for, or null when it is gone or has turned to the other side. */
+function guardedPosition(account: TradingAccount, g: Guard) {
+  const p = account.positions.get(g.market)
+  return p && p.base !== 0 && p.base > 0 === (g.side === 'long') ? p : null
+}
+
+/**
+ * "Ask first", one tick on our server: close each guarded position its exits say to close, through the same second check
+ * as Approve. It never opens anything, and a position without a guard (opened by hand on Lighter, or since turned to the
+ * other side) is left alone. Each receipt is handed over as it is made, so a failure on the next one cannot lose it.
+ * Returns the guards whose position is gone, the positions it holds on to ("NVDA short"), and the guards in markets the
+ * key is no longer locked to, which Lighter would refuse.
+ */
+export async function runGuards(
+  key: AgentKey,
+  rule: CarryRule,
+  guards: Guard[],
+  rt: AgentRuntime,
+  onReceipt: (r: Receipt, plan: OrderPlan) => Promise<void>,
+): Promise<{ gone: Guard[]; watching: string[]; outside: Guard[] }> {
+  const account = await readTradingAccount(key.account)
+  const held = guards.filter((g) => guardedPosition(account, g))
+  const gone = guards.filter((g) => !held.includes(g) && Date.now() - g.at >= GUARD_GRACE_MS)
+  const mine = held.filter((g) => key.markets.includes(g.market))
+  const watching: string[] = []
+  const exitNow = (g: Guard, m: MarketSpec, a: TradingAccount): Proposal => {
+    const p = guardedPosition(a, g)
+    return p ? exitProposal(rule, m, p, g.by) : { kind: 'hold', reason: `No ${g.side} open on ${m.symbol} now.`, market: g.market }
+  }
+  const specs = mine.length ? await readMarketSpecs(mine.map((g) => g.market)) : []
+  for (const [i, g] of mine.entries()) {
+    const label = `${specs[i].symbol} ${g.side}`
+    const plan = exitNow(g, specs[i], account)
+    if (!('side' in plan)) {
+      watching.push(label)
+      continue
+    }
+    const again = async () => {
+      const [[m], a] = await Promise.all([readMarketSpecs([g.market]), readTradingAccount(key.account)])
+      return exitNow(g, m, a)
+    }
+    try {
+      await onReceipt(await sendChecked(key, plan, again, rt, () => {}), plan)
+    } catch (e) {
+      if (!(e instanceof StaleProposalError)) throw e
+      watching.push(label)
+    }
+  }
+  return { gone, watching, outside: held.filter((g) => !key.markets.includes(g.market)) }
 }
 
 /**

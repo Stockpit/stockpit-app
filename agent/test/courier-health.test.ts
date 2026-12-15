@@ -101,6 +101,6 @@ test('the check runs in one cron minute a day', () => {
 test('the message says why and what it means, without a dash or a promise', () => {
   const m = pushCourierDown('the courier did not answer (Could not resolve host)')
   assert.match(m, /Could not resolve host/)
-  assert.match(m, /cannot send orders or close positions/)
+  assert.match(m, /cannot send orders, and our server cannot close positions at your stop in either mode/)
   assert.doesNotMatch(m, /—|–/)
 })
