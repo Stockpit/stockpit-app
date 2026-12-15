@@ -651,7 +651,7 @@ fieldset.setup-row:disabled { opacity: 0.6; }
 .position-card { display: grid; gap: 16px; padding: 20px; border: 1px solid var(--color-ink); border-top: 3px solid var(--color-accent); }
 .position-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 8px 16px; }
 .position-title { font-size: clamp(24px, 2.6vw, 32px); font-weight: 800; line-height: 1; letter-spacing: var(--track-display); text-transform: uppercase; }
-.position-pnl { font-size: 22px; font-weight: 700; }
+.position-pnl { font-size: 22px; font-weight: 700; line-height: 1.25; }
 .position-pnl span { font-size: 15px; font-weight: 500; }
 .position-pnl.is-up { color: #2f6b3c; }
 .position-pnl.is-down { color: #9a3f1c; }

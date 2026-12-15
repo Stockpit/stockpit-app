@@ -7,6 +7,13 @@ Versions follow [Semantic Versioning](https://semver.org); every version is also
 
 ### Agent and trading
 
+- A stopped agent with a position still open has one button, Close position. Our server closes it and keeps trying until it
+  is closed ([#59](https://github.com/Stockpit/stockpit-app/pull/59)).
+- Results count the open position: closed trades, funding, fees, what is open now, and the total. The position card shows
+  profit or loss on your margin and funding since it opened
+  ([#59](https://github.com/Stockpit/stockpit-app/pull/59)).
+- When Lighter refuses an order because of the country a connection shows, the page says so in plain words
+  ([#59](https://github.com/Stockpit/stockpit-app/pull/59)).
 - Stop keeps going until nothing is open. If Lighter does not answer, our server tries again every minute, and the page
   and Telegram say what is still open. Before, one failed read could leave a position open under a stopped agent
   ([#58](https://github.com/Stockpit/stockpit-app/pull/58)).

@@ -19,7 +19,11 @@ export function AgentPositionCard({ facts, exits, readAt, busy, onClose }: { fac
           {f.side === 'long' ? 'Long' : 'Short'} {f.symbol}
         </h2>
         <p className={`position-pnl num ${f.pnlUsd >= 0 ? 'is-up' : 'is-down'}`}>
-          {signedUsd(f.pnlUsd)} <span>{signedPct(f.pnlPct)}</span>
+          {signedUsd(f.pnlUsd)}{' '}
+          <span>
+            {f.margin && `${signedPct(f.margin.pnlPct, 0)} on ${usd(f.margin.usd)} margin · `}
+            {signedPct(f.pnlPct, 1)} from entry
+          </span>
         </p>
       </div>
 
@@ -46,7 +50,7 @@ export function AgentPositionCard({ facts, exits, readAt, busy, onClose }: { fac
         </div>
         <div>
           <dt>Funding since open</dt>
-          <dd>no data yet</dd>
+          <dd className="num">{f.funding === null ? 'no data yet' : signedUsd(f.funding, 4)}</dd>
         </div>
       </dl>
 
@@ -84,9 +88,7 @@ export function AgentPositionCard({ facts, exits, readAt, busy, onClose }: { fac
             Close now
           </button>
         )}
-        <p className="setup-small">
-          Read from Lighter at {clock(readAt)}. Funding since open shows once we have checked Lighter's funding history on a real position.
-        </p>
+        <p className="setup-small">Read from Lighter at {clock(readAt)}.</p>
       </div>
     </section>
   )

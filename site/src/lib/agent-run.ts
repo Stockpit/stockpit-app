@@ -161,7 +161,7 @@ export async function readCloseNow(key: KeyMarkets, market: number): Promise<{ p
   const proposal: Proposal =
     !m || !p || p.base === 0
       ? { kind: 'hold', reason: `No open position on ${m?.symbol ?? `#${market}`} now.`, market }
-      : closeOrder(m, p.base, p.leverage ?? 1, `Closed by you from the position card.`)
+      : closeOrder(m, p.base, p.leverage ?? 1, 'You pressed Close now.')
   return { proposal, readAt: new Date() }
 }
 

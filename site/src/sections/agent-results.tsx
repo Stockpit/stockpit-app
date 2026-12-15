@@ -2,12 +2,14 @@ import { useEffect, useState } from 'react'
 import { feesPaid, netResult, readAccountFunding, readAccountTrades, readFeeRates, tradeResults, type FeeRates, type Fill } from '@/data/lighter-trading'
 import type { Receipt } from '@/lib/agent-run'
 import { signedUsd, usd } from '@/lib/format-number'
+import { answerText } from '@/lib/lighter-answer'
 import { clock, dayTime } from '@/lib/us-time'
 
 // Results and receipts (owner's decision, 3 Dec 2026, PLAN 14.5). Every number comes from Lighter with its read time.
 // Funding received is the sum of the `change` of Lighter's own /positionFunding list (USDG, matched against real trades on
 // 12 Dec 2026, see RawFundingPayment). Fees paid is $0 only while Lighter lists no fee on the markets traded; otherwise, and
-// whenever a read is missing or cut short, the cell says "no data yet": money numbers are not guessed here. Net needs all three.
+// whenever a read is missing or cut short, the cell says "no data yet": money numbers are not guessed here. The total
+// counts the open position too (owner, 15 Dec 2026: a losing "Net" next to a winning position looked wrong).
 
 type Trades = { fills: Fill[]; more: boolean; readAt: Date }
 type Funding = { received: number; more: boolean; readAt: Date }
@@ -18,6 +20,7 @@ export function AgentResults({
   sinceLabel = 'since the key was made',
   markets,
   receipts,
+  openPnl,
   showReceipts = true,
 }: {
   accountIndex: number
@@ -27,6 +30,8 @@ export function AgentResults({
   markets: number[]
   /** New receipts trigger a fresh count. Shown here unless the page lists them elsewhere. */
   receipts: Receipt[]
+  /** Profit or loss of what is open now, from the page's latest read; null before it. Left out where the page has no read. */
+  openPnl?: { usd: number; readAt: Date } | null
   showReceipts?: boolean
 }) {
   const [trades, setTrades] = useState<Trades | null | 'error'>(null)
@@ -58,17 +63,18 @@ export function AgentResults({
   const fees = got && rates && rates !== 'error' ? feesPaid(mine, rates) : null
   const realized = sum && got && !got.more ? sum.realizedPnl : null
   const net = netResult(realized, fund ? fund.received : null, fees)
+  const total = net === null || !openPnl ? null : net + openPnl.usd
   const waiting = trades === null || funding === null || rates === null
   const cells: [string, string, string | null][] = [
     [
-      'Trades',
+      'Orders filled',
       trades === null ? '…' : !sum || !got ? 'no data yet' : `${sum.trades}${got.more ? '+' : ''}`,
-      got ? `${sinceLabel} · ${clock(got.readAt)}` : null,
+      got ? `opens and closes ${sinceLabel} · ${clock(got.readAt)}` : null,
     ],
     [
-      'Realized P&L',
+      'Closed trades',
       trades === null ? '…' : !sum || !got || got.more ? 'no data yet' : signedUsd(sum.realizedPnl),
-      got ? `from your fills on Lighter · ${clock(got.readAt)}` : null,
+      got ? `profit or loss from your fills on Lighter · ${clock(got.readAt)}` : null,
     ],
     [
       'Funding received',
@@ -80,8 +86,15 @@ export function AgentResults({
       rates === null ? '…' : fees === null ? 'no data yet' : usd(fees),
       fees === null ? null : `Lighter lists 0% fees on these markets · ${got ? clock(got.readAt) : ''}`,
     ],
-    ['Net', waiting ? '…' : net === null ? 'no data yet' : signedUsd(net, 4), net === null ? 'needs all three above' : 'price result + funding − fees'],
   ]
+  if (openPnl === undefined) {
+    cells.push(['Net', waiting ? '…' : net === null ? 'no data yet' : signedUsd(net), net === null ? 'needs all three above' : 'closed trades + funding − fees'])
+  } else {
+    cells.push(
+      ['Open now', openPnl ? signedUsd(openPnl.usd) : '…', openPnl ? `not closed yet, so it still moves · ${clock(openPnl.readAt)}` : null],
+      ['Total', waiting || !openPnl ? '…' : total === null ? 'no data yet' : signedUsd(total), total === null ? 'needs all the others' : 'closed trades + funding − fees + open now'],
+    )
+  }
 
   return (
     <section className="results" aria-labelledby="results-title">
@@ -130,7 +143,7 @@ export function AgentResults({
                     <td className={ok ? 'is-ok' : unknown ? 'is-unknown' : r.sent.length ? 'is-refused' : ''}>
                       {r.sent.length === 0
                         ? 'nothing sent'
-                        : r.sent.map((s) => `${s.what}: ${s.code === 200 ? 'accepted' : s.code === 0 ? 'no answer' : `refused ${s.code}`}`).join(', ')}
+                        : r.sent.map((s) => `${s.what}: ${answerText(s)}`).join(', ')}
                     </td>
                     <td>{r.after ?? ''}</td>
                   </tr>

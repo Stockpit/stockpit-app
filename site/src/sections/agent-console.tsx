@@ -26,6 +26,7 @@ import { exitWatch, serverCloses } from '@/lib/exit-watch'
 import { usd } from '@/lib/format-number'
 import { staleNote } from '@/lib/stale-read'
 import { scanMarkets, type Scan } from '@/lib/market-scan'
+import { outcomeText } from '@/lib/lighter-answer'
 import { positionFacts } from '@/lib/position-facts'
 import { AgentActionBar } from '@/sections/agent-action-bar'
 import { AgentOrderTicket } from '@/sections/agent-order-ticket'
@@ -427,11 +428,15 @@ function AgentLive({
   const heldPos = held && reading ? reading.account.positions.get(held.id) : undefined
   const facts = held && heldPos ? positionFacts(heldPos, held, rule) : null
   const exits = agent && facts ? exitWatch(agent, facts) : null
+  const openPnl = reading && {
+    usd: agentKey.markets.reduce((sum, id) => sum + (reading.account.positions.get(id)?.unrealizedPnl ?? 0), 0),
+    readAt: reading.readAt,
+  }
   const stoppedText = !facts
     ? 'Stopped in every browser. Nothing is sent until you start it again.'
     : agent?.stopping
       ? `Stopped, but your ${facts.side} on ${facts.symbol} is not closed yet. Our server tries again every minute.`
-      : `Stopped, and your ${facts.side} on ${facts.symbol} is still open. Nothing closes it for you: press Close now on its card, or start the agent again.`
+      : `Stopped, but your ${facts.side} on ${facts.symbol} is still open, with no stop loss. Press Close position.`
   // Only this page proposes the close of a position our server does not watch, so the browser asks before closing it.
   const pageNeeded = exits?.closes === 'page'
   useEffect(() => {
@@ -454,15 +459,7 @@ function AgentLive({
 
   const sent = (r: Receipt, say: (s: string) => void) => {
     record(r)
-    const ok = r.sent.every((s) => s.code === 200)
-    const unknown = r.sent.some((s) => s.code === 0)
-    say(
-      ok
-        ? `Lighter accepted it. ${r.after ? `Now: ${r.after}.` : ''}`
-        : unknown
-          ? 'No answer from Lighter for part of it. See the receipt and check the position.'
-          : 'Lighter refused part of it. See the receipt.',
-    )
+    say(outcomeText(r))
   }
 
   const approve = () =>
@@ -634,9 +631,17 @@ function AgentLive({
                     : 'Reading Lighter…'
 
   const barActions = stopped ? (
-    <button type="button" className="setup-btn" disabled={act.busy} onClick={() => void resume()}>
-      Start again
-    </button>
+    <>
+      {facts && !agent?.stopping && (
+        // The same request as Stop: our server closes everything and keeps trying until nothing is open.
+        <button type="button" className={`setup-btn ${armStop ? 'agent-stop is-armed' : 'is-main'}`} disabled={act.busy} onClick={stop} onBlur={() => setArmStop(false)}>
+          {armStop ? 'Press again: close it' : 'Close position'}
+        </button>
+      )}
+      <button type="button" className="setup-btn" disabled={act.busy} onClick={() => void resume()}>
+        Start again
+      </button>
+    </>
   ) : (
     <>
       {order && (
@@ -723,7 +728,7 @@ function AgentLive({
       <div className="dash-grid">
         <div className="dash-left">
           {facts && reading && (
-            <AgentPositionCard facts={facts} exits={exits} readAt={reading.readAt} busy={act.busy || (onServer && !stopped)} onClose={() => void askCloseNow(facts.market)} />
+            <AgentPositionCard facts={facts} exits={exits} readAt={reading.readAt} busy={act.busy} onClose={onServer || stopped ? undefined : () => void askCloseNow(facts.market)} />
           )}
           <Panel title="Agent">
             <AgentHeadline>{headline}</AgentHeadline>
@@ -759,7 +764,13 @@ function AgentLive({
       </div>
 
       <div className="dash-bottom">
-        <AgentResults accountIndex={agentKey.account} since={agentKey.createdAt} markets={agentKey.markets} receipts={receipts} />
+        <AgentResults
+          accountIndex={agentKey.account}
+          since={agentKey.createdAt}
+          markets={agentKey.markets}
+          receipts={receipts}
+          openPnl={openPnl}
+        />
       </div>
 
       <SidePanel open={open?.kind === 'ticket'} title="Order ticket" onClose={close}>
