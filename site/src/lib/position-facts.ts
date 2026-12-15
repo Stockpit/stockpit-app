@@ -3,8 +3,7 @@ import type { AccountPosition } from '@/data/lighter-trading'
 import { profitPriceFor, stopPriceFor } from '@/lib/order-ticket'
 
 // The position card (owner's decision, 3 Dec 2026, PLAN 14.4): one open position held against the rule, from one
-// Lighter read. Funding received since open is not here: Lighter's docs do not say which field of /positionFunding holds
-// the amount or its sign, so the card shows "no data yet" for it until that is checked on a real position.
+// Lighter read.
 
 export type PositionFacts = {
   market: number
@@ -15,10 +14,12 @@ export type PositionFacts = {
   /** Value at the price now, $. */
   valueUsd: number
   leverage: number | null
+  /** Margin behind it at its leverage, $, and the P&L as % of that: the figure perps apps show. Null without a leverage. */
+  margin: { usd: number; pnlPct: number } | null
   entry: number
   mark: number
   pnlUsd: number
-  /** P&L as % of the entry value. */
+  /** P&L as % of the entry value, the same measure as the rule's stop and take profit. */
   pnlPct: number
   /** How much of the stop is used: 0 = not down, 1 = at the stop. Never below 0, can pass 1. */
   stopUsed: number
@@ -30,6 +31,8 @@ export type PositionFacts = {
   carryPct: number | null
   closeUnderPct: number
   liquidationPrice: number | null
+  /** Funding received since it opened, $, negative when it paid. Null when Lighter gave none. */
+  funding: number | null
 }
 
 export function positionFacts(p: AccountPosition, m: MarketSpec, rule: Pick<CarryRule, 'stopLossPct' | 'takeProfitPct' | 'exitAprPct'>): PositionFacts {
@@ -38,6 +41,7 @@ export function positionFacts(p: AccountPosition, m: MarketSpec, rule: Pick<Carr
   const entryValue = size * p.entry
   const pnlPct = entryValue > 0 ? (p.unrealizedPnl / entryValue) * 100 : 0
   const target = rule.takeProfitPct ?? 0
+  const marginUsd = p.leverage ? entryValue / p.leverage : 0
   return {
     market: m.id,
     symbol: m.symbol,
@@ -45,6 +49,7 @@ export function positionFacts(p: AccountPosition, m: MarketSpec, rule: Pick<Carr
     size,
     valueUsd: size * m.mark,
     leverage: p.leverage,
+    margin: marginUsd > 0 ? { usd: marginUsd, pnlPct: (p.unrealizedPnl / marginUsd) * 100 } : null,
     entry: p.entry,
     mark: m.mark,
     pnlUsd: p.unrealizedPnl,
@@ -55,5 +60,6 @@ export function positionFacts(p: AccountPosition, m: MarketSpec, rule: Pick<Carr
     carryPct: m.fundingAprPct === null ? null : carryFor(side, m.fundingAprPct),
     closeUnderPct: rule.exitAprPct,
     liquidationPrice: p.liquidationPrice > 0 ? p.liquidationPrice : null,
+    funding: p.funding,
   }
 }

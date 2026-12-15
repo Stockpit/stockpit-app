@@ -39,7 +39,7 @@ test('a close frees margin and has no stop', () => {
   assert.equal(t.stop, null)
 })
 
-const pos = (base: number, pnl: number): AccountPosition => ({ base, entry: 160, unrealizedPnl: pnl, liquidationPrice: 190, symbol: 'NVDA', openOrders: 0, leverage: 10, realizedPnl: 0 })
+const pos = (base: number, pnl: number): AccountPosition => ({ base, entry: 160, unrealizedPnl: pnl, liquidationPrice: 190, symbol: 'NVDA', openOrders: 0, leverage: 10, realizedPnl: 0, funding: null })
 
 test('position card, short 0.0631 from $160 (made up), up $0.08 at the real $158.64', () => {
   const f = positionFacts(pos(-0.0631, 0.0858), spec, DEFAULT_RULE)
@@ -82,6 +82,16 @@ test("liquidation price before the order: the same as Lighter's own for the real
   const mark = Number(crcl.account.positions[0].position_value) / 0.22
   const price = liquidationAfter(openAt('short', 0.22, mark), crclSpec, before)
   assert.ok(typeof price === 'number' && Math.abs(price - Number(crcl.account.positions[0].liquidation_price)) < 1e-4, String(price))
+})
+
+test('position card on the real CRCL short: P&L on its margin, as perps apps show it, and funding since it opened', () => {
+  const f = positionFacts(crclAccount.positions.get(24)!, crclSpec, DEFAULT_RULE)
+  assert.equal(f.pnlUsd, 0.57266)
+  assert.equal(f.margin?.usd.toFixed(2), '1.00', '$10.02 at 10x')
+  assert.equal(f.margin?.pnlPct.toFixed(1), '57.1')
+  assert.equal(f.pnlPct.toFixed(1), '5.7', 'from entry, the measure the stop uses')
+  assert.equal(f.funding, 0.002388)
+  assert.equal(positionFacts({ ...crclAccount.positions.get(24)!, leverage: null }, crclSpec, DEFAULT_RULE).margin, null)
 })
 
 test('liquidation: what other positions need comes off first, a covered long has none, missing numbers say so', () => {

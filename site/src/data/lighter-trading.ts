@@ -15,6 +15,8 @@ type RawPosition = {
   /** Margin fraction in percent, "10.00" is 10%, so 10x. */
   initial_margin_fraction?: string
   realized_pnl?: string
+  /** Funding on this position since it opened, positive when the account received it (despite the name). */
+  total_funding_paid_out?: string
 }
 
 export type RawTradingAccount = {
@@ -57,7 +59,17 @@ export async function readMarketSpecs(markets: number[]): Promise<MarketSpec[]> 
 }
 
 /** `leverage` from the position's margin fraction (null when Lighter gave none); `realizedPnl` is Lighter's own count. */
-export type AccountPosition = PositionView & { symbol: string; openOrders: number; leverage: number | null; realizedPnl: number }
+export type AccountPosition = PositionView & {
+  symbol: string
+  openOrders: number
+  leverage: number | null
+  realizedPnl: number
+  /**
+   * Funding received since the position opened, $, negative when it paid. Null when Lighter gave none. Checked 15 Dec 2026
+   * on #56922: 0.002388, the exact sum of its payments since the open; and the sign on eight other accounts' payments.
+   */
+  funding: number | null
+}
 
 export type TradingAccount = {
   /** The wallet that owns the account. */
@@ -81,6 +93,7 @@ export function toTradingAccount(a: RawTradingAccount): TradingAccount {
       openOrders: p.open_order_count,
       leverage: Number(p.initial_margin_fraction) > 0 ? Math.round(100 / Number(p.initial_margin_fraction)) : null,
       realizedPnl: Number(p.realized_pnl ?? 0) || 0,
+      funding: p.total_funding_paid_out === undefined ? null : Number(p.total_funding_paid_out),
     })
   }
   const [worth, needed] = [Number(a.cross_asset_value), Number(a.cross_maintenance_margin_requirement)]
