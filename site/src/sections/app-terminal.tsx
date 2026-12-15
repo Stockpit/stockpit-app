@@ -4,6 +4,8 @@ import { BrandMark } from '@/components/brand-mark'
 import { CommandLine, type Command } from '@/components/command-line'
 import { MarketChart, type ChartLevel } from '@/components/market-chart'
 import { MarketNote } from '@/components/market-note'
+import { MarketPicker, type PickerFoot } from '@/components/market-picker'
+import { MarketStrip } from '@/components/market-strip'
 import { MarketTable } from '@/components/market-table'
 import { FullButton, PaneButton, PaneEdge } from '@/components/pane-controls'
 import { SocialLinks } from '@/components/social-links'
@@ -13,6 +15,7 @@ import { noteLabel, useMarketNote } from '@/data/market-note'
 import { useAppLayout, type AppLayoutControls } from '@/hooks/use-app-layout'
 import type { FeedRow } from '@/lib/agent-feed'
 import type { CarryRule, Side } from '@/lib/agent-rule'
+import { capitalize } from '@/lib/capitalize'
 import type { FilledOrder } from '@/lib/filled-orders'
 import { signedPct, signedUsd, usd, usdCompact } from '@/lib/format-number'
 import type { Scan } from '@/lib/market-scan'
@@ -46,6 +49,8 @@ type Props = {
   skipped?: Map<number, string>
   shown: number | null
   onMarket: (id: number) => void
+  /** Said under the list of markets: which ones these are, and how to change them. */
+  marketsFoot: PickerFoot
   /** The open position, if any. */
   facts: PositionFacts | null
   /** The stop of an order waiting for approval, drawn on its market. */
@@ -123,7 +128,9 @@ export function AppTerminal(p: Props) {
 
       <main className="term-main">
         <h1 className="sr-only">Stockpit app</h1>
-        <Quote market={market} row={row} side={side} held={held} opensAt={p.rule.enterAprPct} />
+        <div className="term-head">
+          {market ? <Quote {...p} market={market} row={row} side={side} held={held} /> : <header className="term-quote" />}
+        </div>
         <div className="term-mid">
           {market ? (
             <MarketChart
@@ -182,40 +189,6 @@ function levelsFor(held: PositionFacts | null, proposedStop: number | null): Cha
   return proposedStop === null ? [] : [{ at: proposedStop, label: 'Stop', tone: 'down' }]
 }
 
-/** All markets in one line, best pay first; gold where the rule would open now. A mouse wheel moves it sideways. */
-function MarketStrip({ scan, rule, skipped, shown, onMarket }: Pick<Props, 'scan' | 'rule' | 'skipped' | 'shown' | 'onMarket'>) {
-  const strip = useRef<HTMLDivElement>(null)
-  // The market on the chart stays in sight, also when it was picked in the table or the log.
-  useEffect(() => {
-    // In braces: scrollIntoView returns a promise in newer browsers, and React takes a returned value for a clean-up.
-    strip.current?.querySelector('[aria-pressed=true]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
-  }, [shown])
-  return (
-    <div
-      ref={strip}
-      className="term-strip num"
-      role="group"
-      aria-label="Markets, best pay first"
-      onWheel={(e) => {
-        if (e.deltaX === 0) e.currentTarget.scrollLeft += e.deltaY
-      }}
-    >
-      <span>{rule.only ? `${rule.only === 'short' ? 'Shorts' : 'Longs'} collect` : 'Best pay now'}</span>
-      {scan.rows.map((r) => (
-        <button key={r.id} type="button" aria-pressed={r.id === shown} onClick={() => onMarket(r.id)}>
-          <b>{r.symbol}</b>
-          {r.carryPct !== null && (
-            <span className={r.opens && !skipped?.has(r.id) ? 'is-gold' : 'is-muted'}>
-              {!rule.only && `${r.side} `}
-              {r.carryPct.toFixed(1)}%
-            </span>
-          )}
-        </button>
-      ))}
-    </div>
-  )
-}
-
 function Stat({ name, extra, children }: { name: string; extra?: boolean; children: ReactNode }) {
   return (
     <dl className={extra ? 'is-extra' : undefined}>
@@ -225,26 +198,27 @@ function Stat({ name, extra, children }: { name: string; extra?: boolean; childr
   )
 }
 
+type QuoteProps = Pick<Props, 'scan' | 'markets' | 'rule' | 'skipped' | 'shown' | 'onMarket' | 'marketsFoot'> & { market: StockMarket; row: Scan['rows'][number] | undefined; side: Side; held: PositionFacts | null }
+
 /** The market on the chart in one line, and what the agent holds there. */
-function Quote({ market, row, side, held, opensAt }: { market: StockMarket | null; row: Scan['rows'][number] | undefined; side: Side; held: PositionFacts | null; opensAt: number }) {
-  if (!market) return <header className="term-quote" />
+function Quote({ market, row, side, held, scan, markets, rule, skipped, shown, onMarket, marketsFoot }: QuoteProps) {
+  const opensAt = rule.enterAprPct
   const carry = held ? held.carryPct : (row?.carryPct ?? null)
   return (
     <header className="term-quote num">
-      <h2>
-        {market.symbol}
+      <MarketPicker symbol={market.symbol} foot={marketsFoot} scan={scan} markets={markets} opensAt={opensAt} shown={shown} onMarket={onMarket} skipped={skipped}>
         {held && (
           <small className={held.side === 'short' ? 'is-down' : 'is-up'}>
-            {held.side === 'short' ? 'Short' : 'Long'}
+            {capitalize(held.side)}
             {held.leverage !== null && ` ${held.leverage}x`}
           </small>
         )}
-      </h2>
+      </MarketPicker>
       <strong>{market.price > 0 ? usd(market.price) : 'no data yet'}</strong>
       <Stat name="24h">
         <span className={market.changePct < 0 ? 'is-down' : 'is-up'}>{signedPct(market.changePct, 1)}</span>
       </Stat>
-      <Stat name={`${side === 'short' ? 'Shorts' : 'Longs'} collect`}>
+      <Stat name={`${capitalize(side)}s collect`}>
         {carry === null ? 'no data yet' : <span className={carry >= opensAt ? 'is-gold' : undefined}>{carry.toFixed(1)}% a year</span>}
       </Stat>
       <Stat name="24h volume" extra>
@@ -269,7 +243,7 @@ function Quote({ market, row, side, held, opensAt }: { market: StockMarket | nul
 }
 
 function Log({ feed, onMarket, layout }: Pick<Props, 'feed' | 'onMarket'> & { layout: AppLayoutControls }) {
-  const [open, setOpen] = useState('agent')
+  const [open, setOpen] = useState('log')
   const panel = useId()
   const rows = open === 'orders' ? feed.rows.filter((r) => r.order) : feed.rows
   return (
@@ -278,7 +252,7 @@ function Log({ feed, onMarket, layout }: Pick<Props, 'feed' | 'onMarket'> & { la
       <TabRow
         label="Log"
         tabs={[
-          { id: 'agent', label: 'Agent' },
+          { id: 'log', label: 'Log' },
           { id: 'orders', label: 'Trades' },
         ]}
         open={open}

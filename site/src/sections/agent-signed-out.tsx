@@ -79,6 +79,7 @@ export function AgentSignedOut({ agent, signIn, markets: board, marketsReadAt, s
       rule={agent.rule}
       shown={shown}
       onMarket={setShown}
+      marketsFoot={{ text: `The ${markets.length} markets this agent may trade. Sign in to change them.` }}
       facts={facts}
       orders={trades.orders}
       feed={{ rows, empty: 'Reading Lighter…' }}

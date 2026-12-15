@@ -1,7 +1,9 @@
 // The app's log: each order from Lighter's fills once, with the reason from its receipt, and refused orders kept in sight.
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { ageText, orderRows } from '@/lib/agent-feed'
+import { ageText, checkedRow, orderRows } from '@/lib/agent-feed'
+import type { TradingAccount } from '@/data/lighter-trading'
+import type { MarketSpec, PositionView } from '@/lib/agent-rule'
 import type { FilledOrder } from '@/lib/filled-orders'
 
 const T = 1_797_330_000_000
@@ -42,6 +44,18 @@ test('a refused or unanswered order has no fill, so it keeps its own line', () =
 test('what the owner changed is a line of its own', () => {
   const [row] = orderRows([], [{ at: T, action: 'Switched to Autopilot', reason: 'Changed by you.', sent: [] }], name)
   assert.deepEqual([row.kind, row.text], ['You', 'Switched to Autopilot'])
+})
+
+test('each look at Lighter is a line: what is open and what it makes, or that nothing is', () => {
+  const spec = (id: number, symbol: string) => ({ id, symbol }) as MarketSpec
+  const specs = [spec(30, 'CRCL'), spec(15, 'NVDA')]
+  const proposal = { kind: 'hold' as const, reason: 'Holding the short.' }
+  const look = (positions: [number, Partial<PositionView>][]) =>
+    checkedRow({ specs, proposal, readAt: new Date(T), account: { positions: new Map(positions) } as unknown as TradingAccount })
+  const none = look([[30, { base: 0, unrealizedPnl: 0 }]])
+  assert.deepEqual([none.kind, none.text, none.end, none.more], ['Checked', '2 markets, nothing open', undefined, ['Holding the short.']])
+  const held = look([[30, { base: -0.22, unrealizedPnl: -0.1 }], [15, { base: 0.1, unrealizedPnl: 0.4 }]])
+  assert.deepEqual([held.text, held.end, held.market], ['CRCL short, NVDA long', { text: '+$0.30', tone: 'up' }, 30])
 })
 
 test('ages stay short', () => {

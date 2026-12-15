@@ -8,7 +8,7 @@ export type AppLayout = { size: Partial<Record<Pane, number>>; hidden: Pane[] }
 
 /** Pixels; `start` is the size before anyone drags. The stylesheet also keeps room for the chart on small screens. */
 export const paneSizes: Record<Pane, { min: number; max: number; start: number }> = {
-  log: { min: 220, max: 720, start: 318 },
+  log: { min: 220, max: 720, start: 326 },
   below: { min: 120, max: 720, start: 240 },
   side: { min: 260, max: 520, start: 300 },
 }

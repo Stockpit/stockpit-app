@@ -1,4 +1,4 @@
-import type { Receipt } from '@/lib/agent-run'
+import type { Reading, Receipt } from '@/lib/agent-run'
 import { capitalize } from '@/lib/capitalize'
 import type { FilledOrder } from '@/lib/filled-orders'
 import { signedUsd, usd } from '@/lib/format-number'
@@ -46,6 +46,23 @@ function receiptRow(r: Receipt): FeedRow {
   if (r.sent.length === 0) return { ...base, kind: 'You', tone: 'muted' }
   if (r.sent.some((s) => s.code === 0)) return { ...base, order: true, kind: 'No answer', tone: 'gold' }
   return r.sent.every((s) => s.code === 200) ? { ...base, order: true, kind: 'Sent', tone: 'plain' } : { ...base, order: true, kind: 'Refused', tone: 'down' }
+}
+
+/** One look at Lighter, once a minute: what is open and what it makes, or how many markets were read, with the reason behind it. */
+export function checkedRow(r: Pick<Reading, 'specs' | 'account' | 'proposal' | 'readAt'>): FeedRow {
+  const base = { key: `c${r.readAt.getTime()}`, at: r.readAt.getTime(), kind: 'Checked', tone: 'muted' as const, more: [r.proposal.reason] }
+  const held = r.specs.flatMap((m) => {
+    const p = r.account.positions.get(m.id)
+    return p && p.base !== 0 ? [{ m, p }] : []
+  })
+  if (held.length === 0) return { ...base, text: `${r.specs.length} market${r.specs.length === 1 ? '' : 's'}, nothing open` }
+  const made = held.reduce((sum, { p }) => sum + p.unrealizedPnl, 0)
+  return {
+    ...base,
+    text: held.map(({ m, p }) => `${m.symbol} ${p.base > 0 ? 'long' : 'short'}`).join(', '),
+    end: { text: signedUsd(made), tone: plainTone(made) },
+    market: held[0].m.id,
+  }
 }
 
 /** Orders and receipts in one list, newest first. `name` gives a market's symbol; `unexplained` is said of an order with no receipt. */

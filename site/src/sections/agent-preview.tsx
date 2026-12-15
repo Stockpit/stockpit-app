@@ -104,6 +104,7 @@ export function AgentPreview({ address, account, accountError, ready, onAddFunds
         skipped={skipped}
         shown={shown}
         onMarket={setShown}
+        marketsFoot={{ text: 'Every stock perp on Lighter. Your agent can trade up to 16 of them.', change: { label: 'Pick its markets', onClick: () => setup.open('markets') } }}
         facts={null}
         orders={[]}
         feed={{ rows, empty: 'Reading Lighter…' }}

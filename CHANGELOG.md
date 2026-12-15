@@ -11,6 +11,9 @@ Versions follow [Semantic Versioning](https://semver.org); every version is also
   log beside it, and the agent with its rule and Stop on the right. Drag the edges to resize a pane, put it away, or
   maximize it; the browser remembers the layout. On phones the log is a tab and the agent opens from the bottom
   ([#61](https://github.com/Stockpit/stockpit-app/pull/61)).
+- A click on the market's name opens every market with a search box, and the line of markets on top can be dragged. The
+  log adds a line each minute the page looks at Lighter: what is open and what it makes, with the reason behind a click
+  ([#61](https://github.com/Stockpit/stockpit-app/pull/61)).
 - The chart marks where the agent bought and sold, draws your stop and entry, and shows past funding against your rule's
   levels. Drag it to look back and scroll to zoom ([#61](https://github.com/Stockpit/stockpit-app/pull/61)).
 - The AI note has its own tab, with who wrote it and its receipt ([#61](https://github.com/Stockpit/stockpit-app/pull/61)).

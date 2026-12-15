@@ -18,7 +18,7 @@ import { buttonCommands, ruleCommands } from '@/data/command-list'
 import { useAgentTrades } from '@/data/use-agent-trades'
 import { useAction } from '@/hooks/use-action'
 import { usePageLog } from '@/hooks/use-page-log'
-import { orderRows, type FeedRow } from '@/lib/agent-feed'
+import { checkedRow, orderRows, type FeedRow } from '@/lib/agent-feed'
 import { forgetAgentKey, type SavedAgentKey } from '@/lib/agent-key-store'
 import { ruleProblemAcross, skippedMarkets, type CarryRule, type Limits, type NotNow } from '@/lib/agent-rule'
 import { readAndPropose, sendApproved, stopAll, type Guard, type Reading, type Receipt } from '@/lib/agent-run'
@@ -50,6 +50,8 @@ import { AppTerminal, useShownMarket } from '@/sections/app-terminal'
 
 /** How often the open page reads Lighter again for a new proposal. */
 const READ_EVERY_MS = 60_000
+/** How many of those reads the log keeps: two hours. */
+const MAX_CHECKS = 120
 /** Stop waits this long for the second press. */
 const ARMED_MS = 6000
 /** In plain words; the browser's own error ("Failed to fetch") goes to the log only. */
@@ -81,6 +83,7 @@ export function AgentLive({
   // (3 Dec 2026: the log showed each pass three times).
   const [notNow, setNotNow] = useState<NotNow[]>(() => loadNotNow(address))
   const [reading, setReading] = useState<Reading | null>(null)
+  const [checks, setChecks] = useState<FeedRow[]>([])
   const [readError, setReadError] = useState<string | null>(null)
   const [armStop, setArmStop] = useState(false)
   // The agent as our server holds it for the account (owner, 4 Dec 2026): mode, status, rule, limits and receipts are the
@@ -161,6 +164,7 @@ export function AgentLive({
     try {
       const r = await readAndPropose(agentKey, rule, limits, browserAgentRuntime(address), notNow)
       setReading(r)
+      setChecks((was) => [checkedRow(r), ...was].slice(0, MAX_CHECKS))
       setReadError(null)
     } catch (e) {
       const msg = errorText(e)
@@ -359,7 +363,8 @@ export function AgentLive({
   }
 
   const trades = useAgentTrades({ account: agentKey.account, since: agentKey.createdAt, markets: agentKey.markets }, receipts[0]?.at ?? 0)
-  const past = [...pageRows, ...orderRows(trades.orders, receipts, name)].sort((a, b) => b.at - a.at)
+  // The newest read is the line on top, so the ones before it are the history.
+  const past = [...checks.slice(1), ...pageRows, ...orderRows(trades.orders, receipts, name)].sort((a, b) => b.at - a.at)
 
   // The server checks the rule against every locked market before Autopilot starts; say why before the user tries.
   const ruleProblem = reading ? ruleProblemAcross(rule, reading.specs, limits) : null
@@ -404,7 +409,10 @@ export function AgentLive({
   }
   const run = (text: string) => {
     const c = readCommand(text, keyMarkets, draft)
-    return { text: answerTo(c), showPanel: c.kind === 'rule' }
+    const answer = answerTo(c)
+    // Looking at another chart is not worth a line.
+    if (c.kind !== 'market') add('You', 'plain', `> ${text.trim()}`, answer ? [answer] : [])
+    return { text: answer, showPanel: c.kind === 'rule' }
   }
 
   const ownStart =
@@ -457,6 +465,10 @@ export function AgentLive({
         skipped={new Map(skips.map((x) => [x.id, x.why]))}
         shown={shown}
         onMarket={setShown}
+        marketsFoot={{
+          text: `The ${symbols.length === 1 ? 'market' : `${symbols.length} markets`} your agent may trade. A click only shows the chart.`,
+          change: { label: 'Change markets', onClick: () => setup.open('markets') },
+        }}
         facts={positions.find((p) => p.facts.market === shown)?.facts ?? null}
         proposedStop={toApprove && { market: toApprove.market, price: ticketFacts(toApprove, rule).stop?.price ?? null }}
         orders={trades.orders}
