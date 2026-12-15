@@ -8,14 +8,12 @@ import { liquidatesBeforeStop, liquidationAfter, ticketFacts } from '@/lib/order
 
 // The order ticket (owner's decision, 3 Dec 2026, PLAN 14.3). Everything about one order before it is sent, then three
 // answers: Approve (send exactly this), Your own order (change it, same hard limits), Not now (send nothing, skip this
-// market and side for an hour). A close from the position card has only its own confirm.
+// market and side for an hour).
 
 type Exits = Pick<CarryRule, 'stopLossPct' | 'takeProfitPct'>
 
 type Props = {
   plan: OrderPlan
-  /** The agent's proposal, or the user's "Close now" from the position card. */
-  source: 'agent' | 'close-now'
   rule: Exits
   /** The read the plan was built from, to set the order against the account. Null until the first read. */
   reading: Pick<Reading, 'specs' | 'account'> | null
@@ -72,7 +70,7 @@ export function OrderFacts({ plan, rule, reading }: Pick<Props, 'plan' | 'rule' 
   )
 }
 
-export function AgentOrderTicket({ plan, source, rule, reading, readAt, busy, onApprove, onNotNow, ownOrder }: Props) {
+export function AgentOrderTicket({ plan, rule, reading, readAt, busy, onApprove, onNotNow, ownOrder }: Props) {
   const [own, setOwn] = useState(false)
   if (own && ownOrder)
     return (
@@ -95,9 +93,9 @@ export function AgentOrderTicket({ plan, source, rule, reading, readAt, busy, on
       </p>
       <div className="ticket-actions">
         <button type="button" className="setup-btn is-main" disabled={busy} onClick={onApprove}>
-          {source === 'close-now' ? `Close ${plan.symbol} now` : 'Approve'}
+          Approve
         </button>
-        {ownOrder && source === 'agent' && (
+        {ownOrder && (
           <button type="button" className="setup-btn" disabled={busy} onClick={() => setOwn(true)}>
             Your own order
           </button>
@@ -110,7 +108,7 @@ export function AgentOrderTicket({ plan, source, rule, reading, readAt, busy, on
       </div>
       <p className="setup-small">
         {readAt && `Read from Lighter at ${clock(readAt)}. `}
-        {source === 'close-now' ? 'Sends' : 'Approve sends'} only after a second read. If the numbers changed, nothing is sent.
+        Approve sends only after a second read. If the numbers changed, nothing is sent.
         {onNotNow &&
           ' Not now sends nothing and skips this market and side for an hour, or until its pay dips under your open level. Stop is different: it closes everything.'}{' '}
         {plan.kind === 'open' && 'Once it fills, our server runs the stop and your other exits, also with every page closed. '}

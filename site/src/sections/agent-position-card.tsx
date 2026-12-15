@@ -5,9 +5,10 @@ import type { PositionFacts } from '@/lib/position-facts'
 
 // The position card (owner's decision, 3 Dec 2026, PLAN 14.4): the open position against the rule, from one Lighter read.
 // The stop and take profit lines fill as the price moves toward them; the carry line shows the pay against the close level.
+// It has no close button: the exits close it, or Stop does (owner, 15 Dec 2026).
 
 /** `exits`: who closes this position at the stop and the close level. */
-export function AgentPositionCard({ facts, exits, readAt, busy, onClose }: { facts: PositionFacts; exits: ExitWatch | null; readAt: Date; busy: boolean; onClose?: () => void }) {
+export function AgentPositionCard({ facts, exits, readAt }: { facts: PositionFacts; exits: ExitWatch | null; readAt: Date }) {
   const f = facts
   // With nobody to close it, the exits are only numbers in the rule, so the card does not say "closes".
   const closes = exits?.closes !== 'nobody'
@@ -82,14 +83,7 @@ export function AgentPositionCard({ facts, exits, readAt, busy, onClose }: { fac
 
       {exits && <p className={exits.closes === 'nobody' ? 'setup-error' : 'setup-small'}>{exits.text}</p>}
 
-      <div className="position-foot">
-        {onClose && (
-          <button type="button" className="setup-btn" disabled={busy} onClick={onClose}>
-            Close now
-          </button>
-        )}
-        <p className="setup-small">Read from Lighter at {clock(readAt)}.</p>
-      </div>
+      <p className="setup-small">Read from Lighter at {clock(readAt)}.</p>
     </section>
   )
 }

@@ -20,12 +20,12 @@ export type ExitWatch = { closes: 'server' | 'page' | 'nobody'; text: string }
 
 export function exitWatch(agent: Pick<ServerAgent, 'status' | 'stopping' | 'mode' | 'rule' | 'guards'>, held: { market: number; side: Side }): ExitWatch {
   if (agent.stopping) return { closes: 'server', text: 'You pressed Stop and this is not closed yet. Our server tries again every minute, also with every page closed.' }
-  if (agent.status === 'stopped') return { closes: 'nobody', text: 'The agent is stopped, so nothing closes this position for you, not even your stop.' }
-  if (agent.mode === 'server') return { closes: 'server', text: 'Our server closes it on your rule, also with every page closed. To close it yourself, press Stop.' }
+  if (agent.status === 'stopped') return { closes: 'nobody', text: 'The agent is stopped, so our server does not close this, not even at your stop.' }
+  if (agent.mode === 'server') return { closes: 'server', text: 'Our server closes it on your rule, also with every page closed. To close it sooner, press Stop.' }
   const guard = guardOf(agent.guards ?? [], held.market, held.side)
   if (!guard) return { closes: 'page', text: 'Not opened through Stockpit, so our server leaves it alone. This page proposes the close, only while it is open.' }
   const own = guard.by === 'own'
   const exits = ['stop', ...((agent.rule.takeProfitPct ?? 0) > 0 ? ['take profit'] : []), ...(own ? [] : ['close level'])]
   const at = exits.join(', ').replace(/, ([^,]*)$/, ' or $1')
-  return { closes: 'server', text: `${own ? 'Your own order. ' : ''}Our server closes it at your ${at}, also with every page closed.` }
+  return { closes: 'server', text: `${own ? 'Your own order. ' : ''}Our server closes it at your ${at}, also with every page closed. To close it sooner, press Stop.` }
 }
