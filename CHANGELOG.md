@@ -5,6 +5,11 @@ Versions follow [Semantic Versioning](https://semver.org); every version is also
 
 ## Unreleased
 
+### Website, API and Telegram
+
+- A Roadmap page in the header: what is planned, then every shipped change a visitor can see with its pull request, and how
+  many changes GitHub counts ([#62](https://github.com/Stockpit/stockpit-app/pull/62)).
+
 ### Agent and trading
 
 - The app is now one screen, laid out like a trading terminal: every market on top, one market's chart with the agent's

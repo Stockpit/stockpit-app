@@ -17,6 +17,9 @@ export const hourMinute = format({ hour: 'numeric', minute: '2-digit', timeZoneN
 /** "Dec 4, 2026". */
 export const dayDate = format({ month: 'short', day: 'numeric', year: 'numeric' })
 
+/** Days of one year in a list: "Dec 4". */
+export const monthDay = format({ month: 'short', day: 'numeric' })
+
 /** Receipts and trades: "Dec 4, 1:10 PM EST". */
 export const dayTime = format({ month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZoneName: 'short' })
 

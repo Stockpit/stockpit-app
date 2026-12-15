@@ -111,6 +111,7 @@ Pages:
 - `/agent/<account>`: one Lighter account as anyone can read it: equity, free margin, positions and their distance to
   liquidation.
 - `/stats`: what Stockpit earned (Lighter `partnerStats` for #56922) and live totals for the stock perps.
+- `/roadmap`: the plan, what shipped with its pull request, and GitHub's own count of merged changes.
 - `/api`: the read-only JSON API (`/api/v1/...`, `/openapi.json`, `/llms.txt`) with a live "Try it".
 
 `agent/` is a Cloudflare Worker with D1 and a cron every minute. It keeps a key only after Lighter shows it registered

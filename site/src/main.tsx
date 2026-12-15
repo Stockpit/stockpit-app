@@ -10,6 +10,7 @@ import { ApiPage } from '@/pages/api-page'
 import { DocsPage } from '@/pages/docs-page'
 import { AppPage } from '@/pages/app-page'
 import { MarketsPage } from '@/pages/markets-page'
+import { RoadmapPage } from '@/pages/roadmap-page'
 import { SecurityPage } from '@/pages/security-page'
 import { StatsPage } from '@/pages/stats-page'
 import { TokenPage } from '@/pages/token-page'
@@ -24,6 +25,7 @@ function page() {
   if (path === '/api') return <ApiPage />
   if (path === '/docs') return <DocsPage />
   if (path === '/stats') return <StatsPage />
+  if (path === '/roadmap') return <RoadmapPage />
   // Before launch /token is the home page, like any unknown path.
   if (path === '/token' && TOKEN_LIVE) return <TokenPage />
   // The old OffRouter page now lives at the top of /docs; links already shared still land there.
