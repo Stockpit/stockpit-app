@@ -153,7 +153,13 @@ export async function readAccount(index: number, signal?: AbortSignal): Promise<
   return toAccountRead(r.accounts[0], new Date())
 }
 
-export type Candle = { t: number; o: number; h: number; l: number; c: number }
+/** One candle: `t` is ms, `v` the dollars traded in it. */
+export type Candle = { t: number; o: number; h: number; l: number; c: number; v: number }
+
+/** A candle as Lighter sends it: `V` is the volume in dollars (its `v` counts shares). */
+export type RawCandle = Omit<Candle, 'v'> & { V: number }
+
+export const toCandle = ({ t, o, h, l, c, V }: RawCandle): Candle => ({ t, o, h, l, c, v: V })
 
 /**
  * Same-origin relay for Lighter `/candles` (the old `/candlesticks` answers an empty 403 to everyone since 1 Dec 2026).
@@ -165,8 +171,8 @@ export const CANDLES_PATH = '/lighter/candles'
 export async function readCandles(marketId: number, hours: number, signal?: AbortSignal): Promise<Candle[]> {
   const end = Math.floor(Date.now() / 1000)
   const q = `market_id=${marketId}&resolution=1h&start_timestamp=${end - hours * 3600}&end_timestamp=${end}&count_back=${hours}`
-  const r = await getJson<{ c?: Candle[] }>(`${CANDLES_PATH}?${q}`, signal, '')
-  return (r.c ?? []).map(({ t, o, h, l, c }) => ({ t, o, h, l, c })).sort((a, b) => a.t - b.t)
+  const r = await getJson<{ c?: RawCandle[] }>(`${CANDLES_PATH}?${q}`, signal, '')
+  return (r.c ?? []).map(toCandle).sort((a, b) => a.t - b.t)
 }
 
 async function getJson<T>(path: string, signal?: AbortSignal, base = LIGHTER_API): Promise<T> {

@@ -1,0 +1,73 @@
+import { useEffect, useRef, type PointerEvent } from 'react'
+import type { CarryRule } from '@/lib/agent-rule'
+import { capitalize } from '@/lib/capitalize'
+import type { Scan } from '@/lib/market-scan'
+
+type Props = {
+  scan: Scan
+  rule: CarryRule
+  skipped?: Map<number, string>
+  shown: number | null
+  onMarket: (id: number) => void
+}
+
+/** A press that moves less than this is a click on a market, not a drag. */
+const CLICK_PX = 4
+
+/** All markets in one line, best pay first; gold where the rule would open now. Drag it sideways or use a wheel. */
+export function MarketStrip({ scan, rule, skipped, shown, onMarket }: Props) {
+  const line = useRef<HTMLDivElement>(null)
+  const drag = useRef<{ x: number; left: number; moved: boolean } | null>(null)
+
+  // The market on the chart stays in sight, also when it was picked in the list, the table or the trades.
+  useEffect(() => {
+    // In braces: scrollIntoView returns a promise in newer browsers, and React takes a returned value for a clean-up.
+    line.current?.querySelector('[aria-pressed=true]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+  }, [shown])
+
+  const onDown = (e: PointerEvent<HTMLDivElement>) => {
+    // A finger already scrolls the line by itself.
+    if (e.pointerType === 'mouse' && e.button === 0) drag.current = { x: e.clientX, left: e.currentTarget.scrollLeft, moved: false }
+  }
+  const onMove = (e: PointerEvent<HTMLDivElement>) => {
+    const from = drag.current
+    if (!from) return
+    if (!from.moved) {
+      if (Math.abs(e.clientX - from.x) < CLICK_PX) return
+      from.moved = true
+      // From here the press belongs to the line, so letting go over a market does not open it.
+      e.currentTarget.setPointerCapture(e.pointerId)
+    }
+    e.currentTarget.scrollLeft = from.left - (e.clientX - from.x)
+  }
+  const letGo = () => (drag.current = null)
+
+  return (
+    <div
+      ref={line}
+      className="term-strip num"
+      role="group"
+      aria-label="Markets, best pay first"
+      onPointerDown={onDown}
+      onPointerMove={onMove}
+      onPointerUp={letGo}
+      onPointerCancel={letGo}
+      onWheel={(e) => {
+        if (e.deltaX === 0) e.currentTarget.scrollLeft += e.deltaY
+      }}
+    >
+      <span>{rule.only ? `${capitalize(rule.only)}s collect` : 'Best pay now'}</span>
+      {scan.rows.map((r) => (
+        <button key={r.id} type="button" aria-pressed={r.id === shown} onClick={() => onMarket(r.id)}>
+          <b>{r.symbol}</b>
+          {r.carryPct !== null && (
+            <span className={r.opens && !skipped?.has(r.id) ? 'is-gold' : 'is-muted'}>
+              {!rule.only && `${r.side} `}
+              {r.carryPct.toFixed(1)}%
+            </span>
+          )}
+        </button>
+      ))}
+    </div>
+  )
+}

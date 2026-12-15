@@ -32,7 +32,22 @@ export function mergeCandles(candles: Candle[], hours: number): Candle[] {
       h: Math.max(...group.map((c) => c.h)),
       l: Math.min(...group.map((c) => c.l)),
       c: group[group.length - 1].c,
+      v: group.reduce((sum, c) => sum + c.v, 0),
     })
   }
   return out
+}
+
+const HOUR_MS = 3_600_000
+
+/**
+ * The hourly candles with the price the board read just now. Candles are read again every few minutes and the board every
+ * 30 seconds, so without this the chart would trail the price beside it. An hour with no candle yet starts at this price.
+ */
+export function withLivePrice(candles: Candle[], price: number, now: number): Candle[] {
+  const last = candles.at(-1)
+  if (!last || !(price > 0)) return candles
+  const hour = Math.floor(now / HOUR_MS) * HOUR_MS
+  if (hour > last.t) return [...candles, { t: hour, o: price, h: price, l: price, c: price, v: 0 }]
+  return [...candles.slice(0, -1), { ...last, c: price, h: Math.max(last.h, price), l: Math.min(last.l, price) }]
 }

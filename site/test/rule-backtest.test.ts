@@ -7,7 +7,7 @@ import { toFundingHours } from '../src/data/lighter-fundings.ts'
 import { toMarketSpec, type Candle } from '../src/data/lighter-markets.ts'
 import { DEFAULT_RULE, type CarryRule } from '../src/lib/agent-rule.ts'
 import { DEFAULT_LIMITS } from '../src/lib/agent-store.ts'
-import { backtest } from '../src/lib/rule-backtest.ts'
+import { backtest, simulationText } from '../src/lib/rule-backtest.ts'
 
 const nvda = JSON.parse(readFileSync(new URL('./fixtures/lighter-rh-nvda-trading-2026-12-01.json', import.meta.url), 'utf8'))
 const spec = toMarketSpec(nvda.details, nvda.fundings)
@@ -27,6 +27,14 @@ test('30 real days of NVDA: the totals add up from the trades', () => {
     assert.ok(t.entry > 0 && t.base > 0)
     if (t.closeAt !== null) assert.ok(t.closeAt > t.openAt && t.closeReason)
   }
+})
+
+test('the result says how much money was in it, and every position had that size', () => {
+  const r = backtest(DEFAULT_RULE, DEFAULT_LIMITS, spec, candles, fundings)
+  assert.ok(r)
+  assert.match(simulationText('NVDA', r, DEFAULT_RULE), /Every position is \$10\.00 at 10x, about \$1\.00 of margin/)
+  // Rounded up to Lighter's size step, so a little over $10, and never grown by earlier gains.
+  for (const t of r.trades) assert.ok(t.base * t.entry >= 10 && t.base * t.entry < 10.1)
 })
 
 test('no look-ahead: changing what happens later never changes an earlier trade', () => {

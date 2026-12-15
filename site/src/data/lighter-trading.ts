@@ -1,3 +1,4 @@
+import { filledOrders } from '@/lib/filled-orders'
 import type { AccountView, MarketSpec, PositionView } from '@/lib/agent-rule'
 import { LIGHTER_API, toMarketSpec, type RawFunding, type RawMarket } from '@/data/lighter-markets'
 
@@ -146,23 +147,10 @@ export function toFills(raw: RawTrade[], account: number, sinceMs: number): Fill
  * read, so a position opened before the key was made has no entry here and its close is not counted.
  */
 export function tradeResults(fills: Fill[]): { trades: number; realizedPnl: number } {
-  const orders = new Set(fills.map((f) => `${f.market}|${f.at}|${Math.sign(f.base)}`))
-  const book = new Map<number, { base: number; entry: number }>()
-  let realizedPnl = 0
-  for (const f of fills) {
-    const p = book.get(f.market) ?? { base: 0, entry: 0 }
-    if (p.base === 0 || Math.sign(p.base) === Math.sign(f.base)) {
-      const base = p.base + f.base
-      book.set(f.market, { base, entry: (Math.abs(p.base) * p.entry + Math.abs(f.base) * f.price) / Math.abs(base) })
-      continue
-    }
-    const closed = Math.min(Math.abs(f.base), Math.abs(p.base))
-    realizedPnl += closed * (f.price - p.entry) * Math.sign(p.base)
-    const base = p.base + f.base
-    // A fill bigger than the position flips it: the rest opens at this fill's price.
-    book.set(f.market, { base, entry: Math.sign(base) === Math.sign(p.base) || base === 0 ? p.entry : f.price })
+  return {
+    trades: new Set(fills.map((f) => `${f.market}|${f.at}|${Math.sign(f.base)}`)).size,
+    realizedPnl: filledOrders(fills).reduce((sum, o) => sum + (o.pnl ?? 0), 0),
   }
-  return { trades: orders.size, realizedPnl }
 }
 
 /**

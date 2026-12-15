@@ -6,12 +6,18 @@ import { connect, disconnect, openWalletPicker, pickerReady, switchToRobinhood, 
 import { encBalanceOf, shortAddress, USDG, usdgFromUnits } from '@/lib/lighter-chain'
 import { DepositForm } from '@/sections/deposit-form'
 
-type Props = { state: StepState; account: LighterAccount | null | undefined; onAccount: (a: LighterAccount | null) => void }
+type Props = {
+  state: StepState
+  account: LighterAccount | null | undefined
+  onAccount: (a: LighterAccount | null) => void
+  /** Closes the side panel this step is in: the wallet picker is an ordinary layer, so it would open behind the panel. */
+  onPicker: () => void
+}
 
 // Step 1, Wallet & USDG (owner's decision, 3 Dec 2026): pick an installed wallet, move it to Robinhood Chain, show its ETH
 // (for gas) and USDG, then put USDG into the Lighter account. The first deposit opens that account, and the agent key
-// needs it, so both belong to the first step. Later top-ups use Add USDG on the action bar's Money line.
-export function SetupWalletStep({ state, account, onAccount }: Props) {
+// needs it, so both belong to the first step. Later top-ups use Add beside the balance.
+export function SetupWalletStep({ state, account, onAccount, onPicker }: Props) {
   const w = useWallet()
   const act = useAction()
   const [bal, setBal] = useState<{ eth: number; usdg: number } | null>(null)
@@ -42,7 +48,14 @@ export function SetupWalletStep({ state, account, onAccount }: Props) {
         <>
           {pickerReady ? (
             <div className="setup-row">
-              <button type="button" className="setup-btn" onClick={() => void openWalletPicker()}>
+              <button
+                type="button"
+                className="setup-btn is-main"
+                onClick={() => {
+                  onPicker()
+                  void openWalletPicker()
+                }}
+              >
                 Connect wallet
               </button>
               <span className="setup-small">A browser wallet, or a phone wallet by QR code.</span>

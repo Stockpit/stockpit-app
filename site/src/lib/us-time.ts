@@ -19,3 +19,6 @@ export const dayDate = format({ month: 'short', day: 'numeric', year: 'numeric' 
 
 /** Receipts and trades: "Dec 4, 1:10 PM EST". */
 export const dayTime = format({ month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZoneName: 'short' })
+
+/** Chart axes, where the zone is said beside the chart: "Dec 14, 3 PM". */
+export const dayHour = format({ month: 'short', day: 'numeric', hour: 'numeric' })

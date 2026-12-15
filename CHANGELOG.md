@@ -7,6 +7,22 @@ Versions follow [Semantic Versioning](https://semver.org); every version is also
 
 ### Agent and trading
 
+- The app is now one screen, laid out like a trading terminal: every market on top, one market's chart with the agent's
+  trades beside it, and the agent with its rule and Stop on the right. Drag the edges to resize a pane, put it away, or
+  maximize it; the browser remembers the layout. On phones the trades are a tab and the agent opens from the bottom
+  ([#61](https://github.com/Stockpit/stockpit-app/pull/61)).
+- A click on the market's name opens every market with a search box, and the line of markets on top can be dragged
+  ([#61](https://github.com/Stockpit/stockpit-app/pull/61)).
+- A Backtest tab under the chart runs the rule on the last 30 days of the market on the chart, also before there is an agent.
+  It used to sit at the bottom of the rule editor ([#61](https://github.com/Stockpit/stockpit-app/pull/61)).
+- Changing the agent's markets waits while something is open in a market you drop. Before, the new key could not close
+  that position, not even at its stop, and the agent could open another one beside it
+  ([#61](https://github.com/Stockpit/stockpit-app/pull/61)).
+- The chart marks where the agent bought and sold, draws your stop and entry, and shows past funding against your rule's
+  levels. Drag it to look back and scroll to zoom ([#61](https://github.com/Stockpit/stockpit-app/pull/61)).
+- The AI note has its own tab, with who wrote it and its receipt ([#61](https://github.com/Stockpit/stockpit-app/pull/61)).
+- A command line at the bottom takes stop, start, approve, a market, or a change to the rule in plain words, and lists
+  what it understands ([#61](https://github.com/Stockpit/stockpit-app/pull/61)).
 - Positions close by themselves in both modes: at your stop, take profit or close level, or all at once when you press
   Stop. Close now and Close position are gone, because Stop does the same from our server ([#60](https://github.com/Stockpit/stockpit-app/pull/60)).
 - Results count the open position: closed trades, funding, fees, what is open now, and the total. The position card shows

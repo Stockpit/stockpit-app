@@ -57,6 +57,15 @@ export function ruleFromWords(text: string, markets: MarketName[], current: Carr
     rule.only = short ? 'short' : 'long'
     said.add('only')
     heard.push(`${short ? 'Short' : 'Long'} only`)
+  } else if (/\b(either|both) sides?\b/.test(lower)) {
+    delete rule.only
+    said.add('only')
+    heard.push('Either side')
+  }
+  if (/\b(no|without) (take[\s-]?profit|tp)\b/.test(lower)) {
+    delete rule.takeProfitPct
+    said.add('takeProfitPct')
+    heard.push('No take profit')
   }
 
   for (const c of clauses(text)) {

@@ -1,6 +1,5 @@
 import { MotionConfig } from 'motion/react'
 import { useEffect, useState } from 'react'
-import { CustomCursor } from '@/components/custom-cursor'
 import type { ServerState } from '@/data/agent-server'
 import { findAccount, type LighterAccount } from '@/data/lighter-account'
 import { useStockMarkets } from '@/data/use-stock-markets'
@@ -8,23 +7,21 @@ import { loadAgentKey, type SavedAgentKey } from '@/lib/agent-key-store'
 import { DEFAULT_RULE, ruleProblemAcross, type CarryRule, type Limits } from '@/lib/agent-rule'
 import { DEFAULT_LIMITS, loadLimits, loadPicked, loadRule, saveLimits, savePicked, saveRule } from '@/lib/agent-store'
 import { useWallet } from '@/lib/browser-wallet'
-import { keyStepWaiting, setupStates } from '@/lib/setup-order'
+import { keyStepWaiting, SETUP_IDS, setupStates } from '@/lib/setup-order'
 import { AddFundsPanel } from '@/sections/add-funds-panel'
 import { AgentConsole } from '@/sections/agent-console'
-import { AgentSignIn } from '@/sections/agent-sign-in'
 import { SetupKeyStep } from '@/sections/setup-key-step'
 import { SetupMarketsStep } from '@/sections/setup-markets-step'
+import { SetupPanel, useSetupStep, type SetupStepItem } from '@/sections/setup-panel'
 import { SetupRuleStep } from '@/sections/setup-rule-step'
-import { SetupStrip } from '@/sections/setup-strip'
 import { SetupWalletStep } from '@/sections/setup-wallet-step'
-import { SiteFooter } from '@/sections/site-footer'
-import { SiteHeader } from '@/sections/site-header'
 
 const NVDA = 15
 
-// /app: the agent dashboard (PLAN 14). The action bar, the money card (Add USDG, Withdraw), then the setup steps as one
-// strip (folded away once done), then the agent, the markets and the results. Everything that moves money or touches the key is signed
-// in the user's own wallet; Stockpit's code here only reads Lighter and prepares what the wallet signs.
+// /app: one screen like a trading terminal (owner, 15 Dec 2026; app-terminal.tsx), with setup, Add USDG and the longer
+// forms in side panels over it. Everything that moves money or touches the key is signed in the user's own wallet;
+// Stockpit's code here only reads Lighter and prepares what the wallet signs. The site's header, footer and custom cursor
+// stay off this page: a full-screen tool needs the room and the ordinary pointer.
 export function AppPage() {
   const wallet = useWallet()
   const board = useStockMarkets()
@@ -34,11 +31,10 @@ export function AppPage() {
   const [saved, setSaved] = useState<SavedAgentKey | null>(null)
   // What sign-in read from our server with the key, so the console starts from it.
   const [signedIn, setSignedIn] = useState<ServerState | null>(null)
-  // The account's agent shows (before sign-in) in place of setup, so the setup preview below would be wrong about it.
-  const [serverAgentShown, setServerAgentShown] = useState(false)
   const [picked, setPicked] = useState<number[]>([NVDA])
   const [days, setDays] = useState(30)
   const [fundsOpen, setFundsOpen] = useState(false)
+  const [step, setStep] = useSetupStep(SETUP_IDS)
   const [rule, setRule] = useState<CarryRule>(DEFAULT_RULE)
   const [limits, setLimits] = useState<Limits>(DEFAULT_LIMITS)
 
@@ -112,121 +108,103 @@ export function AppPage() {
   const progress = { ready, funded, keyLocked, noMarkets: picked.length === 0, ruleProblem: picked.length ? ruleProblem : null }
   const states = setupStates(progress)
 
-  const setup = (
-    <SetupStrip
-      steps={[
-        {
-          id: 'wallet',
-          title: 'Wallet & USDG',
-          done: ready && funded,
-          notReady: ready ? 'Add USDG first: the first deposit opens your Lighter account.' : 'Connect your wallet first.',
-          node: <SetupWalletStep state={states.wallet} account={account} onAccount={setAccount} />,
-        },
-        {
-          id: 'markets',
-          title: 'Markets',
-          done: keyLocked,
-          ready: picked.length > 0,
-          notReady: 'Pick at least one market.',
-          node: (
-            <SetupMarketsStep
-              state={states.markets}
-              markets={board.markets}
-              rule={rule}
-              limits={limits}
-              picked={picked}
-              onPick={pickMarkets}
-              days={days}
-              onDays={setDays}
-            />
-          ),
-        },
-        {
-          id: 'rule',
-          title: 'Rule & limits',
-          done: keyLocked,
-          ready: !ruleProblem,
-          notReady: ruleProblem ?? undefined,
-          node: (
-            <SetupRuleStep
-              state={states.rule}
-              rule={rule}
-              limits={limits}
-              picked={picked}
-              board={board.markets}
-              onSaveRule={saveNewRule}
-              onSaveLimits={saveNewLimits}
-            />
-          ),
-        },
-        {
-          id: 'key',
-          title: 'Key & start',
-          done: keyLocked,
-          node: (
-            <SetupKeyStep
-              state={states.key}
-              waiting={keyStepWaiting(progress)}
-              address={wallet.address}
-              account={account}
-              picked={picked}
-              days={days}
-              markets={board.markets}
-              saved={key}
-              onSaved={setSaved}
-              rule={rule}
-              limits={limits}
-            />
-          ),
-        },
-      ]}
-    />
-  )
+  const steps: SetupStepItem[] = [
+    {
+      id: 'wallet',
+      title: 'Wallet & USDG',
+      done: ready && funded,
+      notReady: ready ? 'Add USDG first: the first deposit opens your Lighter account.' : 'Connect your wallet first.',
+      node: <SetupWalletStep state={states.wallet} account={account} onAccount={setAccount} onPicker={() => setStep(null)} />,
+    },
+    {
+      id: 'markets',
+      title: 'Markets',
+      done: keyLocked,
+      ready: picked.length > 0,
+      summary: `${picked.length} picked`,
+      notReady: 'Pick at least one market.',
+      node: (
+        <SetupMarketsStep
+          state={states.markets}
+          markets={board.markets}
+          rule={rule}
+          limits={limits}
+          picked={picked}
+          onPick={pickMarkets}
+          days={days}
+          onDays={setDays}
+        />
+      ),
+    },
+    {
+      id: 'rule',
+      title: 'Rule & limits',
+      done: keyLocked,
+      ready: !ruleProblem,
+      summary: `$${rule.sizeUsd} at ${rule.leverage}x`,
+      notReady: ruleProblem ?? undefined,
+      node: (
+        <SetupRuleStep
+          state={states.rule}
+          rule={rule}
+          limits={limits}
+          picked={picked}
+          board={board.markets}
+          onSaveRule={saveNewRule}
+          onSaveLimits={saveNewLimits}
+        />
+      ),
+    },
+    {
+      id: 'key',
+      title: 'Key & start',
+      done: keyLocked,
+      node: (
+        <SetupKeyStep
+          state={states.key}
+          waiting={keyStepWaiting(progress)}
+          address={wallet.address}
+          account={account}
+          picked={picked}
+          days={days}
+          markets={board.markets}
+          saved={key}
+          onSaved={setSaved}
+          rule={rule}
+          limits={limits}
+        />
+      ),
+    },
+  ]
 
   return (
     <MotionConfig reducedMotion="user">
-      <CustomCursor />
-      <SiteHeader home={false} />
-      <main className="wrap app-main console">
-        <h1 className="console-title">Agent console</h1>
-        <AgentConsole
-          address={wallet.address}
-          agentKey={keyLocked ? key : null}
-          markets={board.markets}
-          marketsReadAt={board.readAt}
-          account={account}
-          accountError={accountError}
-          ready={ready}
-          onAddFunds={() => setFundsOpen(true)}
-          rule={rule}
-          onSaveRule={saveNewRule}
-          onSaveLimits={saveNewLimits}
-          preview={!(serverAgentShown && !key && wallet.address && account)}
-          initialServer={signedIn}
-          onKeyGone={() => {
-            setSaved(null)
-            setSignedIn(null)
-          }}
-          setup={
-            accountError && account === undefined ? null : !key && wallet.address && account ? (
-              <AgentSignIn
-                address={wallet.address}
-                account={account}
-                setup={setup}
-                onShown={setServerAgentShown}
-                onKey={(k, s) => {
-                  setSignedIn(s)
-                  setSaved(k)
-                }}
-              />
-            ) : (
-              setup
-            )
-          }
-        />
-        <AddFundsPanel open={fundsOpen} onClose={() => setFundsOpen(false)} address={wallet.address} account={account} onAccount={setAccount} />
-      </main>
-      <SiteFooter home={false} />
+      <AgentConsole
+        address={wallet.address}
+        agentKey={keyLocked ? key : null}
+        mayHaveAgent={!key}
+        markets={board.markets}
+        marketsReadAt={board.readAt}
+        account={account}
+        accountError={accountError}
+        ready={ready}
+        onAddFunds={() => setFundsOpen(true)}
+        rule={rule}
+        onSaveRule={saveNewRule}
+        onSaveLimits={saveNewLimits}
+        setup={{ steps, open: setStep }}
+        initialServer={signedIn}
+        onSignedIn={(k, s) => {
+          setSignedIn(s)
+          setSaved(k)
+        }}
+        onKeyGone={() => {
+          setSaved(null)
+          setSignedIn(null)
+        }}
+      />
+      <SetupPanel steps={steps} open={step} onOpen={setStep} />
+      <AddFundsPanel open={fundsOpen} onClose={() => setFundsOpen(false)} address={wallet.address} account={account} onAccount={setAccount} />
     </MotionConfig>
   )
 }

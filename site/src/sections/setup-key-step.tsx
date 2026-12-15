@@ -2,10 +2,12 @@ import { useState } from 'react'
 import { SetupStep, StepNote, type StepState } from '@/components/setup-step'
 import { nextNonce, readKeys, sendTx, setKeyRestrictions, type LighterAccount } from '@/data/lighter-account'
 import type { StockMarket } from '@/data/lighter-markets'
+import { readTradingAccount } from '@/data/lighter-trading'
 import { useAction } from '@/hooks/use-action'
 import { noServerAgent, saveAgent, syncLock } from '@/data/agent-server'
 import { saveAgentKey, type SavedAgentKey } from '@/lib/agent-key-store'
 import type { CarryRule, Limits } from '@/lib/agent-rule'
+import { busyMarkets } from '@/lib/agent-run'
 import { walletRequest } from '@/lib/browser-wallet'
 import { freeKeySlot, LIGHTER_CHAIN_ID, restrictionMessage, TX_TYPE } from '@/lib/lighter-chain'
 import { loadSigner } from '@/lib/browser-signer-loader'
@@ -46,12 +48,24 @@ export function SetupKeyStep({ state, address, account, picked, days, markets, s
   const same = (a: number[], b: number[]) => [...a].sort().join() === [...b].sort().join()
   const willLock = picked.length > 0 && !(locked && saved && same(picked, saved.markets))
 
+  // A key that loses a market can no longer close what is open there, not even at the stop, and the agent would take the
+  // account for empty and open another position beside it (owner, 15 Dec 2026: GOOGL open, then the key moved to NVDA).
+  const nothingLeftBehind = async (key: SavedAgentKey) => {
+    const dropped = key.markets.filter((id) => !picked.includes(id))
+    if (dropped.length === 0) return
+    const open = names(busyMarkets(await readTradingAccount(key.account), dropped))
+    if (open) throw new Error(`${open} is still open. With the new markets your agent could not close it, not even at your stop. Keep ${open} picked, or press Stop first so it closes.`)
+  }
+
   const lock = async (key: SavedAgentKey, say: (s: string) => void) => {
     if (!address) throw new Error('Connect a wallet first.')
+    await nothingLeftBehind(key)
     const timestamp = Math.floor(Date.now() / 1000)
     const r = { accountIndex: key.account, apiKeyIndex: key.slot, pubKey: key.pubKey, marketIds: picked, validUntil: timestamp + days * 86400, timestamp }
     say(`Sign "Set API Key Restrictions" in your wallet: ${names(picked)}, ${days} days.`)
     const sig = await walletRequest<string>('personal_sign', [restrictionMessage(r), address])
+    // Again after the signature: the agent may have opened something while the wallet was asking.
+    await nothingLeftBehind(key)
     const res = await setKeyRestrictions(r, sig)
     if (res.code !== 200) throw new Error(`Lighter did not lock the key: ${res.message ?? res.code}`)
     const next = { ...key, markets: picked, validUntil: r.validUntil }
