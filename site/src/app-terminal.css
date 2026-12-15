@@ -3,10 +3,10 @@
 .term {
   --up: #2f7d4f; --down: #b63a24; --gold: var(--color-accent-deep);
   --raised: #f8f4ea; --hover: #f2ecdd; --hair: #e8e1d3; --grid: #f3eee3;
-  --side-start: 300px; --log-start: 326px;
+  --side-start: 300px; --trades-start: 326px;
   /* A dragged size (hooks/use-app-layout.ts) holds as long as the chart keeps at least 320 by 200 px. */
   --side: min(var(--side-size, var(--side-start)), 40vw);
-  --log: min(var(--log-size, var(--log-start)), 100vw - var(--side) - 320px);
+  --trades: min(var(--trades-size, var(--trades-start)), 100vw - var(--side) - 320px);
   --below: min(var(--below-size, clamp(186px, 27vh, 300px)), 100dvh - 378px);
   height: 100dvh; display: grid; overflow: hidden; overscroll-behavior: none;
   grid-template: 'top top' 46px 'strip strip' 34px 'main side' minmax(0, 1fr) 'cmd cmd' 38px / minmax(0, 1fr) var(--side);
@@ -38,20 +38,14 @@
 .term-account:hover { color: var(--color-ink); }
 
 /* Markets in one line */
-.term-strip { grid-area: strip; position: relative; display: flex; min-width: 0; border-bottom: 1px solid var(--hair); font-size: 12px; }
-.term-strip-line { flex: 1; display: flex; align-items: stretch; min-width: 0; overflow-x: auto; overscroll-behavior: contain; scroll-padding-inline: 44px; scrollbar-width: none; white-space: nowrap; user-select: none; }
-/* Over the line's ends, so nothing moves when one appears. */
-.term .term-strip-arrow { position: absolute; top: 0; bottom: 0; z-index: 1; width: 34px; text-align: center; background: var(--color-paper); border: solid var(--hair); border-width: 0 1px; font-size: 18px; line-height: 1; color: var(--color-muted); }
-.term-strip-arrow:first-child { left: 0; }
-.term-strip-arrow:last-child { right: 0; }
-.term .term-strip-arrow:hover { color: var(--color-ink); }
-.term-strip-line > span { padding: 0 14px; align-self: center; color: var(--color-muted); }
+.term-strip { grid-area: strip; display: flex; align-items: stretch; min-width: 0; border-bottom: 1px solid var(--hair); overflow-x: auto; overscroll-behavior: contain; scroll-padding-inline: 14px; scrollbar-width: none; white-space: nowrap; user-select: none; font-size: 12px; }
+.term-strip > span { padding: 0 14px; align-self: center; color: var(--color-muted); }
 .term-strip button { display: flex; align-items: center; gap: 6px; padding: 0 11px; }
 .term-strip b { font-weight: 600; }
 .term-strip button:hover { background: var(--raised); }
 .term-strip button[aria-pressed='true'] { background: var(--raised); box-shadow: inset 0 -2px var(--gold); }
 
-/* The market on the chart, the chart with the log beside it, and one tab below */
+/* The market on the chart, the chart with the trades beside it, and one tab below */
 .term-main { grid-area: main; position: relative; display: grid; grid-template-rows: 60px minmax(0, 1fr) var(--below); min-width: 0; min-height: 0; }
 .term-head { position: relative; z-index: 4; min-width: 0; border-bottom: 1px solid var(--hair); }
 .term-quote { height: 100%; display: flex; align-items: center; gap: 26px; padding: 0 14px; white-space: nowrap; overflow: hidden; }
@@ -71,7 +65,7 @@
 .term-pnl { margin-left: auto; text-align: right; font-weight: 500; }
 .term-pnl strong { display: block; font-size: 18px; line-height: 1.15; font-weight: 700; }
 
-.term-mid { display: grid; grid-template-columns: minmax(0, 1fr) var(--log); min-height: 0; border-bottom: 1px solid var(--hair); }
+.term-mid { display: grid; grid-template-columns: minmax(0, 1fr) var(--trades); min-height: 0; border-bottom: 1px solid var(--hair); }
 .term-chart { position: relative; display: grid; grid-template-rows: 34px minmax(0, 1fr); min-width: 0; min-height: 0; border-right: 1px solid var(--hair); }
 .term-chart-tools { display: flex; align-items: center; gap: 14px; padding: 0 14px; font-size: 12.5px; }
 .term-chart-tools button { min-height: 30px; color: var(--color-muted); }
@@ -116,29 +110,30 @@
 .term .term-pane-button:hover { color: var(--color-ink); background: var(--raised); }
 .term-pane-button svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.25; }
 .term-edge { position: absolute; z-index: 3; touch-action: none; }
-.term-edge.is-log, .term-edge.is-side { top: 0; bottom: 0; width: 9px; cursor: col-resize; }
-.term-edge.is-log { left: -5px; }
+.term-edge.is-trades, .term-edge.is-side { top: 0; bottom: 0; width: 9px; cursor: col-resize; }
+.term-edge.is-trades { left: -5px; }
 .term-edge.is-side { right: -5px; }
 .term-edge.is-below { left: 0; right: 0; top: -5px; height: 9px; cursor: row-resize; }
 .term-edge::after { content: ''; position: absolute; background: transparent; }
-.term-edge.is-log::after, .term-edge.is-side::after { inset: 0 3px; }
+.term-edge.is-trades::after, .term-edge.is-side::after { inset: 0 3px; }
 .term-edge.is-below::after { inset: 3px 0; }
 .term-edge:hover::after, .term-edge:active::after, .term-edge:focus-visible::after { background: var(--color-accent); }
 .term .term-edge:focus-visible { outline: 0; }
 
+.term-tabs h2 { font-weight: 600; }
 .term-scroll { min-height: 0; overflow: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--hair) transparent; }
 .term .is-phone { display: none; }
 
-/* The log: one line per thing that happened, its reason behind a click */
-.term-log { position: relative; display: grid; grid-template-rows: 34px minmax(0, 1fr); min-width: 0; min-height: 0; }
-.term-feed-row { width: 100%; display: grid; grid-template-columns: 28px 62px minmax(0, 1fr) auto; gap: 8px; align-items: baseline; padding: 6px 14px; font-size: 12.5px; font-variant-numeric: tabular-nums; }
-.term-feed-row:hover, .term-feed-row[aria-expanded='true'], .term-feed-more { background: var(--raised); }
-.term-feed-row time { color: var(--color-muted); }
-.term-feed-row > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.term-feed-row[aria-expanded='true'] > span:nth-child(3) { white-space: normal; overflow-wrap: anywhere; }
-.term-feed-more { display: grid; gap: 6px; padding: 0 14px 10px 50px; color: var(--color-muted); overflow-wrap: anywhere; }
-.term-feed-more p { white-space: pre-line; }
-.term-feed-more a { margin-right: 12px; color: var(--color-ink); text-decoration: underline; text-underline-offset: 3px; }
+/* The trades: one line per order, its reason behind a click */
+.term-trades { position: relative; display: grid; grid-template-rows: 34px minmax(0, 1fr); min-width: 0; min-height: 0; }
+.term-trade-row { width: 100%; display: grid; grid-template-columns: 28px 62px minmax(0, 1fr) auto; gap: 8px; align-items: baseline; padding: 6px 14px; font-size: 12.5px; font-variant-numeric: tabular-nums; }
+.term-trade-row:hover, .term-trade-row[aria-expanded='true'], .term-trade-more { background: var(--raised); }
+.term-trade-row time { color: var(--color-muted); }
+.term-trade-row > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.term-trade-row[aria-expanded='true'] > span:nth-child(3) { white-space: normal; overflow-wrap: anywhere; }
+.term-trade-more { display: grid; gap: 6px; padding: 0 14px 10px 50px; color: var(--color-muted); overflow-wrap: anywhere; }
+.term-trade-more p { white-space: pre-line; }
+.term-trade-more a { margin-right: 12px; color: var(--color-ink); text-decoration: underline; text-underline-offset: 3px; }
 
 .term-below { position: relative; display: grid; grid-template-rows: 38px minmax(0, 1fr); min-height: 0; }
 .term-below > .term-tabs { height: 38px; font-size: 13px; border-bottom: 1px solid var(--hair); }
@@ -250,18 +245,18 @@
 
 /* Panes put away or maximized, on wide screens only: a phone shows one at a time anyway. */
 @media (min-width: 900px) {
-  .term[data-hidden~='log'] { --log: 0px; }
-  .term[data-hidden~='log'] .term-log, .term[data-hidden~='below'] .term-below > .term-scroll, .term[data-hidden~='below'] .term-edge.is-below { display: none; }
-  .term[data-hidden~='log'] .term-chart { border-right: 0; }
-  /* Room for the Show log button. */
-  .term[data-hidden~='log'] .term-legend { right: 118px; max-width: calc(100% - 320px); }
+  .term[data-hidden~='trades'] { --trades: 0px; }
+  .term[data-hidden~='trades'] .term-trades, .term[data-hidden~='below'] .term-below > .term-scroll, .term[data-hidden~='below'] .term-edge.is-below { display: none; }
+  .term[data-hidden~='trades'] .term-chart { border-right: 0; }
+  /* Room for the Show trades button. */
+  .term[data-hidden~='trades'] .term-legend { right: 118px; max-width: calc(100% - 320px); }
   .term[data-hidden~='below'] { --below: 38px; }
-  .term[data-full='chart'] .term-log, .term[data-full='chart'] .term-below, .term[data-full='log'] .term-chart, .term[data-full='log'] .term-below, .term[data-full='below'] .term-mid { display: none; }
-  .term[data-full='chart'] .term-mid, .term[data-full='log'] .term-mid { grid-template-columns: minmax(0, 1fr); }
-  .term[data-full='chart'] .term-main, .term[data-full='log'] .term-main { grid-template-rows: 60px minmax(0, 1fr); }
+  .term[data-full='chart'] .term-trades, .term[data-full='chart'] .term-below, .term[data-full='trades'] .term-chart, .term[data-full='trades'] .term-below, .term[data-full='below'] .term-mid { display: none; }
+  .term[data-full='chart'] .term-mid, .term[data-full='trades'] .term-mid { grid-template-columns: minmax(0, 1fr); }
+  .term[data-full='chart'] .term-main, .term[data-full='trades'] .term-main { grid-template-rows: 60px minmax(0, 1fr); }
   .term[data-full='below'] .term-main { grid-template-rows: 60px minmax(0, 1fr); }
   .term[data-full='below'] .term-below > .term-scroll { display: block; }
-  .term[data-full] :is(.term-edge.is-log, .term-edge.is-below) { display: none; }
+  .term[data-full] :is(.term-edge.is-trades, .term-edge.is-below) { display: none; }
   /* Without the panel, its button stays in reach at the bottom right. */
   .term[data-hidden~='side'] { --side: 0px; grid-template: 'top top' 46px 'strip strip' 34px 'main main' minmax(0, 1fr) 'cmd bar' 46px / minmax(0, 1fr) auto; }
   .term[data-hidden~='side'] :is(.term-side, .term-edge.is-side) { display: none; }
@@ -277,12 +272,11 @@
   .term-quote .is-extra { display: none; }
 }
 
-/* Phones: the chart first, the log becomes a tab, the agent's panel opens from the bottom. */
+/* Phones: the chart first, the trades become a tab, the agent's panel opens from the bottom. */
 @media (max-width: 899px) {
   .term { grid-template: 'top' 48px 'strip' 44px 'main' minmax(0, 1fr) 'bar' auto / minmax(0, 1fr); }
   .term .is-phone { display: revert; }
-  .term-top nav, .term-top .social-links, .term-command, .term-log, .term-edge, .term-strip-arrow, .term .term-pane-button, .term-pane-buttons { display: none; }
-  .term-strip-line { scroll-padding-inline: 14px; }
+  .term-top nav, .term-top .social-links, .term-command, .term-trades, .term-edge, .term .term-pane-button, .term-pane-buttons { display: none; }
   .term-main { display: block; overflow-y: auto; overscroll-behavior: contain; }
   .term-quote { flex-wrap: wrap; gap: 4px 18px; padding: 12px 14px; }
   .term-quote dl { order: 3; display: flex; gap: 6px; }
@@ -297,7 +291,7 @@
   .term-below > .term-tabs { position: sticky; top: 0; z-index: 2; height: 46px; background: var(--color-paper); }
   .term-below > .term-scroll { overflow: visible; }
   .term-cells { display: grid; grid-template-columns: 1fr 1fr; gap: 16px 14px; }
-  .term-feed-row { min-height: 44px; align-items: center; font-size: 13px; }
+  .term-trade-row { min-height: 44px; align-items: center; font-size: 13px; }
   .term-table .is-wide { display: none; }
   .term-table thead th { position: static; }
   .term-table tbody th, .term-table td, .term-table tbody th button { height: 44px; }
@@ -315,7 +309,7 @@
 }
 @media (min-width: 900px) { .term-shade { display: none; } }
 @media (prefers-reduced-motion: no-preference) {
-  .term-feed-row, .term-btn, .term-go, .term-strip button, .term-table tbody tr { transition: background 120ms ease; }
+  .term-trade-row, .term-btn, .term-go, .term-strip button, .term-table tbody tr { transition: background 120ms ease; }
 }
 
 /* The side panels over the terminal hold the longer forms (setup, the order ticket, the rule, the mode). Same parts, set

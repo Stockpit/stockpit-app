@@ -2,13 +2,11 @@ import { useMemo, useState } from 'react'
 import { SidePanel } from '@/components/side-panel'
 import { StepNote } from '@/components/setup-step'
 import type { AgentSignIn } from '@/hooks/use-agent-sign-in'
-import type { FeedRow } from '@/lib/agent-feed'
 import { skippedMarkets, type CarryRule } from '@/lib/agent-rule'
 import { DEFAULT_LIMITS, loadLimits } from '@/lib/agent-store'
 import { openWalletPicker, pickerReady, useWallet } from '@/lib/browser-wallet'
-import { capitalize } from '@/lib/capitalize'
 import { shortAddress } from '@/lib/lighter-chain'
-import { scanMarkets, type Scan } from '@/lib/market-scan'
+import { scanMarkets, type ScanRow } from '@/lib/market-scan'
 import { marketNamed } from '@/lib/terminal-command'
 import type { ConsoleProps } from '@/sections/agent-console'
 import { AgentMoneyCard } from '@/sections/agent-money-card'
@@ -16,36 +14,11 @@ import { AgentWithdraw } from '@/sections/agent-withdraw'
 import { AppTerminal, useShownMarket } from '@/sections/app-terminal'
 import { nextStep, SetupList } from '@/sections/setup-panel'
 
-const PREVIEW_ONLY = 'This is your rule on live prices. Nothing is sent: there is no agent on this account yet.'
-
-/** What the rule makes of one read of every market, as the lines of the log: what it would do now, then who is past its level. */
-function previewRows(r: CarryRule, { opening, best: closest }: Pick<Scan, 'opening' | 'best'>, at: number): FeedRow[] {
-  const best = opening[0] ?? closest
-  if (!best?.side || best.carryPct === null)
-    return [{ key: 'now', at, kind: 'Waits', tone: 'muted', text: 'No funding rates yet', more: ['Lighter gave no funding rates in this read.'] }]
-  const pays = `${capitalize(best.side)}s on ${best.symbol} collect ${best.carryPct.toFixed(1)}% a year`
-  const now: FeedRow = {
-    key: 'now',
-    at,
-    kind: 'Preview',
-    tone: best.opens ? 'gold' : 'muted',
-    text: best.opens ? `Would ${best.side} ${best.symbol}, $${r.sizeUsd} at ${r.leverage}x` : `Would wait: ${best.symbol} is closest`,
-    more: [best.opens ? `${pays}, past the ${r.enterAprPct}% open level.` : `${pays}. The rule opens at ${r.enterAprPct}%.`, PREVIEW_ONLY],
-    market: best.id,
-  }
-  const others = opening.slice(1, 12).map(
-    (m): FeedRow => ({
-      key: `m${m.id}`,
-      at,
-      kind: `Past ${r.enterAprPct}%`,
-      tone: 'plain',
-      text: `${m.symbol} ${m.side}s collect`,
-      end: { text: `${m.carryPct?.toFixed(1)}%`, tone: 'gold' },
-      more: [`The agent holds one position at a time and takes the market that pays most, so ${best.symbol} comes first.`],
-      market: m.id,
-    }),
-  )
-  return [now, ...others]
+/** What the rule would do on the prices read last, in one sentence. */
+function previewText(r: CarryRule, opening: ScanRow | undefined, closest: ScanRow | null): string {
+  if (opening?.carryPct != null) return `Right now your rule would ${opening.side} ${opening.symbol}, $${r.sizeUsd} at ${r.leverage}x: ${opening.side}s collect ${opening.carryPct.toFixed(1)}% a year.`
+  if (closest?.carryPct != null) return `Right now your rule would wait. Closest is ${closest.symbol}, where ${closest.side}s collect ${closest.carryPct.toFixed(1)}% a year; it opens at ${r.enterAprPct}%.`
+  return 'Reading Lighter…'
 }
 
 /**
@@ -65,9 +38,6 @@ export function AgentPreview({ address, account, accountError, ready, onAddFunds
   }, [rule, markets, address])
   const opening = scan.opening.filter((r) => !skipped.has(r.id))
   const [shown, setShown] = useShownMarket(undefined, (opening[0] ?? scan.best)?.id)
-
-  const readAt = marketsReadAt?.getTime()
-  const rows = readAt ? previewRows(rule, { opening, best: scan.best }, readAt) : []
 
   // An account that is not read yet, or a read that failed, is not "no account": setup waits until Lighter says whether
   // there is one and our server whether it has an agent, so nobody with a running agent is told to set one up.
@@ -107,7 +77,6 @@ export function AgentPreview({ address, account, accountError, ready, onAddFunds
         marketsFoot={{ text: 'Every stock perp on Lighter. Your agent can trade up to 16 of them.', change: { label: 'Pick its markets', onClick: () => setup.open('markets') } }}
         facts={null}
         orders={[]}
-        feed={{ rows, empty: 'Reading Lighter…' }}
         tabs={[]}
         side={
           <>
@@ -141,7 +110,7 @@ export function AgentPreview({ address, account, accountError, ready, onAddFunds
             ) : (
               <>
                 <SetupList {...setup} />
-                <p className="term-foot">Until then your rule runs here as a preview on live Lighter prices. Nothing is sent.</p>
+                <p className="term-foot">{previewText(rule, opening[0], scan.best)} This is a preview on live prices. Nothing is sent.</p>
               </>
             )}
             <RiskLine />

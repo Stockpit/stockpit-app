@@ -1,14 +1,14 @@
 // How /app is arranged on a wide screen: the size each pane was dragged to and which panes are put away. Kept in this
 // browser, so the screen opens the way it was left (owner, 15 Dec 2026: drag, minimize and maximize like GMGN).
 
-/** The panes with an edge to drag: the log beside the chart, the tabs below it, and the agent's panel on the right. */
-export type Pane = 'log' | 'below' | 'side'
+/** The panes with an edge to drag: the trades beside the chart, the tabs below it, and the agent's panel on the right. */
+export type Pane = 'trades' | 'below' | 'side'
 
 export type AppLayout = { size: Partial<Record<Pane, number>>; hidden: Pane[] }
 
 /** Pixels; `start` is the size before anyone drags. The stylesheet also keeps room for the chart on small screens. */
 export const paneSizes: Record<Pane, { min: number; max: number; start: number }> = {
-  log: { min: 220, max: 720, start: 326 },
+  trades: { min: 220, max: 720, start: 326 },
   below: { min: 120, max: 720, start: 240 },
   side: { min: 260, max: 520, start: 300 },
 }

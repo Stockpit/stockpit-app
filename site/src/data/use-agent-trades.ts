@@ -3,8 +3,8 @@ import { readAccountFunding, readAccountTrades, readFeeRates, type FeeRates, typ
 import { filledOrders, type FilledOrder } from '@/lib/filled-orders'
 
 // What an agent did on Lighter since its key was made: its fills, its funding payments, and the fees Lighter lists. One
-// read feeds the log, the orders, the results and the marks on the chart. Null while reading, 'error' when Lighter did
-// not answer.
+// read feeds the trades beside the chart, the results and the marks on the chart. Null while reading, 'error' when
+// Lighter did not answer.
 
 export type AgentTrades = {
   trades: { fills: Fill[]; more: boolean; readAt: Date } | null | 'error'
@@ -43,7 +43,7 @@ export function useAgentTrades(agent: Agent | null, lastReceiptAt: number): Agen
     }
   }, [account, since, marketsKey, lastReceiptAt])
   // A list cut short may start in the middle of a position, where a close would read as an open: no orders then, and the
-  // log shows the receipts instead.
+  // list shows the receipts instead.
   const { trades } = state
   const orders = useMemo(() => (trades && trades !== 'error' && !trades.more ? filledOrders(trades.fills) : []), [trades])
   return { ...state, orders }

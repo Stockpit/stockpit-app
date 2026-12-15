@@ -17,14 +17,11 @@ import {
 import { buttonCommands, ruleCommands } from '@/data/command-list'
 import { useAgentTrades } from '@/data/use-agent-trades'
 import { useAction } from '@/hooks/use-action'
-import { usePageLog } from '@/hooks/use-page-log'
-import { checkedRow, orderRows, type FeedRow } from '@/lib/agent-feed'
 import { forgetAgentKey, type SavedAgentKey } from '@/lib/agent-key-store'
 import { ruleProblemAcross, skippedMarkets, type CarryRule, type Limits, type NotNow } from '@/lib/agent-rule'
 import { readAndPropose, sendApproved, stopAll, type Guard, type Reading, type Receipt } from '@/lib/agent-run'
 import { limitsText, loadLimits, loadNotNow, saveNotNow } from '@/lib/agent-store'
 import { browserAgentRuntime } from '@/lib/browser-agent-runtime'
-import { capitalize } from '@/lib/capitalize'
 import { exitWatch, serverCloses } from '@/lib/exit-watch'
 import { usd } from '@/lib/format-number'
 import { outcomeText } from '@/lib/lighter-answer'
@@ -33,7 +30,8 @@ import { ticketFacts } from '@/lib/order-ticket'
 import { positionFacts } from '@/lib/position-facts'
 import { staleNote } from '@/lib/stale-read'
 import { readCommand, type TerminalCommand } from '@/lib/terminal-command'
-import { clock, dayDate } from '@/lib/us-time'
+import { noTradesText, tradeRows } from '@/lib/trade-rows'
+import { dayDate } from '@/lib/us-time'
 import type { ConsoleProps } from '@/sections/agent-console'
 import { AgentMoneyCard } from '@/sections/agent-money-card'
 import { AgentOrderTicket } from '@/sections/agent-order-ticket'
@@ -50,11 +48,9 @@ import { AppTerminal, useShownMarket } from '@/sections/app-terminal'
 
 /** How often the open page reads Lighter again for a new proposal. */
 const READ_EVERY_MS = 60_000
-/** How many of those reads the log keeps: two hours. */
-const MAX_CHECKS = 120
 /** Stop waits this long for the second press. */
 const ARMED_MS = 6000
-/** In plain words; the browser's own error ("Failed to fetch") goes to the log only. */
+/** In plain words, instead of the browser's own error ("Failed to fetch"). */
 const NOT_ANSWERING = 'Lighter is not answering. The agent tries again every minute.'
 
 /** Which side panel is open: the agent's order ticket, the rule editor, the mode, or how to withdraw. */
@@ -83,7 +79,6 @@ export function AgentLive({
   // (3 Dec 2026: the log showed each pass three times).
   const [notNow, setNotNow] = useState<NotNow[]>(() => loadNotNow(address))
   const [reading, setReading] = useState<Reading | null>(null)
-  const [checks, setChecks] = useState<FeedRow[]>([])
   const [readError, setReadError] = useState<string | null>(null)
   const [armStop, setArmStop] = useState(false)
   // The agent as our server holds it for the account (owner, 4 Dec 2026): mode, status, rule, limits and receipts are the
@@ -94,7 +89,6 @@ export function AgentLive({
   const [sheet, setSheet] = useState(false)
   const [open, setOpen] = useState<Open>(null)
   const act = useAction()
-  const { rows: pageRows, add } = usePageLog()
 
   const agent = server?.agent ?? null
   const known = agent !== null
@@ -127,20 +121,13 @@ export function AgentLive({
 
   // The page's rule when this key has to be saved on our server for the first time.
   const firstRule = useRef({ rule: pageRule, limits: loadLimits(address) })
-  const failed = useCallback(
-    (e: unknown) => {
-      setServerError(errorText(e))
-      add('No answer', 'down', 'Our server', [`Could not get this agent from our server. ${errorText(e)}`])
-    },
-    [add],
-  )
   const refresh = useCallback(async () => {
     try {
       setServer(await serverStatus(agentKey))
       setServerError(null)
     } catch (e) {
       if (keyGone(e)) return gone()
-      if (!noServerAgent(e)) return failed(e)
+      if (!noServerAgent(e)) return setServerError(errorText(e))
       // A key from before 4 Dec 2026 lived only in this browser: save it on our server as Ask first, so the wallet's other
       // browsers get the same agent.
       try {
@@ -148,10 +135,10 @@ export function AgentLive({
         setServerError(null)
       } catch (e2) {
         if (keyGone(e2)) return gone()
-        failed(e2)
+        setServerError(errorText(e2))
       }
     }
-  }, [agentKey, gone, add, failed])
+  }, [agentKey, gone])
 
   // Once a minute, so a mode, rule or Stop set in another browser shows here too.
   useEffect(() => {
@@ -164,18 +151,11 @@ export function AgentLive({
     try {
       const r = await readAndPropose(agentKey, rule, limits, browserAgentRuntime(address), notNow)
       setReading(r)
-      setChecks((was) => [checkedRow(r), ...was].slice(0, MAX_CHECKS))
       setReadError(null)
     } catch (e) {
-      const msg = errorText(e)
-      setReadError(msg)
-      add('No answer', 'down', 'Lighter', [`Could not read Lighter. ${msg}`])
+      setReadError(errorText(e))
     }
-  }, [address, agentKey, rule, limits, add, notNow])
-
-  useEffect(() => {
-    if (act.error) add('Failed', 'down', act.error, [act.error])
-  }, [act.error, add])
+  }, [address, agentKey, rule, limits, notNow])
 
   // A stopped agent is read too: a position that is still open has to stay in sight (13 Dec 2026: one was not).
   useEffect(() => {
@@ -220,7 +200,9 @@ export function AgentLive({
   /** Shown here at once, then kept on our server for every browser and the Telegram chat. */
   const record = (r: Receipt) => {
     setServer((s) => s && { ...s, receipts: [r, ...(s.receipts ?? [])] })
-    postReceipt(agentKey, r).then(setServer, (e: unknown) => add('Failed', 'down', 'Receipt not saved on our server', [errorText(e)]))
+    postReceipt(agentKey, r).then(setServer, (e: unknown) =>
+      act.setNote((was) => [was, `Our server did not save the receipt of this order: ${errorText(e)}`].filter(Boolean).join(' ')),
+    )
   }
 
   // The tab title says when an order waits for approval, so a background tab still gets noticed.
@@ -267,7 +249,6 @@ export function AgentLive({
     const next = [...notNow.filter((n) => !(n.market === order.market && n.side === order.side)), { market: order.market, side: order.side, at: Date.now() }]
     saveNotNow(address, next)
     setNotNow(next)
-    add('You', 'muted', `Not now: ${order.side} ${order.symbol}`, ['Not proposed again for an hour, or until its pay dips under your open level.'])
     close()
   }
 
@@ -335,37 +316,7 @@ export function AgentLive({
     ? `Could not get this agent from our server. ${serverError} The agent waits and asks again every minute.`
     : 'Asking our server for this agent…'
 
-  // What the agent is doing now, as the first line of the log.
-  const state = (kind: string, tone: FeedRow['tone'], text: string, more: (string | undefined)[], market?: number): FeedRow => ({
-    key: 'now',
-    at: reading?.readAt.getTime() ?? Date.now(),
-    kind,
-    tone,
-    text,
-    more: [...more.filter((x): x is string => Boolean(x)), ...(reading ? [`Read from Lighter at ${clock(reading.readAt)}.`] : [])],
-    market,
-  })
-  const nowRow = (): FeedRow => {
-    if (act.busy) return state('Working', 'gold', act.note ?? 'Working…', [])
-    if (!known) return state(serverError ? 'No answer' : 'Checking', serverError ? 'down' : 'muted', 'Our server', [serverWait])
-    if (stopped) return state('Stopped', 'down', facts ? `${facts.symbol} ${facts.side} still open` : 'Nothing is sent', [stoppedText], facts?.market)
-    if (stale) return state('No answer', 'down', 'Lighter', [stale])
-    if (!proposal) return state(readError ? 'No answer' : 'Reading', readError ? 'down' : 'muted', 'Lighter', [readError ? NOT_ANSWERING : undefined])
-    if ('side' in proposal) {
-      const text = capitalize(`${proposal.kind === 'open' ? '' : 'close '}${proposal.side} ${proposal.symbol}, ${usd(proposal.notionalUsd)}`)
-      if (toApprove) return state('Asks', 'gold', text, [proposal.reason, 'Nothing is sent until you approve it.'], proposal.market)
-      return state(proposal.kind === 'open' ? 'Opens' : 'Closes', 'gold', text, [proposal.reason, 'Our server sends it within a minute. There is nothing to approve.'], proposal.market)
-    }
-    if (proposal.kind === 'blocked') return state('Blocked', 'down', needsUsd ? `Needs ${usd(needsUsd)} more` : 'No order now', [proposal.reason])
-    if (facts) return state('Holds', 'up', `${facts.symbol} ${facts.side}`, [proposal.reason], facts.market)
-    const best = keyScan.best
-    return state('Waits', 'muted', best?.side && best.carryPct !== null ? `${best.symbol} ${best.side}s collect ${best.carryPct.toFixed(1)}%` : 'For a market past your level', [proposal.reason], best?.id)
-  }
-
   const trades = useAgentTrades({ account: agentKey.account, since: agentKey.createdAt, markets: agentKey.markets }, receipts[0]?.at ?? 0)
-  // The newest read is the line on top, so the ones before it are the history.
-  const past = [...checks.slice(1), ...pageRows, ...orderRows(trades.orders, receipts, name)].sort((a, b) => b.at - a.at)
-
   // The server checks the rule against every locked market before Autopilot starts; say why before the user tries.
   const ruleProblem = reading ? ruleProblemAcross(rule, reading.specs, limits) : null
   // Markets the rule passes over because of Lighter's limits there: marked in the table, named in the mode panel.
@@ -409,10 +360,7 @@ export function AgentLive({
   }
   const run = (text: string) => {
     const c = readCommand(text, keyMarkets, draft)
-    const answer = answerTo(c)
-    // Looking at another chart is not worth a line.
-    if (c.kind !== 'market') add('You', 'plain', `> ${text.trim()}`, answer ? [answer] : [])
-    return { text: answer, showPanel: c.kind === 'rule' }
+    return { text: answerTo(c), showPanel: c.kind === 'rule' }
   }
 
   const ownStart =
@@ -430,11 +378,12 @@ export function AgentLive({
     if (!known) return serverWait
     if (stopped) return stoppedText
     if (toApprove) return 'The agent waits for your answer. Nothing is sent until you approve.'
-    return stale ?? proposal?.reason ?? 'Reading Lighter…'
+    return stale ?? proposal?.reason ?? (readError ? NOT_ANSWERING : 'Reading Lighter…')
   }
   const modeText = () => {
     if (!known) return serverWait
     if (stopped) return 'Stopped. It opens nothing until you start it again.'
+    if (serverError) return 'Our server did not answer the last check, so this may be a minute old.'
     return onServer ? 'Opens and closes by itself.' : 'Opens after you approve. Closes by itself.'
   }
   const jobNote = <StepNote note={act.note} error={act.error} />
@@ -472,14 +421,19 @@ export function AgentLive({
         facts={positions.find((p) => p.facts.market === shown)?.facts ?? null}
         proposedStop={toApprove && { market: toApprove.market, price: ticketFacts(toApprove, rule).stop?.price ?? null }}
         orders={trades.orders}
-        feed={{ rows: [nowRow(), ...past], empty: 'Reading Lighter…' }}
+        trades={{ rows: tradeRows(trades.orders, receipts, name), empty: noTradesText(trades.trades) }}
         tabs={[
           {
             id: 'position',
             label: 'Position',
             body:
               positions.length > 0 && reading ? (
-                positions.map((p) => <AgentPositionCard key={p.facts.market} facts={p.facts} exits={p.exits} readAt={reading.readAt} />)
+                <>
+                  {stale && <p className="term-note is-alone is-down">{stale}</p>}
+                  {positions.map((p) => (
+                    <AgentPositionCard key={p.facts.market} facts={p.facts} exits={p.exits} readAt={reading.readAt} />
+                  ))}
+                </>
               ) : (
                 <AgentNoPosition known={reading !== null} last={trades.orders.at(-1)} name={name} text={nextText()} />
               ),

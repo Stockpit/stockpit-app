@@ -1,6 +1,6 @@
 import type { KeyboardEvent, ReactNode } from 'react'
 
-export type Tab = { id: string; label: ReactNode; /** Only on phones, where the log has no column of its own. */ phone?: boolean }
+export type Tab = { id: string; label: ReactNode; /** Only on phones, where the trades have no column of their own. */ phone?: boolean }
 
 /** A row of tabs: the arrow keys move between them, like the tabs of a desktop app. */
 export function TabRow({ label, tabs, open, onOpen, panel, end }: { label: string; tabs: Tab[]; open: string; onOpen: (id: string) => void; panel: string; /** The pane's buttons, at the far end. */ end: ReactNode }) {

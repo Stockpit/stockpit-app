@@ -4,7 +4,7 @@ import { layoutFrom, resized, unsized, withHidden, type AppLayout, type Pane } f
 const KEY = 'stockpit.layout'
 
 /** The one pane that fills the middle of the screen, if any. */
-export type FullPane = 'chart' | 'log' | 'below'
+export type FullPane = 'chart' | 'trades' | 'below'
 
 function saved(): AppLayout {
   try {

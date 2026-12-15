@@ -6,11 +6,11 @@ import { layoutFrom, paneSizes, resized, unsized, withHidden } from '@/lib/app-l
 const start = { size: {}, hidden: [] }
 
 test('nothing saved, or something unreadable, opens the first layout', () => {
-  for (const saved of [null, '', 'x{', '5', 'null', '{"size":{"log":"wide"},"hidden":"log"}', '{"hidden":["chart"]}']) assert.deepEqual(layoutFrom(saved), start, String(saved))
+  for (const saved of [null, '', 'x{', '5', 'null', '{"size":{"trades":"wide"},"hidden":"trades"}', '{"hidden":["chart"]}']) assert.deepEqual(layoutFrom(saved), start, String(saved))
 })
 
 test('a saved layout comes back the same', () => {
-  const l = withHidden(resized(resized(layoutFrom(null), 'log', 400), 'side', 350), 'below', true)
+  const l = withHidden(resized(resized(layoutFrom(null), 'trades', 400), 'side', 350), 'below', true)
   assert.deepEqual(layoutFrom(JSON.stringify(l)), l)
 })
 
@@ -21,7 +21,7 @@ test('a pane never gets smaller or larger than it can be used', () => {
 })
 
 test('a size can be taken back, and putting a pane away twice is once', () => {
-  assert.deepEqual(layoutFrom(JSON.stringify(unsized(resized(start, 'log', 400), 'log'))), start)
-  assert.deepEqual(withHidden(withHidden(start, 'log', true), 'log', true).hidden, ['log'])
-  assert.deepEqual(withHidden(withHidden(start, 'log', true), 'log', false).hidden, [])
+  assert.deepEqual(layoutFrom(JSON.stringify(unsized(resized(start, 'trades', 400), 'trades'))), start)
+  assert.deepEqual(withHidden(withHidden(start, 'trades', true), 'trades', true).hidden, ['trades'])
+  assert.deepEqual(withHidden(withHidden(start, 'trades', true), 'trades', false).hidden, [])
 })

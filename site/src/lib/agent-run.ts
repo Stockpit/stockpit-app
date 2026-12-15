@@ -267,6 +267,13 @@ export async function runGuards(
   return { gone, watching, outside: held.filter((g) => !key.markets.includes(g.market)) }
 }
 
+/** The markets among these where the account has a position or an order waiting. */
+export const busyMarkets = (account: TradingAccount, markets: number[]): number[] =>
+  markets.filter((id) => {
+    const p = account.positions.get(id)
+    return p && (p.openOrders > 0 || p.base !== 0)
+  })
+
 /**
  * Stop: cancel open orders and close the position in every market the key may trade. Closing uses reduce-only market
  * orders, so they can only shrink a position, never open or flip one. `left` is why something may still be open, or null
@@ -278,10 +285,7 @@ export async function runGuards(
 export async function stopAll(key: AgentKey, rt: AgentRuntime, say: (s: string) => void = () => {}, reason = 'You pressed Stop.'): Promise<{ receipt: Receipt; left: string | null }> {
   say('Reading positions…')
   const account = await readTradingAccount(key.account)
-  const busy = key.markets.filter((id) => {
-    const p = account.positions.get(id)
-    return p && (p.openOrders > 0 || p.base !== 0)
-  })
+  const busy = busyMarkets(account, key.markets)
   if (!busy.length) return { receipt: { at: Date.now(), action: 'Stop: nothing was open', reason, sent: [] }, left: null }
 
   const specs = await readMarketSpecs(busy)

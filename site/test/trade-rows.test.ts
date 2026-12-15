@@ -1,9 +1,7 @@
-// The app's log: each order from Lighter's fills once, with the reason from its receipt, and refused orders kept in sight.
+// The app's trades: each order from Lighter's fills once, with the reason from its receipt, and refused orders kept in sight.
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { ageText, checkedRow, orderRows } from '@/lib/agent-feed'
-import type { TradingAccount } from '@/data/lighter-trading'
-import type { MarketSpec, PositionView } from '@/lib/agent-rule'
+import { ageText, noTradesText, tradeRows } from '@/lib/trade-rows'
 import type { FilledOrder } from '@/lib/filled-orders'
 
 const T = 1_797_330_000_000
@@ -14,7 +12,7 @@ const sent = (what: string, code = 200) => ({ what, code })
 const openReceipt = { at: T + 4000, action: 'Open short 0.22 CRCL, worst price $45.11', reason: 'Funding is 22.3% a year.', sent: [sent('Leverage 10x'), sent('Open short 0.22 CRCL, worst price $45.11')], after: 'short 0.22 CRCL' }
 
 test('an order and its receipt are one line, newest first', () => {
-  const rows = orderRows([open, close], [openReceipt], name)
+  const rows = tradeRows([open, close], [openReceipt], name)
   assert.deepEqual(rows.map((r) => [r.kind, r.text, r.end?.text]), [
     ['Closed', 'CRCL short at $43.06', '+$0.55'],
     ['Opened', 'CRCL short at $45.57', '$10.02'],
@@ -27,35 +25,28 @@ test('an order and its receipt are one line, newest first', () => {
 test('Stop closes several markets with one receipt, and every close shows its reason', () => {
   const nvda: FilledOrder = { ...close, market: 15, side: 'long', pnl: -0.2 }
   const stop = { at: close.at + 3000, action: 'Stop: cancel orders and close positions', reason: 'You pressed Stop.', sent: [sent('Close short 0.22 CRCL, worst price $43.50'), sent('Close long 0.05 NVDA, worst price $170.10')] }
-  const rows = orderRows([close, nvda], [stop], name)
+  const rows = tradeRows([close, nvda], [stop], name)
   assert.equal(rows.length, 2)
   assert.ok(rows.every((r) => r.more[0] === 'You pressed Stop.'))
 })
 
 test('a refused or unanswered order has no fill, so it keeps its own line', () => {
   const refused = { ...openReceipt, sent: [sent('Open short 0.22 CRCL, worst price $45.11', 20558)] }
-  const [row] = orderRows([], [refused], name)
+  const [row] = tradeRows([], [refused], name)
   assert.equal(row.kind, 'Refused')
   assert.match(row.more[1], /country Lighter does not serve/)
-  assert.equal(orderRows([open], [refused], name).length, 2, 'a refused try never explains another fill')
-  assert.equal(orderRows([], [{ ...openReceipt, sent: [sent('Open short 0.22 CRCL, worst price $45.11', 0)] }], name)[0].kind, 'No answer')
+  assert.equal(tradeRows([open], [refused], name).length, 2, 'a refused try never explains another fill')
+  assert.equal(tradeRows([], [{ ...openReceipt, sent: [sent('Open short 0.22 CRCL, worst price $45.11', 0)] }], name)[0].kind, 'No answer')
 })
 
-test('what the owner changed is a line of its own', () => {
-  const [row] = orderRows([], [{ at: T, action: 'Switched to Autopilot', reason: 'Changed by you.', sent: [] }], name)
-  assert.deepEqual([row.kind, row.text], ['You', 'Switched to Autopilot'])
+test('a changed rule or mode is not a trade', () => {
+  assert.deepEqual(tradeRows([], [{ at: T, action: 'Switched to Autopilot', reason: 'Changed by you.', sent: [] }], name), [])
 })
 
-test('each look at Lighter is a line: what is open and what it makes, or that nothing is', () => {
-  const spec = (id: number, symbol: string) => ({ id, symbol }) as MarketSpec
-  const specs = [spec(30, 'CRCL'), spec(15, 'NVDA')]
-  const proposal = { kind: 'hold' as const, reason: 'Holding the short.' }
-  const look = (positions: [number, Partial<PositionView>][]) =>
-    checkedRow({ specs, proposal, readAt: new Date(T), account: { positions: new Map(positions) } as unknown as TradingAccount })
-  const none = look([[30, { base: 0, unrealizedPnl: 0 }]])
-  assert.deepEqual([none.kind, none.text, none.end, none.more], ['Checked', '2 markets, nothing open', undefined, ['Holding the short.']])
-  const held = look([[30, { base: -0.22, unrealizedPnl: -0.1 }], [15, { base: 0.1, unrealizedPnl: 0.4 }]])
-  assert.deepEqual([held.text, held.end, held.market], ['CRCL short, NVDA long', { text: '+$0.30', tone: 'up' }, 30])
+test('only a finished read of every trade says there are none', () => {
+  const read = { fills: [], more: false, readAt: new Date(T) }
+  assert.equal(noTradesText(read), 'No trades yet.')
+  for (const unknown of [null, 'error' as const, { ...read, more: true }]) assert.notEqual(noTradesText(unknown), 'No trades yet.')
 })
 
 test('ages stay short', () => {

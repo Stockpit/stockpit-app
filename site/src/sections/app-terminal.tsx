@@ -1,5 +1,4 @@
 import { useEffect, useId, useRef, useState, type CSSProperties, type ReactNode } from 'react'
-import { AgentFeedList } from '@/components/agent-feed-list'
 import { BrandMark } from '@/components/brand-mark'
 import { CommandLine, type Command } from '@/components/command-line'
 import { MarketChart, type ChartLevel } from '@/components/market-chart'
@@ -10,10 +9,10 @@ import { MarketTable } from '@/components/market-table'
 import { FullButton, PaneButton, PaneEdge } from '@/components/pane-controls'
 import { SocialLinks } from '@/components/social-links'
 import { TabRow, type Tab } from '@/components/tab-row'
+import { TradeList, type Trades } from '@/components/trade-list'
 import type { StockMarket } from '@/data/lighter-markets'
 import { noteLabel, useMarketNote } from '@/data/market-note'
 import { useAppLayout, type AppLayoutControls } from '@/hooks/use-app-layout'
-import type { FeedRow } from '@/lib/agent-feed'
 import type { CarryRule, Side } from '@/lib/agent-rule'
 import { capitalize } from '@/lib/capitalize'
 import type { FilledOrder } from '@/lib/filled-orders'
@@ -24,8 +23,8 @@ import { hourMinute } from '@/lib/us-time'
 import { sectionLinks } from '@/sections/site-header'
 
 // /app as a trading terminal (owner, 15 Dec 2026: "kaya GMGN", light): the whole screen and no page scroll. Markets on
-// top, one market's chart with the agent's log beside it, one tab of details below, and the agent's panel on the right.
-// The panes can be dragged wider, put away and maximized. On phones the log becomes a tab and the panel opens from the
+// top, one market's chart with the agent's trades beside it, one tab of details below, and the agent's panel on the right.
+// The panes can be dragged wider, put away and maximized. On phones the trades become a tab and the panel opens from the
 // bottom. This file only lays it out: what to show, and everything that signs or sends, comes from agent-live and
 // agent-preview.
 
@@ -56,7 +55,8 @@ type Props = {
   /** The stop of an order waiting for approval, drawn on its market. */
   proposedStop?: { market: number; price: number | null } | null
   orders: FilledOrder[]
-  feed: { rows: FeedRow[]; empty: string }
+  /** Every order the agent sent; left out before there is an agent, so the chart has the room. */
+  trades?: Trades
   /** The tabs below the chart, before the AI note, Markets and Guide. */
   tabs: { id: string; label: string; body: ReactNode }[]
   side: ReactNode
@@ -80,7 +80,8 @@ export function AppTerminal(p: Props) {
   const side: Side = held?.side ?? row?.side ?? p.rule.only ?? 'short'
 
   const layout = useAppLayout()
-  const { size, hidden, full, hide } = layout
+  const { size, full, hide } = layout
+  const hidden = p.trades ? layout.hidden : [...layout.hidden, 'trades' as const]
   const panelAway = hidden.includes('side')
   const openPanel = () => {
     hide('side', false)
@@ -91,7 +92,7 @@ export function AppTerminal(p: Props) {
     if (p.sheetOpen) hide('side', false)
   }, [p.sheetOpen, hide])
   const px = (n: number | undefined) => n && `${n}px`
-  const sizes = { '--log-size': px(size.log), '--below-size': px(size.below), '--side-size': px(size.side) } as CSSProperties
+  const sizes = { '--trades-size': px(size.trades), '--below-size': px(size.below), '--side-size': px(size.side) } as CSSProperties
 
   return (
     <div className="term" data-hidden={hidden.join(' ')} data-full={full ?? undefined} style={sizes}>
@@ -141,9 +142,9 @@ export function AppTerminal(p: Props) {
               orders={p.orders.filter((o) => o.market === market.id)}
               controls={
                 <>
-                  {hidden.includes('log') && (
-                    <button type="button" onClick={() => hide('log', false)}>
-                      Show log
+                  {p.trades && hidden.includes('trades') && (
+                    <button type="button" onClick={() => hide('trades', false)}>
+                      Show trades
                     </button>
                   )}
                   <FullButton layout={layout} pane="chart" name="chart" />
@@ -153,7 +154,7 @@ export function AppTerminal(p: Props) {
           ) : (
             <p className="term-chart term-note is-alone">Reading Lighter…</p>
           )}
-          <Log feed={p.feed} onMarket={p.onMarket} layout={layout} />
+          {p.trades && <TradesPane trades={p.trades} onMarket={p.onMarket} layout={layout} />}
         </div>
         <Below {...p} layout={layout} />
         <PaneEdge layout={layout} pane="side" name={p.sheetLabel} />
@@ -242,45 +243,33 @@ function Quote({ market, row, side, held, scan, markets, rule, skipped, shown, o
   )
 }
 
-function Log({ feed, onMarket, layout }: Pick<Props, 'feed' | 'onMarket'> & { layout: AppLayoutControls }) {
-  const [open, setOpen] = useState('log')
-  const panel = useId()
-  const rows = open === 'orders' ? feed.rows.filter((r) => r.order) : feed.rows
+function TradesPane({ trades, onMarket, layout }: { trades: Trades; onMarket: (id: number) => void; layout: AppLayoutControls }) {
   return (
-    <section className="term-log" aria-label="Log" data-pane="log">
-      <PaneEdge layout={layout} pane="log" name="log" />
-      <TabRow
-        label="Log"
-        tabs={[
-          { id: 'log', label: 'Log' },
-          { id: 'orders', label: 'Trades' },
-        ]}
-        open={open}
-        onOpen={setOpen}
-        panel={panel}
-        end={
-          <>
-            <PaneButton icon="minimize" label="Put away the log" onClick={() => layout.hide('log', true)} />
-            <FullButton layout={layout} pane="log" name="log" />
-          </>
-        }
-      />
-      <div className="term-scroll" id={panel} role="tabpanel" tabIndex={0}>
-        <AgentFeedList rows={rows} empty={open === 'orders' ? 'No trades yet.' : feed.empty} onMarket={onMarket} />
+    <section className="term-trades" aria-label="Trades" data-pane="trades">
+      <PaneEdge layout={layout} pane="trades" name="trades" />
+      <div className="term-tabs">
+        <h2>Trades</h2>
+        <div className="term-pane-buttons">
+          <PaneButton icon="minimize" label="Put away the trades" onClick={() => layout.hide('trades', true)} />
+          <FullButton layout={layout} pane="trades" name="trades" />
+        </div>
+      </div>
+      <div className="term-scroll">
+        <TradeList {...trades} onMarket={onMarket} />
       </div>
     </section>
   )
 }
 
 /** One tab at a time under the chart. Minimized, only the row of tabs is left, and a click on one opens it again. */
-function Below({ tabs, scan, markets, rule, shown, onMarket, skipped, feed, layout }: Props & { layout: AppLayoutControls }) {
+function Below({ tabs, scan, markets, rule, shown, onMarket, skipped, trades, layout }: Props & { layout: AppLayoutControls }) {
   const [picked, setPicked] = useState<string | null>(null)
   const panel = useId()
   const note = useMarketNote()
   const away = layout.hidden.includes('below')
   const all: (Tab & { body: ReactNode })[] = [
     ...tabs,
-    { id: 'log', label: 'Log', phone: true, body: <AgentFeedList rows={feed.rows} empty={feed.empty} onMarket={onMarket} /> },
+    ...(trades ? [{ id: 'trades', label: 'Trades', phone: true, body: <TradeList {...trades} onMarket={onMarket} /> }] : []),
     { id: 'note', label: note ? noteLabel(note) : 'AI note', body: <MarketNote note={note} /> },
     { id: 'markets', label: 'Markets', body: <MarketTable scan={scan} markets={markets} opensAt={rule.enterAprPct} shown={shown} onMarket={onMarket} skipped={skipped} /> },
     { id: 'guide', label: 'Guide', body: <ReadingGuide /> },

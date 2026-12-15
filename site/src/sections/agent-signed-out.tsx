@@ -3,13 +3,13 @@ import { StepNote } from '@/components/setup-step'
 import { readMarketSpecs, readTradingAccount, type TradingAccount } from '@/data/lighter-trading'
 import { useAgentTrades } from '@/data/use-agent-trades'
 import type { AgentSignIn } from '@/hooks/use-agent-sign-in'
-import { orderRows, type FeedRow } from '@/lib/agent-feed'
 import type { MarketSpec } from '@/lib/agent-rule'
 import type { PublicAgent } from '@/lib/agent-run'
 import { exitWatch } from '@/lib/exit-watch'
 import { scanMarkets } from '@/lib/market-scan'
 import { positionFacts } from '@/lib/position-facts'
 import { marketNamed } from '@/lib/terminal-command'
+import { noTradesText, tradeRows } from '@/lib/trade-rows'
 import { clock, dayDate } from '@/lib/us-time'
 import type { ConsoleProps } from '@/sections/agent-console'
 import { AccountButton, RiskLine } from '@/sections/agent-preview'
@@ -59,9 +59,7 @@ export function AgentSignedOut({ agent, signIn, markets: board, marketsReadAt, s
   const [shown, setShown] = useShownMarket(facts?.market, scan.best?.id)
 
   const running = agent.status === 'running'
-  const now: FeedRow = { key: 'now', at: agent.updatedAt, kind: running ? 'Running' : 'Stopped', tone: running ? 'up' : 'down', text: agent.note ?? '', more: agent.note ? [agent.note] : [] }
   const name = (id: number) => markets.find((m) => m.id === id)?.symbol ?? `#${id}`
-  const rows = [now, ...orderRows(trades.orders, [], name, 'Filled on Lighter. Sign in to see why.')]
 
   const button = (
     <button type="button" className="term-go" disabled={signIn.busy} onClick={signIn.signInNow}>
@@ -82,7 +80,7 @@ export function AgentSignedOut({ agent, signIn, markets: board, marketsReadAt, s
       marketsFoot={{ text: `The ${markets.length} markets this agent may trade. Sign in to change them.` }}
       facts={facts}
       orders={trades.orders}
-      feed={{ rows, empty: 'Reading Lighter…' }}
+      trades={{ rows: tradeRows(trades.orders, [], name, 'Filled on Lighter. Sign in to see why.'), empty: noTradesText(trades.trades) }}
       tabs={[
         {
           id: 'position',
@@ -101,6 +99,7 @@ export function AgentSignedOut({ agent, signIn, markets: board, marketsReadAt, s
         <>
           <section className="term-ask">
             <h2>Your agent is {running ? 'running' : 'stopped'}</h2>
+            {agent.note && <p>{agent.note}</p>}
             <p>Sign in to stop it, change its mode or rule, or approve orders. Your wallet signs a message: it sends nothing and costs nothing.</p>
             <dl className="num">
               <div>

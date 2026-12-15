@@ -1,5 +1,5 @@
 import { noteLabel, receiptJsonUrl, receiptUrl, type SharedNote } from '@/data/market-note'
-import { ageText } from '@/lib/agent-feed'
+import { ageText } from '@/lib/trade-rows'
 import { dayTime } from '@/lib/us-time'
 
 function whoWrote(note: SharedNote): string {
