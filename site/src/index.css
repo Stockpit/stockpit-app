@@ -665,6 +665,7 @@ fieldset.setup-row:disabled { opacity: 0.6; }
 .position-gauge-label > span:first-child { font-family: var(--font-mono); font-size: 11px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--color-accent-deep); }
 .position-bar { height: 6px; background: var(--color-line); overflow: hidden; }
 .position-bar > span { display: block; height: 100%; transform-origin: left; background: linear-gradient(90deg, var(--accent-g2), #b4532a); transition: transform 300ms var(--ease); }
+.position-bar.is-profit > span { background: #2f6b3c; }
 .position-foot { display: grid; gap: 8px; }
 .position-foot .setup-btn { justify-self: start; }
 

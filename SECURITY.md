@@ -52,12 +52,15 @@ server does not answer, the page sends nothing. "Remove agent" deletes the serve
 
 ## When something fails
 
-- In "Autopilot", anything Lighter does not accept, or a send that gets no answer, stops the agent instead of
-  retrying. A refusal such as
-  "not enough margin" would repeat, and an unanswered send may have landed. The user checks the receipt and presses
-  Start again (`tick` in `agent/src/index.ts`).
-- In "Ask first", a close Lighter does not accept is tried again every minute from a fresh read: stopping would leave the
-  position without a stop, and a reduce-only order can never open or flip one. The chat hears about it once.
+- A close Lighter does not accept, in either mode, is tried again every minute from a fresh read. Stopping would leave the
+  position without a stop, and a reduce-only order can never open or flip one. The chat hears about it once
+  (`agent/src/record-receipt.ts`).
+- In "Autopilot", an open Lighter refuses stops the agent, because a refusal such as "not enough margin" would repeat. The
+  user checks the receipt and presses Start again. An open that gets no answer may have filled, so the agent keeps
+  running: it reads the account again every minute, runs the exits on what filled, and opens only when nothing is open
+  (`agent/src/autopilot-tick.ts`).
+- Stop works until nothing is open. The agent opens nothing new from the moment it is pressed, and if a read or an order
+  fails, the server tries again every minute and the page and the chat say what is still open (`agent/src/stop-tick.ts`).
 - If the agent cannot run (Lighter unreachable, or any other error), the linked Telegram chat hears about it after five
   minutes and again when it runs again (`agent/src/outage.ts`). Missed minutes are not replayed: each minute reads the
   market fresh, so an old signal never becomes a trade.

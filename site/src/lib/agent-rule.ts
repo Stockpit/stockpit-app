@@ -33,6 +33,8 @@ export type MarketSpec = {
   minBase: number
   minQuote: number
   maxLeverage: number
+  /** Share of a position's value that must stay behind it, or Lighter liquidates: 0.06 is 6%. Null when Lighter gave none. */
+  maintenance: number | null
 }
 
 export type PositionView = { base: number; entry: number; unrealizedPnl: number; liquidationPrice: number }

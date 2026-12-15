@@ -23,6 +23,8 @@ export type RawMarket = {
   min_base_amount: string
   min_quote_amount: string
   min_initial_margin_fraction: number
+  /** In the same 1e4 units. Not in the reads we saved before 15 Dec 2026. */
+  maintenance_margin_fraction?: number
 }
 
 export type RawFunding = { market_id: number; exchange: string; symbol: string; rate: number }
@@ -81,6 +83,7 @@ export function toMarketSpec(d: RawMarket, fundings: RawFunding[]): MarketSpec {
     minQuote: Number(d.min_quote_amount),
     // Lighter keeps margin fractions in 1e4 units: 500 is 5%, which is 20x.
     maxLeverage: Math.floor(10000 / d.min_initial_margin_fraction),
+    maintenance: d.maintenance_margin_fraction ? d.maintenance_margin_fraction / 10000 : null,
   }
 }
 

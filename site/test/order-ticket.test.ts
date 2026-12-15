@@ -6,8 +6,9 @@ import { test } from 'node:test'
 import { toMarketSpec } from '../src/data/lighter-markets.ts'
 import { toTradingAccount, type AccountPosition } from '../src/data/lighter-trading.ts'
 import { closeOrder, DEFAULT_RULE, propose, type OrderPlan } from '../src/lib/agent-rule.ts'
-import { ticketFacts } from '../src/lib/order-ticket.ts'
+import { liquidatesBeforeStop, liquidationAfter, ticketFacts } from '../src/lib/order-ticket.ts'
 import { positionFacts } from '../src/lib/position-facts.ts'
+import { ruleInDollars } from '../src/lib/rule-in-dollars.ts'
 
 const real = JSON.parse(readFileSync(new URL('./fixtures/lighter-rh-nvda-trading-2026-12-01.json', import.meta.url), 'utf8'))
 const spec = toMarketSpec(real.details, real.fundings)
@@ -26,15 +27,16 @@ test('real account reads leverage only when Lighter gives a margin fraction', ()
 })
 
 test('ticket for a $10 NVDA short at 10x (funding changed to +20%): margin, stop above the price', () => {
-  const t = ticketFacts(short, 5)
+  const t = ticketFacts(short, DEFAULT_RULE)
   assert.equal(t.marginUsd, 1.01, '0.0631 x $158.64 = $10.01, / 10, rounded up to the cent')
-  assert.ok(Math.abs((t.stopPrice ?? 0) - 158.64 * 1.05) < 1e-9, 'a short stops when the price is 5% up')
+  assert.ok(Math.abs((t.stop?.price ?? 0) - 158.64 * 1.05) < 1e-9, 'a short stops when the price is 5% up')
+  assert.equal(t.stop?.usd.toFixed(2), '-0.50')
 })
 
 test('a close frees margin and has no stop', () => {
-  const t = ticketFacts(closeOrder(spec, -0.0631, 10, 'Closed by you.'), 5)
+  const t = ticketFacts(closeOrder(spec, -0.0631, 10, 'Closed by you.'), DEFAULT_RULE)
   assert.equal(t.marginUsd, null)
-  assert.equal(t.stopPrice, null)
+  assert.equal(t.stop, null)
 })
 
 const pos = (base: number, pnl: number): AccountPosition => ({ base, entry: 160, unrealizedPnl: pnl, liquidationPrice: 190, symbol: 'NVDA', openOrders: 0, leverage: 10, realizedPnl: 0 })
@@ -55,4 +57,50 @@ test('position card, long down 2.5% of a 5% stop (made up): half the stop used',
   assert.ok(Math.abs(f.stopUsed - 0.5) < 1e-9)
   assert.ok(Math.abs((f.carryPct ?? 0) + 3.504) < 1e-9, 'longs pay the real 3.5% a year')
   assert.equal(positionFacts({ ...pos(0.0631, 0), liquidationPrice: 0 }, spec, DEFAULT_RULE).liquidationPrice, null, 'Lighter gives 0 when there is none')
+})
+
+test('position card: the take profit price and how far along it is, or none', () => {
+  const rule = { ...DEFAULT_RULE, takeProfitPct: 10 }
+  const f = positionFacts(pos(-0.0631, 0.0631 * 160 * 0.04), spec, rule)
+  assert.ok(f.profit && Math.abs(f.profit.price - 144) < 1e-9, '$160 - 10% for a short')
+  assert.ok(Math.abs((f.profit?.used ?? 0) - 0.4) < 1e-9, 'up 4% of the 10%')
+  assert.equal(positionFacts(pos(-0.0631, -0.5), spec, rule).profit?.used, 0, 'down: none of the way')
+  assert.equal(positionFacts(pos(-0.0631, 0), spec, DEFAULT_RULE).profit, null, 'the default rule has none')
+})
+
+// The team's open CRCL short as Lighter showed it on 15 Dec 2026, with Lighter's own liquidation price.
+const crcl = JSON.parse(readFileSync(new URL('./fixtures/lighter-account-56922-crcl-2026-12-15.json', import.meta.url), 'utf8'))
+const crclSpec = toMarketSpec(crcl.details, [])
+const crclAccount = toTradingAccount(crcl.account)
+/** An order the size of that short at the price of the read: filling it gives the position Lighter judged. */
+const openAt = (side: 'long' | 'short', base: number, mark: number): OrderPlan => ({ ...short, side, base, notionalUsd: base * mark })
+
+test("liquidation price before the order: the same as Lighter's own for the real CRCL short", () => {
+  assert.equal(crclSpec.maintenance, 0.06, 'Lighter lists 600 in 1e4 units')
+  // Lighter's account read already counts this short, so its own share of the minimum is taken out first.
+  const before = { cross: { worth: crclAccount.cross!.worth, needed: 0 } }
+  const mark = Number(crcl.account.positions[0].position_value) / 0.22
+  const price = liquidationAfter(openAt('short', 0.22, mark), crclSpec, before)
+  assert.ok(typeof price === 'number' && Math.abs(price - Number(crcl.account.positions[0].liquidation_price)) < 1e-4, String(price))
+})
+
+test('liquidation: what other positions need comes off first, a covered long has none, missing numbers say so', () => {
+  const at = (side: 'long' | 'short', cross: { worth: number; needed: number } | null) => liquidationAfter(openAt(side, 0.1, 100), { maintenance: 0.06 }, { cross })
+  // $10 of position on $1: a short is out at (1 + 10) / (0.1 x 1.06), a long at (10 - 1) / (0.1 x 0.94).
+  assert.ok(Math.abs((at('short', { worth: 1, needed: 0 }) as number) - 11 / 0.106) < 1e-9)
+  assert.ok(Math.abs((at('long', { worth: 1, needed: 0 }) as number) - 9 / 0.094) < 1e-9)
+  assert.deepEqual(at('short', { worth: 2, needed: 1 }), at('short', { worth: 1, needed: 0 }))
+  assert.equal(at('long', { worth: 10, needed: 0 }), 'none')
+  assert.equal(at('short', null), null)
+  assert.equal(liquidationAfter(openAt('short', 0.1, 100), { maintenance: null }, { cross: { worth: 1, needed: 0 } }), null)
+  // With only its margin on the account, a 10x order is liquidated under 4% away, before a 5% stop.
+  assert.equal(liquidatesBeforeStop('short', 11 / 0.106, 105), true)
+  assert.equal(liquidatesBeforeStop('long', 9 / 0.094, 95), true)
+  assert.equal(liquidatesBeforeStop('short', 12 / 0.106, 105), false)
+})
+
+test('the rule in dollars: a 5% stop at 10x is half the margin', () => {
+  assert.match(ruleInDollars(DEFAULT_RULE), /^\$10\.00 at 10x uses \$1\.00 of margin\. Your stop closes at a loss of about \$0\.50, 50% of that margin\. Our server/)
+  assert.match(ruleInDollars({ ...DEFAULT_RULE, takeProfitPct: 10 }), /Your take profit closes at a gain of about \$1\.00\./)
+  assert.match(ruleInDollars({ ...DEFAULT_RULE, stopLossPct: 15 }), /loss of about \$1\.50, more than that margin, so the rest comes from your free balance on Lighter\./)
 })

@@ -1,14 +1,16 @@
 import { signedPct, signedUsd, usd } from '@/lib/format-number'
 import { clock } from '@/lib/us-time'
+import type { ExitWatch } from '@/lib/exit-watch'
 import type { PositionFacts } from '@/lib/position-facts'
 
 // The position card (owner's decision, 3 Dec 2026, PLAN 14.4): the open position against the rule, from one Lighter read.
-// The stop line fills as the loss grows toward the stop; the carry line shows the pay against the close level.
+// The stop and take profit lines fill as the price moves toward them; the carry line shows the pay against the close level.
 
-/** `exits`: who closes this position at the stop and the close level, in one sentence. */
-export function AgentPositionCard({ facts, exits, readAt, busy, onClose }: { facts: PositionFacts; exits?: string; readAt: Date; busy: boolean; onClose?: () => void }) {
+/** `exits`: who closes this position at the stop and the close level. */
+export function AgentPositionCard({ facts, exits, readAt, busy, onClose }: { facts: PositionFacts; exits: ExitWatch | null; readAt: Date; busy: boolean; onClose?: () => void }) {
   const f = facts
-  const stopFill = Math.min(1, f.stopUsed)
+  // With nobody to close it, the exits are only numbers in the rule, so the card does not say "closes".
+  const closes = exits?.closes !== 'nobody'
   const carryGap = f.carryPct === null ? null : f.carryPct - f.closeUnderPct
   return (
     <section className={`position-card is-${f.side}`} aria-labelledby="position-title">
@@ -48,24 +50,15 @@ export function AgentPositionCard({ facts, exits, readAt, busy, onClose }: { fac
         </div>
       </dl>
 
-      <div className="position-gauge">
+      <ExitGauge name="Stop" tone="stop" closes={closes} used={f.stopUsed} price={f.stopPrice} idle="not down" meaning="Loss toward the stop" />
+      {f.profit ? (
+        <ExitGauge name="Take profit" tone="profit" closes={closes} used={f.profit.used} price={f.profit.price} idle="not up" meaning="Gain toward the take profit" />
+      ) : (
         <p className="position-gauge-label">
-          <span>Stop</span>
-          <span className="num">
-            {f.stopUsed > 0 ? `${Math.round(f.stopUsed * 100)}% of the way` : 'not down'} · closes at about {usd(f.stopPrice)}
-          </span>
+          <span>Take profit</span>
+          <span>none in your rule</span>
         </p>
-        <div
-          className="position-bar is-stop"
-          role="meter"
-          aria-label="Loss toward the stop"
-          aria-valuemin={0}
-          aria-valuemax={100}
-          aria-valuenow={Math.round(stopFill * 100)}
-        >
-          <span style={{ transform: `scaleX(${stopFill})` }} />
-        </div>
-      </div>
+      )}
 
       <div className="position-gauge">
         <p className="position-gauge-label">
@@ -73,7 +66,7 @@ export function AgentPositionCard({ facts, exits, readAt, busy, onClose }: { fac
           <span className="num">
             {f.carryPct === null
               ? 'no funding rate from Lighter yet'
-              : `${f.side === 'long' ? 'longs' : 'shorts'} collect ${f.carryPct.toFixed(1)}% a year · closes under ${f.closeUnderPct.toFixed(1)}%`}
+              : `${f.side === 'long' ? 'longs' : 'shorts'} collect ${f.carryPct.toFixed(1)}% a year · ${closes ? 'closes' : 'set to close'} under ${f.closeUnderPct.toFixed(1)}%`}
           </span>
         </p>
         {carryGap !== null && (
@@ -83,7 +76,7 @@ export function AgentPositionCard({ facts, exits, readAt, busy, onClose }: { fac
         )}
       </div>
 
-      {exits && <p className="setup-small">{exits}</p>}
+      {exits && <p className={exits.closes === 'nobody' ? 'setup-error' : 'setup-small'}>{exits.text}</p>}
 
       <div className="position-foot">
         {onClose && (
@@ -96,5 +89,23 @@ export function AgentPositionCard({ facts, exits, readAt, busy, onClose }: { fac
         </p>
       </div>
     </section>
+  )
+}
+
+/** One exit price and how far the price has come toward it since entry. */
+function ExitGauge({ name, tone, closes, used, price, idle, meaning }: { name: string; tone: 'stop' | 'profit'; closes: boolean; used: number; price: number; idle: string; meaning: string }) {
+  const fill = Math.min(1, used)
+  return (
+    <div className="position-gauge">
+      <p className="position-gauge-label">
+        <span>{name}</span>
+        <span className="num">
+          {used > 0 ? `${Math.round(used * 100)}% of the way` : idle} · {closes ? 'closes' : 'set'} at about {usd(price)}
+        </span>
+      </p>
+      <div className={`position-bar is-${tone}`} role="meter" aria-label={meaning} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(fill * 100)}>
+        <span style={{ transform: `scaleX(${fill})` }} />
+      </div>
+    </div>
   )
 }

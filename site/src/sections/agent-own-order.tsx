@@ -1,12 +1,13 @@
 import { useState } from 'react'
 import { guardPosition } from '@/data/agent-server'
 import type { SavedAgentKey } from '@/lib/agent-key-store'
-import type { MarketSpec, OrderPlan, Proposal, Side } from '@/lib/agent-rule'
-import { readOwnOrder, sendOwnOrder, type OwnOrder, type Receipt } from '@/lib/agent-run'
+import type { CarryRule, MarketSpec, OrderPlan, Side } from '@/lib/agent-rule'
+import { readOwnOrder, sendOwnOrder, type OrderPreview, type OwnOrder, type Receipt } from '@/lib/agent-run'
 import { loadLimits } from '@/lib/agent-store'
 import { browserAgentRuntime } from '@/lib/browser-agent-runtime'
 import { usd } from '@/lib/format-number'
 import { clock } from '@/lib/us-time'
+import { OrderFacts } from '@/sections/agent-order-ticket'
 
 // "Your own order" (owner's decision, 3 Dec 2026, PLAN 14): starts from the agent's proposal, and the user may change
 // the market (only those the key is locked to), the side, the size and the leverage. Check reads Lighter and runs the
@@ -16,6 +17,8 @@ type Props = {
   agentKey: SavedAgentKey
   address: string
   markets: MarketSpec[]
+  /** The rule whose stop and take profit our server runs on this order too. */
+  rule: CarryRule
   start: OwnOrder
   busy: boolean
   run: (job: (say: (line: string) => void) => Promise<void>) => Promise<void>
@@ -24,9 +27,9 @@ type Props = {
   onAddFunds: () => void
 }
 
-export function AgentOwnOrder({ agentKey, address, markets, start, busy, run, onSent, onAddFunds }: Props) {
+export function AgentOwnOrder({ agentKey, address, markets, rule, start, busy, run, onSent, onAddFunds }: Props) {
   const [own, setOwn] = useState<OwnOrder>(start)
-  const [checked, setChecked] = useState<{ proposal: Proposal; readAt: Date; for: OwnOrder } | null>(null)
+  const [checked, setChecked] = useState<(OrderPreview & { for: OwnOrder }) | null>(null)
   // A check counts only for the exact order on screen; any edit asks for a new check.
   const current = checked && JSON.stringify(checked.for) === JSON.stringify(own) ? checked : null
   const plan: OrderPlan | null = current && 'side' in current.proposal ? current.proposal : null
@@ -88,19 +91,18 @@ export function AgentOwnOrder({ agentKey, address, markets, start, busy, run, on
         <button type="button" className="setup-btn" disabled={busy} onClick={() => void check()}>
           Check with Lighter
         </button>
-        {plan && (
-          <button type="button" className="setup-btn is-main" disabled={busy} onClick={() => void send()}>
-            Send {plan.side} {plan.base} {plan.symbol}
-          </button>
-        )}
       </div>
+      {current && plan && <OrderFacts plan={plan} rule={rule} reading={current} />}
       {current && (
         <p className={plan ? 'agent-proposal is-order' : `agent-proposal is-${current.proposal.kind}`}>
-          {plan
-            ? `${plan.side} ${plan.base} ${plan.symbol} ≈ ${usd(plan.notionalUsd)} at ${plan.leverage}x, worst price ${usd(plan.worstPrice)}. ${plan.reason}`
-            : current.proposal.reason}{' '}
+          {current.proposal.reason}{' '}
           <span className="setup-small">Read at {clock(current.readAt)}.</span>
         </p>
+      )}
+      {plan && (
+        <button type="button" className="setup-btn is-main" disabled={busy} onClick={() => void send()}>
+          Send {plan.side} {plan.base} {plan.symbol}
+        </button>
       )}
       {current && 'needsUsd' in current.proposal && current.proposal.needsUsd ? (
         <button type="button" className="setup-btn is-main" disabled={busy} onClick={onAddFunds}>

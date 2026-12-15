@@ -11,6 +11,8 @@ export type AgentRow = {
   rule: string
   limits: string
   status: 'running' | 'stopped'
+  /** 1 after Stop, until a later minute finds nothing open in the key's markets. See migrations/0010_stopping.sql. */
+  stopping: number
   /** Who opens positions: our server every minute ('server', Autopilot) or an open page ('ask', Ask first). */
   mode: AgentMode
   note: string | null
@@ -34,6 +36,7 @@ export const toView = (r: AgentRow, guards: Guard[] = []): ServerAgent => ({
   rule: JSON.parse(r.rule),
   limits: JSON.parse(r.limits),
   status: r.status,
+  stopping: r.stopping === 1,
   mode: r.mode,
   note: r.note,
   updatedAt: r.updated_at,
@@ -53,6 +56,7 @@ export const toPublicView = (r: AgentRow): PublicAgent => ({
   validUntil: r.valid_until,
   rule: JSON.parse(r.rule),
   status: r.status,
+  stopping: r.stopping === 1,
   mode: r.mode,
   note: r.note,
   updatedAt: r.updated_at,
@@ -64,11 +68,11 @@ export const getAgent = (db: D1Database, account: number) => db.prepare('SELECT 
 const HAS_GUARD = 'EXISTS (SELECT 1 FROM guards g WHERE g.account = agents.account)'
 
 /**
- * The agents the cron runs: running, and either on Autopilot or in Ask first with a position to close. An open
- * page opens the positions of an Ask first agent.
+ * The agents the cron runs: running, and either on Autopilot or in Ask first with a position to close; and stopped ones
+ * whose positions Stop still has to close. An open page opens the positions of an Ask first agent.
  */
 export const runningAgents = (db: D1Database) =>
-  db.prepare(`SELECT * FROM agents WHERE status = 'running' AND (mode = 'server' OR ${HAS_GUARD})`).all<AgentRow>().then((r) => r.results)
+  db.prepare(`SELECT * FROM agents WHERE stopping = 1 OR (status = 'running' AND (mode = 'server' OR ${HAS_GUARD}))`).all<AgentRow>().then((r) => r.results)
 
 // Guards: the positions opened through Stockpit in Ask first, whose exits our server runs. See migrations/0009_guards.sql.
 
@@ -94,7 +98,7 @@ export const replaceGuards = (db: D1Database, account: number, guards: Guard[]) 
 
 export function putAgent(
   db: D1Database,
-  a: Omit<AgentRow, 'note' | 'day' | 'day_equity' | 'created_at' | 'updated_at' | 'chat_id' | 'failing_since' | 'failing_told'>,
+  a: Omit<AgentRow, 'note' | 'stopping' | 'day' | 'day_equity' | 'created_at' | 'updated_at' | 'chat_id' | 'failing_since' | 'failing_told'>,
   now: number,
 ) {
   return db
@@ -102,14 +106,19 @@ export function putAgent(
       `INSERT INTO agents (account, wallet, slot, pubkey, seed_sealed, markets, valid_until, rule, limits, status, mode, created_at, updated_at)
        VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?12, ?11, ?11)
        ON CONFLICT (account) DO UPDATE SET wallet = ?2, slot = ?3, pubkey = ?4, seed_sealed = ?5, markets = ?6,
-         valid_until = ?7, rule = ?8, limits = ?9, status = ?10, mode = ?12, note = NULL, failing_since = NULL, failing_told = 0, updated_at = ?11`,
+         valid_until = ?7, rule = ?8, limits = ?9, status = ?10, stopping = 0, mode = ?12, note = NULL, failing_since = NULL, failing_told = 0, updated_at = ?11`,
     )
     .bind(a.account, a.wallet, a.slot, a.pubkey, a.seed_sealed, a.markets, a.valid_until, a.rule, a.limits, a.status, now, a.mode)
     .run()
 }
 
+/** Also ends a Stop that is still closing: it finished, the key expired, or the user started the agent again. */
 export const setStatus = (db: D1Database, account: number, status: 'running' | 'stopped', note: string, now: number) =>
-  db.prepare('UPDATE agents SET status = ?2, note = ?3, updated_at = ?4 WHERE account = ?1').bind(account, status, note, now).run()
+  db.prepare('UPDATE agents SET status = ?2, stopping = 0, note = ?3, updated_at = ?4 WHERE account = ?1').bind(account, status, note, now).run()
+
+/** Stop was pressed: nothing new opens from here on, and the cron closes what is open until nothing is left. */
+export const beginStop = (db: D1Database, account: number, now: number) =>
+  db.prepare("UPDATE agents SET status = 'stopped', stopping = 1, updated_at = ?2 WHERE account = ?1").bind(account, now).run()
 
 /** Writes the note only when it differs from the stored one (D1 write budget). */
 export async function noteIfChanged(db: D1Database, row: AgentRow, note: string, now: number) {
@@ -136,9 +145,9 @@ export async function dayStart(db: D1Database, row: AgentRow, equityNow: number,
   return equityNow
 }
 
-/** Switches who trades with the key. Autopilot starts it; Ask first keeps whether it was running. */
+/** Switches who trades with the key. Autopilot starts it; Ask first keeps whether it was running, or still closing after Stop. */
 export const setMode = (db: D1Database, account: number, mode: AgentMode, status: 'running' | 'stopped', note: string, now: number) =>
-  db.prepare('UPDATE agents SET mode = ?2, status = ?3, note = ?4, failing_since = NULL, failing_told = 0, updated_at = ?5 WHERE account = ?1').bind(account, mode, status, note, now).run()
+  db.prepare("UPDATE agents SET mode = ?2, status = ?3, stopping = CASE WHEN ?3 = 'running' THEN 0 ELSE stopping END, note = ?4, failing_since = NULL, failing_told = 0, updated_at = ?5 WHERE account = ?1").bind(account, mode, status, note, now).run()
 
 /** The rule and limits for every browser and the cron. */
 export const setRule = (db: D1Database, account: number, rule: string, limits: string, now: number) =>

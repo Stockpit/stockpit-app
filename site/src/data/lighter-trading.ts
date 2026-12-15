@@ -23,6 +23,9 @@ export type RawTradingAccount = {
   collateral: string
   available_balance: string
   total_asset_value: string
+  /** What stands behind every cross-margin position together, and how much of it they need at least. */
+  cross_asset_value?: string
+  cross_maintenance_margin_requirement?: string
   positions?: RawPosition[]
 }
 
@@ -61,6 +64,8 @@ export type TradingAccount = {
   wallet: string
   equity: number
   available: number
+  /** The cross-margin side of the account, $: what it is worth, and the least its open positions need. Null when Lighter gave none. */
+  cross: { worth: number; needed: number } | null
   positions: Map<number, AccountPosition>
 }
 
@@ -78,14 +83,9 @@ export function toTradingAccount(a: RawTradingAccount): TradingAccount {
       realizedPnl: Number(p.realized_pnl ?? 0) || 0,
     })
   }
-  return { wallet: a.l1_address ?? '', equity: Number(a.total_asset_value), available: Number(a.available_balance), positions }
-}
-
-export async function readMarketSpec(market: number): Promise<MarketSpec> {
-  const [d, rates] = await Promise.all([getJson<{ order_book_details?: RawMarket[] }>(`/orderBookDetails?market_id=${market}`), readFundingRates()])
-  const details = d.order_book_details?.[0]
-  if (!details) throw new Error(`Lighter has no market #${market}`)
-  return toMarketSpec(details, rates)
+  const [worth, needed] = [Number(a.cross_asset_value), Number(a.cross_maintenance_margin_requirement)]
+  const cross = Number.isFinite(worth) && Number.isFinite(needed) ? { worth, needed } : null
+  return { wallet: a.l1_address ?? '', equity: Number(a.total_asset_value), available: Number(a.available_balance), cross, positions }
 }
 
 export async function readTradingAccount(account: number): Promise<TradingAccount> {

@@ -1,5 +1,5 @@
 import { nextNonce, type LighterReply } from '@/data/lighter-account'
-import { accountView, readMarketSpec, readMarketSpecs, readTradingAccount, type TradingAccount } from '@/data/lighter-trading'
+import { accountView, readMarketSpecs, readTradingAccount, type TradingAccount } from '@/data/lighter-trading'
 import { activeNotNow, closeOrder, exitProposal, ownOrder, proposeAcross, stillValid, type CarryRule, type Limits, type MarketSpec, type NotNow, type OpenedBy, type OrderPlan, type Proposal, type Side } from '@/lib/agent-rule'
 import { LIGHTER_CHAIN_ID, TX_TYPE } from '@/lib/lighter-chain'
 import { activateAgentKey, signCancelMarket, signLeverage, signMarketOrder } from '@/lib/lighter-signer'
@@ -34,6 +34,8 @@ export type ServerAgent = {
   rule: CarryRule
   limits: Limits
   status: 'running' | 'stopped'
+  /** Stop was pressed and our server has not yet seen that nothing is open any more. */
+  stopping?: boolean
   /** Who opens positions: our server ('server', Autopilot) or an open page after each approve ('ask', Ask first). */
   mode: AgentMode
   note: string | null
@@ -47,7 +49,7 @@ export type ServerAgent = {
 }
 
 /** An agent as anyone sees it without signing: see toPublicView in ../agent/src/store.ts. */
-export type PublicAgent = Pick<ServerAgent, 'account' | 'markets' | 'validUntil' | 'rule' | 'status' | 'mode' | 'note' | 'updatedAt' | 'createdAt'>
+export type PublicAgent = Pick<ServerAgent, 'account' | 'markets' | 'validUntil' | 'rule' | 'status' | 'stopping' | 'mode' | 'note' | 'updatedAt' | 'createdAt'>
 
 /** What differs between the browser and the server. */
 export type AgentRuntime = {
@@ -83,15 +85,18 @@ export async function readAndPropose(key: KeyMarkets, rule: CarryRule, limits: L
 /** The user's own order from the ticket: market, side, size and leverage. */
 export type OwnOrder = { market: number; side: Side; sizeUsd: number; leverage: number }
 
+/** What one order would do, and the read it was worked out from. */
+export type OrderPreview = Pick<Reading, 'proposal' | 'specs' | 'account' | 'readAt'>
+
 /** The ticket's preview of an own order: the plan the hard limits allow, or why they refuse it. */
-export async function readOwnOrder(key: KeyMarkets, limits: Limits, own: OwnOrder, rt: AgentRuntime): Promise<{ proposal: Proposal; readAt: Date }> {
+export async function readOwnOrder(key: KeyMarkets, limits: Limits, own: OwnOrder, rt: AgentRuntime): Promise<OrderPreview> {
   const [specs, account] = await Promise.all([readMarketSpecs(key.markets), readTradingAccount(key.account)])
   const view = accountView(account, await rt.dayStart(account.equity))
   const m = specs.find((s) => s.id === own.market)
   const proposal: Proposal = m
     ? ownOrder(own.side, own.sizeUsd, own.leverage, limits, m, specs, account.positions, view)
     : { kind: 'blocked', reason: `Market #${own.market} is not one of the markets your agent key is locked to.` }
-  return { proposal, readAt: new Date() }
+  return { proposal, specs, account, readAt: new Date() }
 }
 
 export function describePosition(account: TradingAccount, market: number, symbol: string): string {
@@ -193,21 +198,36 @@ function receipt(plan: OrderPlan, sent: Sent[]): Receipt {
   return { at: Date.now(), action: orderLabel(plan), reason: plan.reason, sent }
 }
 
+/** Takes each receipt as it is made, with the order it is about. */
+export type OnReceipt = (r: Receipt, plan: OrderPlan) => Promise<void>
+
 /**
- * Autopilot, one tick: read, and if the rule gives an order, send it through the same second check as Approve.
- * Returns the reading and, when something was sent, its receipt. A changed second read sends nothing and is not an error.
+ * Autopilot, one tick: read, and if the rule gives an order, send it through the same second check as Approve. Once the
+ * rule closes anything, every open position gets its own try, so a close Lighter keeps refusing cannot hold back
+ * another one's stop. A changed second read sends nothing and is not an error.
  */
-export async function runOnce(key: AgentKey, rule: CarryRule, limits: Limits, rt: AgentRuntime): Promise<{ reading: Reading; receipt?: Receipt }> {
+export async function runOnce(key: AgentKey, rule: CarryRule, limits: Limits, rt: AgentRuntime, onReceipt: OnReceipt): Promise<Reading> {
   const reading = await readAndPropose(key, rule, limits, rt)
   const p = reading.proposal
-  if (!('side' in p)) return { reading }
-  try {
-    return { reading, receipt: await sendApproved(key, rule, limits, p, rt) }
-  } catch (e) {
-    if (e instanceof StaleProposalError) return { reading }
-    throw e
+  if (!('side' in p)) return reading
+  if (p.kind === 'close') {
+    await runGuards(key, rule, guardsFor(reading.account, key.markets, Date.now()), rt, onReceipt)
+    return reading
   }
+  try {
+    await onReceipt(await sendApproved(key, rule, limits, p, rt), p)
+  } catch (e) {
+    if (!(e instanceof StaleProposalError)) throw e
+  }
+  return reading
 }
+
+/** A guard for every open position in these markets: what Autopilot closes, and what it hands over to Ask first. */
+export const guardsFor = (account: TradingAccount, markets: number[], now: number): Guard[] =>
+  markets.flatMap((market) => {
+    const base = account.positions.get(market)?.base ?? 0
+    return base === 0 ? [] : [{ market, side: base > 0 ? ('long' as const) : ('short' as const), by: 'rule' as const, at: now }]
+  })
 
 /** A guard is written before its order is sent, so an empty account this soon after may only mean "not filled yet". */
 export const GUARD_GRACE_MS = 5 * 60_000
@@ -219,9 +239,9 @@ function guardedPosition(account: TradingAccount, g: Guard) {
 }
 
 /**
- * "Ask first", one tick on our server: close each guarded position its exits say to close, through the same second check
- * as Approve. It never opens anything, and a position without a guard (opened by hand on Lighter, or since turned to the
- * other side) is left alone. Each receipt is handed over as it is made, so a failure on the next one cannot lose it.
+ * The exits, one tick on our server: close each guarded position its exits say to close, through the same second check
+ * as Approve. It never opens anything, and a position without a guard (in Ask first: opened by hand on Lighter, or since
+ * turned to the other side) is left alone. Each receipt is handed over as it is made, so a failure on the next one cannot lose it.
  * Returns the guards whose position is gone, the positions it holds on to ("NVDA short"), and the guards in markets the
  * key is no longer locked to, which Lighter would refuse.
  */
@@ -230,7 +250,7 @@ export async function runGuards(
   rule: CarryRule,
   guards: Guard[],
   rt: AgentRuntime,
-  onReceipt: (r: Receipt, plan: OrderPlan) => Promise<void>,
+  onReceipt: OnReceipt,
 ): Promise<{ gone: Guard[]; watching: string[]; outside: Guard[] }> {
   const account = await readTradingAccount(key.account)
   const held = guards.filter((g) => guardedPosition(account, g))
@@ -265,21 +285,29 @@ export async function runGuards(
 
 /**
  * Stop: cancel open orders and close the position in every market the key may trade. Closing uses reduce-only market
- * orders, so they can only shrink a position, never open or flip one.
+ * orders, so they can only shrink a position, never open or flip one. `left` is why something may still be open, or null
+ * once a read after sending shows nothing is.
+ *
+ * Only markets with something to close are read, all in one call. Until 15 Dec 2026 every market the key trades was read
+ * one after the other, 35 reads for 16 markets, and one failed read was enough to close nothing.
  */
-export async function stopAll(key: AgentKey, rt: AgentRuntime, say: (s: string) => void = () => {}, reason = 'You pressed Stop.'): Promise<Receipt> {
+export async function stopAll(key: AgentKey, rt: AgentRuntime, say: (s: string) => void = () => {}, reason = 'You pressed Stop.'): Promise<{ receipt: Receipt; left: string | null }> {
   say('Reading positions…')
   const account = await readTradingAccount(key.account)
+  const busy = key.markets.filter((id) => {
+    const p = account.positions.get(id)
+    return p && (p.openOrders > 0 || p.base !== 0)
+  })
+  if (!busy.length) return { receipt: { at: Date.now(), action: 'Stop: nothing was open', reason, sent: [] }, left: null }
+
+  const specs = await readMarketSpecs(busy)
   const next = await signer(key, rt)
   const sent: Sent[] = []
-  const touched: MarketSpec[] = []
-  for (const market of key.markets) {
-    const spec = await readMarketSpec(market)
-    const p = account.positions.get(market)
-    if (p?.openOrders || (p && p.base !== 0)) touched.push(spec)
+  for (const spec of specs) {
+    const p = account.positions.get(spec.id)
     if (p?.openOrders) {
       say(`Cancelling ${spec.symbol} orders…`)
-      sent.push(await send(rt, `Cancel ${spec.symbol} orders`, TX_TYPE.cancelAllOrders, await signCancelMarket(key.account, market, next())))
+      sent.push(await send(rt, `Cancel ${spec.symbol} orders`, TX_TYPE.cancelAllOrders, await signCancelMarket(key.account, spec.id, next())))
     }
     if (p && p.base !== 0) {
       say(`Closing the ${spec.symbol} position…`)
@@ -287,17 +315,27 @@ export async function stopAll(key: AgentKey, rt: AgentRuntime, say: (s: string) 
       sent.push(await send(rt, orderLabel(close), TX_TYPE.createOrder, await signMarketOrder(key.account, close, next())))
     }
   }
-  let after: string | undefined
-  if (sent.length) {
-    await pause(2000)
-    const fresh = await readTradingAccount(key.account).catch(() => null)
-    if (fresh) after = touched.map((m) => describePosition(fresh, m.id, m.symbol)).join(', ')
-  }
-  return {
-    at: Date.now(),
-    action: sent.length ? 'Stop: cancel orders and close positions' : 'Stop: nothing was open',
-    reason,
-    sent,
-    after,
-  }
+  await pause(2000)
+  const fresh = await readTradingAccount(key.account).catch(() => null)
+  const after = fresh ? specs.map((m) => describePosition(fresh, m.id, m.symbol)).join(', ') : undefined
+  const receipt: Receipt = { at: Date.now(), action: 'Stop: cancel orders and close positions', reason, sent, after }
+  return { receipt, left: whatIsLeft(sent, fresh, specs) }
+}
+
+/**
+ * What Stop left open, or null when a read after sending shows nothing is. That read decides, not Lighter's answers: an
+ * accepted order can end up unfilled, and one with no answer can have filled. No prices that move, so the same trouble
+ * gives the same words every minute.
+ */
+function whatIsLeft(sent: Sent[], fresh: TradingAccount | null, specs: MarketSpec[]): string | null {
+  if (!fresh) return 'Lighter did not show the positions afterwards'
+  const open = specs.filter((m) => {
+    const p = fresh.positions.get(m.id)
+    return p && (p.base !== 0 || p.openOrders > 0)
+  })
+  if (!open.length) return null
+  const what = open.map((m) => (fresh.positions.get(m.id)?.base ? describePosition(fresh, m.id, m.symbol) : `orders on ${m.symbol}`)).join(', ')
+  const bad = sent.find((s) => s.code !== 200)
+  if (!bad) return `${what}; Lighter took the order but has not filled it`
+  return `${what}; ${bad.code === 0 ? 'no answer from Lighter' : `Lighter refused with ${bad.code}`}`
 }

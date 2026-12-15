@@ -3,6 +3,7 @@ import type { StockMarket } from '@/data/lighter-markets'
 import { describeRule, ruleProblemAcross, skippedMarkets, type CarryRule, type Limits, type MarketSpec, type Side } from '@/lib/agent-rule'
 import { closestHint, scanMarkets, sizeThatFits } from '@/lib/market-scan'
 import { ruleFromWords, WORDS_EXAMPLE, type RuleFromWords } from '@/lib/rule-from-words'
+import { ruleInDollars } from '@/lib/rule-in-dollars'
 import { RULE_TEMPLATES, type RuleTemplate } from '@/lib/rule-templates'
 import { RuleBacktestPanel } from '@/sections/rule-backtest-panel'
 
@@ -161,6 +162,7 @@ export function AgentRulePanel({ rule, keyMarkets, locked = true, board, specs, 
           </>
         )}
       </fieldset>
+      {!problem && <p className="setup-small">{ruleInDollars(draft)}</p>}
       <p className="setup-small">
         {locked
           ? `Markets: the ${symbols.length} your key is locked to (${symbols.join(', ')}). To change them, pick markets in the Markets step of setup and lock a new key.`

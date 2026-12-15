@@ -1,21 +1,24 @@
 import { useState, type ReactNode } from 'react'
-import type { OrderPlan } from '@/lib/agent-rule'
-import { usd } from '@/lib/format-number'
+import { liquidationDistancePct } from '@/data/lighter-trading'
+import type { CarryRule, OrderPlan } from '@/lib/agent-rule'
+import type { Reading } from '@/lib/agent-run'
+import { signedUsd, usd } from '@/lib/format-number'
 import { clock } from '@/lib/us-time'
-import { ticketFacts } from '@/lib/order-ticket'
+import { liquidatesBeforeStop, liquidationAfter, ticketFacts } from '@/lib/order-ticket'
 
 // The order ticket (owner's decision, 3 Dec 2026, PLAN 14.3). Everything about one order before it is sent, then three
 // answers: Approve (send exactly this), Your own order (change it, same hard limits), Not now (send nothing, skip this
 // market and side for an hour). A close from the position card has only its own confirm.
 
+type Exits = Pick<CarryRule, 'stopLossPct' | 'takeProfitPct'>
+
 type Props = {
   plan: OrderPlan
   /** The agent's proposal, or the user's "Close now" from the position card. */
   source: 'agent' | 'close-now'
-  stopLossPct: number
-  takeProfitPct?: number
-  /** Free margin on Lighter at the same read, to set the order's margin against. */
-  freeUsd: number | null
+  rule: Exits
+  /** The read the plan was built from, to set the order against the account. Null until the first read. */
+  reading: Pick<Reading, 'specs' | 'account'> | null
   readAt: Date | null
   busy: boolean
   onApprove: () => void
@@ -24,22 +27,52 @@ type Props = {
   ownOrder?: ReactNode
 }
 
-const ROWS = (plan: OrderPlan, stopLossPct: number, takeProfitPct: number | undefined, freeUsd: number | null): [string, ReactNode][] => {
-  const t = ticketFacts(plan, stopLossPct, takeProfitPct)
-  return [
+/** Where Lighter would liquidate, said plainly when that comes before the rule's own stop. */
+function Liquidation({ plan, stopPrice, reading }: { plan: OrderPlan; stopPrice: number | null; reading: Props['reading'] }) {
+  const spec = reading?.specs.find((m) => m.id === plan.market)
+  const price = reading && spec ? liquidationAfter(plan, spec, reading.account) : null
+  if (price === null) return 'no data yet'
+  if (price === 'none') return 'none: your balance on Lighter covers the whole position'
+  const away = liquidationDistancePct(plan.notionalUsd / plan.base, price)
+  return (
+    <>
+      about {usd(price)}
+      {away !== null && `, ${away.toFixed(1)}% from the price now`}
+      {stopPrice !== null && liquidatesBeforeStop(plan.side, price, stopPrice) && (
+        <p className="setup-error">That is before your stop, so your stop would come too late. Use a smaller size or add USDG.</p>
+      )}
+    </>
+  )
+}
+
+/** Everything about one order before it is sent: the agent's ticket and "Your own order" show the same rows. */
+export function OrderFacts({ plan, rule, reading }: Pick<Props, 'plan' | 'rule' | 'reading'>) {
+  const t = ticketFacts(plan, rule)
+  const rows: [string, ReactNode][] = [
     ['Market', plan.symbol],
     ['Order', `${plan.kind === 'open' ? 'Open' : 'Close'} ${plan.side}`],
     ['Size', `${plan.base} ${plan.symbol} ≈ ${usd(plan.notionalUsd)}`],
     ['Leverage', plan.kind === 'open' ? `${plan.leverage}x` : 'as opened'],
     ['Worst price', `${usd(plan.worstPrice)} (1% from the price now)`],
-    ['Margin', t.marginUsd === null ? 'frees the margin it holds' : `${usd(t.marginUsd)}${freeUsd === null ? '' : ` of ${usd(freeUsd)} free on Lighter`}`],
+    ['Margin', t.marginUsd === null ? 'frees the margin it holds' : `${usd(t.marginUsd)}${reading ? ` of ${usd(reading.account.available)} free on Lighter` : ''}`],
     ['Fees', 'none from Stockpit. Lighter charges 0% on its Standard tier.'],
-    ['Stop', t.stopPrice === null ? 'not for a close' : `about ${usd(t.stopPrice)}, where it is down ${stopLossPct}%`],
-    ...(t.profitPrice === null ? [] : ([['Take profit', `about ${usd(t.profitPrice)}, where it is up ${takeProfitPct}%`]] as [string, ReactNode][])),
+    ['Stop', t.stop ? `about ${usd(t.stop.price)}, where it is down ${rule.stopLossPct}% (${signedUsd(t.stop.usd)})` : 'not for a close'],
   ]
+  if (t.profit) rows.push(['Take profit', `about ${usd(t.profit.price)}, where it is up ${rule.takeProfitPct}% (${signedUsd(t.profit.usd)})`])
+  if (plan.kind === 'open') rows.push(['Liquidation', <Liquidation plan={plan} stopPrice={t.stop?.price ?? null} reading={reading} />])
+  return (
+    <dl className="ticket-facts">
+      {rows.map(([k, v]) => (
+        <div key={k}>
+          <dt>{k}</dt>
+          <dd className="num">{v}</dd>
+        </div>
+      ))}
+    </dl>
+  )
 }
 
-export function AgentOrderTicket({ plan, source, stopLossPct, takeProfitPct, freeUsd, readAt, busy, onApprove, onNotNow, ownOrder }: Props) {
+export function AgentOrderTicket({ plan, source, rule, reading, readAt, busy, onApprove, onNotNow, ownOrder }: Props) {
   const [own, setOwn] = useState(false)
   if (own && ownOrder)
     return (
@@ -56,14 +89,7 @@ export function AgentOrderTicket({ plan, source, stopLossPct, takeProfitPct, fre
       <p className={`ticket-head is-${plan.side}`}>
         {plan.kind === 'open' ? 'Open' : 'Close'} {plan.side} <span className="num">{plan.base}</span> {plan.symbol}
       </p>
-      <dl className="ticket-facts">
-        {ROWS(plan, stopLossPct, takeProfitPct, freeUsd).map(([k, v]) => (
-          <div key={k}>
-            <dt>{k}</dt>
-            <dd className="num">{v}</dd>
-          </div>
-        ))}
-      </dl>
+      <OrderFacts plan={plan} rule={rule} reading={reading} />
       <p className="ticket-why">
         <span className="ticket-why-label">Why</span> {plan.reason}
       </p>
@@ -88,7 +114,7 @@ export function AgentOrderTicket({ plan, source, stopLossPct, takeProfitPct, fre
         {onNotNow &&
           ' Not now sends nothing and skips this market and side for an hour, or until its pay dips under your open level. Stop is different: it closes everything.'}{' '}
         {plan.kind === 'open' && 'Once it fills, our server runs the stop and your other exits, also with every page closed. '}
-        Fees and the stop are estimates before the fill. The receipt shows Lighter's answer.
+        {plan.kind === 'open' && 'The stop, take profit and liquidation prices are estimates before the fill. '} The receipt shows Lighter's answer.
       </p>
     </div>
   )

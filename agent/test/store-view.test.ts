@@ -38,7 +38,7 @@ test('the view carries when the agent came to the server, and no seed or wallet'
 
 test('the public view (no signature) shows status, mode, markets, rule and dates, and nothing private', () => {
   const v = toPublicView(row)
-  assert.deepEqual(Object.keys(v).sort(), ['account', 'createdAt', 'markets', 'mode', 'note', 'rule', 'status', 'updatedAt', 'validUntil'])
+  assert.deepEqual(Object.keys(v).sort(), ['account', 'createdAt', 'markets', 'mode', 'note', 'rule', 'status', 'stopping', 'updatedAt', 'validUntil'])
   assert.equal(v.status, 'running')
   const text = JSON.stringify(v)
   for (const secret of ['sealed-seed', row.wallet, 'pk', 'maxPositionUsd', '"123"']) assert.ok(!text.includes(secret), secret)
