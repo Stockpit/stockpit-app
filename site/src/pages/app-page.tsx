@@ -185,6 +185,7 @@ export function AppPage() {
         mayHaveAgent={!key}
         markets={board.markets}
         marketsReadAt={board.readAt}
+        picked={picked}
         account={account}
         accountError={accountError}
         ready={ready}

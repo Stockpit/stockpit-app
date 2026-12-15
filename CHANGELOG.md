@@ -12,6 +12,9 @@ Versions follow [Semantic Versioning](https://semver.org); every version is also
 
 ### Agent and trading
 
+- Before there is an agent, the line under the setup steps says what your rule would do on the markets you picked. It named
+  the best of all stock perps before, also when you had picked only NVDA. A market Lighter's limits rule out is now named
+  with the reason ([#63](https://github.com/Stockpit/stockpit-app/pull/63)).
 - The app is now one screen, laid out like a trading terminal: every market on top, one market's chart with the agent's
   trades beside it, and the agent with its rule and Stop on the right. Drag the edges to resize a pane, put it away, or
   maximize it; the browser remembers the layout. On phones the trades are a tab and the agent opens from the bottom

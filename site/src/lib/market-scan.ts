@@ -49,7 +49,8 @@ export function scanMarkets(rule: ScanRule, markets: StockMarket[]): Scan {
 /** How full the bar toward the open level is, 0 to 1. A side that pays shows an empty bar. */
 export const towardOpen = (r: ScanRow, enterAprPct: number) => (r.carryPct === null || r.carryPct <= 0 ? 0 : Math.min(1, r.carryPct / enterAprPct))
 
-const pays = (r: ScanRow) => (r.carryPct! >= 0 ? `${r.side}s collect ${r.carryPct!.toFixed(1)}% a year` : `${r.side}s pay ${(-r.carryPct!).toFixed(1)}% a year`)
+/** What the side on this row collects or pays, in words. Only for rows with a rate. */
+export const pays = (r: ScanRow) => (r.carryPct! >= 0 ? `${r.side}s collect ${r.carryPct!.toFixed(1)}% a year` : `${r.side}s pay ${(-r.carryPct!).toFixed(1)}% a year`)
 
 /**
  * When none of the rule's markets would open now: the closest of them, and the best of all stock perps when that is not

@@ -18,6 +18,8 @@ export type ConsoleProps = {
   markets: StockMarket[]
   /** When the market board's latest read came back from Lighter. */
   marketsReadAt: Date | null
+  /** The markets picked in setup, which the key will be locked to. */
+  picked: number[]
   account: LighterAccount | null | undefined
   /** Why the account could not be read, while Lighter does not answer. */
   accountError: string | null
