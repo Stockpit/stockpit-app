@@ -8,6 +8,7 @@
   <a href="https://stockpit.pro/docs">Docs</a> ·
   <a href="https://stockpit.pro/security">Security</a> ·
   <a href="https://stockpit.pro/token">$STOCKPIT</a> ·
+  <a href="CHANGELOG.md">Changelog</a> ·
   <a href="https://x.com/stockpithq">X</a>
 </p>
 
