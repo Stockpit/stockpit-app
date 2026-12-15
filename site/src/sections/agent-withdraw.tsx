@@ -15,10 +15,10 @@ type Props = {
   readAt: Date | null
 }
 
-// Withdraw, opened from Withdraw on the action bar's Money line beside Add USDG (owner's decisions, 3 Dec 2026, PLAN
-// 14.6). The agent key is locked to trading only, so it cannot withdraw: Lighter refuses it (71003). That is the point,
-// so the panel says it as a safety fact and sends the user to Lighter, where their own wallet signs and the money can
-// only go to the wallet that owns the account.
+// Withdraw, opened from Withdraw beside the balance (owner's decisions, 3 Dec 2026, PLAN 14.6). The agent key is locked
+// to trading only, so it cannot withdraw: Lighter refuses it (71003). That is the point, so the panel says it as a safety
+// fact and sends the user to Lighter, where their own wallet signs and the money can only go to the wallet that owns the
+// account.
 export function AgentWithdraw({ free, total, readAt }: Props) {
   const inPositions = free === null || total === null ? null : Math.max(0, total - free)
   return (

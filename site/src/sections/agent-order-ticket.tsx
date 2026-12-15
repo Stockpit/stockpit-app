@@ -26,7 +26,7 @@ type Props = {
 }
 
 /** Where Lighter would liquidate, said plainly when that comes before the rule's own stop. */
-function Liquidation({ plan, stopPrice, reading }: { plan: OrderPlan; stopPrice: number | null; reading: Props['reading'] }) {
+export function Liquidation({ plan, stopPrice, reading }: { plan: OrderPlan; stopPrice: number | null; reading: Props['reading'] }) {
   const spec = reading?.specs.find((m) => m.id === plan.market)
   const price = reading && spec ? liquidationAfter(plan, spec, reading.account) : null
   if (price === null) return 'no data yet'

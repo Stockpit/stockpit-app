@@ -3,6 +3,7 @@ import { StepNote } from '@/components/setup-step'
 import type { LighterAccount } from '@/data/lighter-account'
 import { noServerAgent, publicAgent, signIn, type ServerState } from '@/data/agent-server'
 import { readMarketSpecs, readTradingAccount, type TradingAccount } from '@/data/lighter-trading'
+import { useAgentTrades } from '@/data/use-agent-trades'
 import { useAction } from '@/hooks/use-action'
 import { saveAgentKey, type SavedAgentKey } from '@/lib/agent-key-store'
 import { clock, dayDate, hourMinute } from '@/lib/us-time'
@@ -63,6 +64,10 @@ function PublicPosition({ agent }: { agent: Pick<PublicAgent, 'account' | 'marke
   const facts = positionFacts(pos, held, agent.rule)
   // The public view does not say which positions our server watches in Ask first, so only a stopped agent is named here.
   return <AgentPositionCard facts={facts} exits={agent.status === 'stopped' ? exitWatch(agent, facts) : null} readAt={read.readAt} />
+}
+
+function PublicResults(agent: { account: number; since: number; markets: number[] }) {
+  return <AgentResults read={useAgentTrades(agent, 0)} sinceLabel="since it was saved on our server" openPnl={null} />
 }
 
 export function AgentSignIn({ address, account, setup, onKey, onShown }: Props) {
@@ -159,16 +164,7 @@ export function AgentSignIn({ address, account, setup, onKey, onShown }: Props) 
         Sign in to stop it, change its mode or rule, or approve orders. Your wallet signs a message: it sends nothing and costs nothing.
       </p>
       <StepNote note={act.note} error={act.error} />
-      {agent.createdAt && (
-        <AgentResults
-          accountIndex={agent.account}
-          since={agent.createdAt}
-          sinceLabel="since it was saved on our server"
-          markets={agent.markets}
-          receipts={[]}
-          showReceipts={false}
-        />
-      )}
+      {agent.createdAt && <PublicResults account={agent.account} since={agent.createdAt} markets={agent.markets} />}
     </section>
   )
 }

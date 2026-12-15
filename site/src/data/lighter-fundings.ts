@@ -1,4 +1,4 @@
-import { CANDLES_PATH, LIGHTER_API, type Candle } from '@/data/lighter-markets'
+import { CANDLES_PATH, LIGHTER_API, toCandle, type Candle, type RawCandle } from '@/data/lighter-markets'
 
 // What Lighter actually charged each hour (`/fundings`): `rate` is a percent per hour and `direction` says which side
 // paid ("long": longs paid shorts). Read 1 Dec 2026 for NVDA, TSLA and BTC; it matches /funding-rates (per 8 h).
@@ -13,7 +13,8 @@ export const toFundingHours = (raw: RawFundingHour[]): FundingHour[] =>
 
 export type FundingSummary = { hours: number; avgAprPct: number; minAprPct: number; maxAprPct: number; longsPaidHours: number }
 
-const yearly = (hourlyPct: number) => hourlyPct * 24 * 365
+/** An hourly rate kept up for a year, in the same percent. */
+export const yearly = (hourlyPct: number) => hourlyPct * 24 * 365
 
 export function summarizeFunding(hours: FundingHour[]): FundingSummary | null {
   if (hours.length === 0) return null
@@ -47,7 +48,7 @@ export async function readBacktestData(market: number, signal?: AbortSignal): Pr
   const half = async (from: number, to: number) => {
     const r = await fetch(`${CANDLES_PATH}?market_id=${market}&resolution=1h&start_timestamp=${from}&end_timestamp=${to}&count_back=${BACKTEST_HOURS / 2}`, { signal })
     if (!r.ok) throw new Error(`Lighter candles: HTTP ${r.status}`)
-    return (((await r.json()) as { c?: Candle[] }).c ?? []).map(({ t, o, h, l, c }) => ({ t, o, h, l, c }))
+    return (((await r.json()) as { c?: RawCandle[] }).c ?? []).map(toCandle)
   }
   const [a, b, fundings] = await Promise.all([half(start, mid), half(mid, end), readFundingHistory(market, BACKTEST_HOURS, signal)])
   const byHour = new Map([...a, ...b].map((c) => [c.t, c]))
