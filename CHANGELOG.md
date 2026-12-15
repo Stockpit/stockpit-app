@@ -13,6 +13,8 @@ Versions follow [Semantic Versioning](https://semver.org); every version is also
   ([#61](https://github.com/Stockpit/stockpit-app/pull/61)).
 - A click on the market's name opens every market with a search box, and the line of markets on top can be dragged
   ([#61](https://github.com/Stockpit/stockpit-app/pull/61)).
+- A Backtest tab under the chart runs the rule on the last 30 days of the market on the chart, also before there is an agent.
+  It used to sit at the bottom of the rule editor ([#61](https://github.com/Stockpit/stockpit-app/pull/61)).
 - Changing the agent's markets waits while something is open in a market you drop. Before, the new key could not close
   that position, not even at its stop, and the agent could open another one beside it
   ([#61](https://github.com/Stockpit/stockpit-app/pull/61)).

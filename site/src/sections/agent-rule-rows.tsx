@@ -13,7 +13,7 @@ type Props = {
   problem: string | null
   busy: boolean
   onSave: () => void
-  /** Opens the full editor: words, templates, close level, limits, the 30-day test. */
+  /** Opens the full editor: words, templates, close level, limits, the 30-day test on any of its markets. */
   onEdit: () => void
 }
 

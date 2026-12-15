@@ -422,6 +422,7 @@ export function AgentLive({
         proposedStop={toApprove && { market: toApprove.market, price: ticketFacts(toApprove, rule).stop?.price ?? null }}
         orders={trades.orders}
         trades={{ rows: tradeRows(trades.orders, receipts, name), empty: noTradesText(trades.trades) }}
+        backtest={{ rule: draft, limits }}
         tabs={[
           {
             id: 'position',

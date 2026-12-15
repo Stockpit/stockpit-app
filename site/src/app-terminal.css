@@ -145,6 +145,7 @@
 .term-cells small { display: block; font-size: 12px; font-weight: 500; color: var(--color-muted); }
 .term-note { max-width: 92ch; padding: 0 14px 14px; color: var(--color-muted); }
 .term-note.is-alone { padding-top: 14px; }
+.term-note > * + * { margin-top: 8px; }
 .term-table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
 .term-table thead th { position: sticky; top: 0; padding: 7px 14px; background: var(--color-paper); font-weight: 500; color: var(--color-muted); text-align: left; }
 .term-table tbody th, .term-table td { padding: 0 14px; height: 31px; text-align: left; white-space: nowrap; }

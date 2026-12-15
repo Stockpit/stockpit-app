@@ -31,11 +31,10 @@ export function AgentPreview({ address, account, accountError, ready, onAddFunds
   const [withdrawOpen, setWithdrawOpen] = useState(false)
   const [sheet, setSheet] = useState(false)
   const scan = useMemo(() => scanMarkets(rule, markets), [rule, markets])
+  // Read again with the rule and the markets too: the setup step changes the saved limits without telling this page.
+  const limits = useMemo(() => (address ? loadLimits(address) : DEFAULT_LIMITS), [rule, markets, address])
   // Markets whose limits on Lighter do not take this rule's order: the agent passes them over, so the preview does too.
-  const skipped = useMemo(() => {
-    const limits = address ? loadLimits(address) : DEFAULT_LIMITS
-    return new Map(skippedMarkets(rule, markets.map((m) => m.spec), limits).map((x) => [x.id, x.why]))
-  }, [rule, markets, address])
+  const skipped = useMemo(() => new Map(skippedMarkets(rule, markets.map((m) => m.spec), limits).map((x) => [x.id, x.why])), [rule, markets, limits])
   const opening = scan.opening.filter((r) => !skipped.has(r.id))
   const [shown, setShown] = useShownMarket(undefined, (opening[0] ?? scan.best)?.id)
 
@@ -77,6 +76,7 @@ export function AgentPreview({ address, account, accountError, ready, onAddFunds
         marketsFoot={{ text: 'Every stock perp on Lighter. Your agent can trade up to 16 of them.', change: { label: 'Pick its markets', onClick: () => setup.open('markets') } }}
         facts={null}
         orders={[]}
+        backtest={{ rule, limits }}
         tabs={[]}
         side={
           <>

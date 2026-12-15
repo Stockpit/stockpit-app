@@ -20,6 +20,7 @@ import { signedPct, signedUsd, usd, usdCompact } from '@/lib/format-number'
 import type { Scan } from '@/lib/market-scan'
 import type { PositionFacts } from '@/lib/position-facts'
 import { hourMinute } from '@/lib/us-time'
+import { BacktestTab, type BacktestInput } from '@/sections/backtest-tab'
 import { sectionLinks } from '@/sections/site-header'
 
 // /app as a trading terminal (owner, 15 Dec 2026: "kaya GMGN", light): the whole screen and no page scroll. Markets on
@@ -57,7 +58,9 @@ type Props = {
   orders: FilledOrder[]
   /** Every order the agent sent; left out before there is an agent, so the chart has the room. */
   trades?: Trades
-  /** The tabs below the chart, before the AI note, Markets and Guide. */
+  /** The rule and limits the Backtest tab runs on the market of the chart; left out while they are not known. */
+  backtest?: BacktestInput
+  /** The tabs below the chart, before the Backtest, AI note, Markets and Guide. */
   tabs: { id: string; label: string; body: ReactNode }[]
   side: ReactNode
   /** The buttons that stay in reach at the bottom of the panel. */
@@ -262,14 +265,16 @@ function TradesPane({ trades, onMarket, layout }: { trades: Trades; onMarket: (i
 }
 
 /** One tab at a time under the chart. Minimized, only the row of tabs is left, and a click on one opens it again. */
-function Below({ tabs, scan, markets, rule, shown, onMarket, skipped, trades, layout }: Props & { layout: AppLayoutControls }) {
+function Below({ tabs, scan, markets, rule, shown, onMarket, skipped, trades, backtest, layout }: Props & { layout: AppLayoutControls }) {
   const [picked, setPicked] = useState<string | null>(null)
   const panel = useId()
   const note = useMarketNote()
   const away = layout.hidden.includes('below')
+  const market = markets.find((m) => m.id === shown)
   const all: (Tab & { body: ReactNode })[] = [
     ...tabs,
     ...(trades ? [{ id: 'trades', label: 'Trades', phone: true, body: <TradeList {...trades} onMarket={onMarket} /> }] : []),
+    ...(backtest && market ? [{ id: 'backtest', label: 'Backtest', body: <BacktestTab key={market.id} {...backtest} spec={market.spec} /> }] : []),
     { id: 'note', label: note ? noteLabel(note) : 'AI note', body: <MarketNote note={note} /> },
     { id: 'markets', label: 'Markets', body: <MarketTable scan={scan} markets={markets} opensAt={rule.enterAprPct} shown={shown} onMarket={onMarket} skipped={skipped} /> },
     { id: 'guide', label: 'Guide', body: <ReadingGuide /> },
