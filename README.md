@@ -18,6 +18,10 @@
   <a href="https://offrouter.org/agents/0x3ca045a0b56e544a6a62610f210af323"><img src="https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Foffrouter.org%2Fv1%2Fstudio%2Fagents%2F0x3ca045a0b56e544a6a62610f210af323%2Fpublic&query=%24.evaluation.score&label=private%20judge&suffix=%2F100&color=1f2b27" alt="private judge score, live"></a>
 </p>
 
+<p align="center">
+  <a href="https://heyresearch.xyz/project/stockpit?utm_source=badge&utm_medium=readme"><img src="https://heyresearch.xyz/api/badge/stockpit" alt="Stockpit on HEY Research Lab" width="330" height="90"></a>
+</p>
+
 # Stockpit
 
 Stockpit is an AI agent that trades stock perps on Lighter Robinhood from rules you write in plain words. Free to use.
