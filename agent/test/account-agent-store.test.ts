@@ -20,7 +20,7 @@ const agent = (account: number, mode: 'ask' | 'server') => ({
   mode,
 })
 
-test('the cron trades only running agents set to run on their own', async () => {
+test('the cron trades only running agents on Autopilot', async () => {
   const db = memoryD1()
   await putAgent(db, agent(1, 'server'), NOW)
   await putAgent(db, agent(2, 'ask'), NOW)
@@ -29,7 +29,7 @@ test('the cron trades only running agents set to run on their own', async () => 
     [1],
   )
 
-  await setMode(db, 2, 'server', 'running', 'Running on its own.', NOW + 1)
+  await setMode(db, 2, 'server', 'running', 'Autopilot is on.', NOW + 1)
   assert.deepEqual((await runningAgents(db)).map((r) => r.account).sort(), [1, 2])
 
   await setMode(db, 1, 'ask', 'stopped', 'Stopped.', NOW + 2)

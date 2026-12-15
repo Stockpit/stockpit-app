@@ -22,7 +22,7 @@ export const WITHDRAW_PROOF: [string, string, boolean][] = [
 export const KEY_LOCK_PROOF_URL = '/proof/key-lock-2026-12-09.json'
 
 /**
- * 3-4 Dec 2026: the agent in Run on its own on #56922 (key #5), from its receipts on our server. Each order's Lighter tx
+ * 3-4 Dec 2026: the agent on Autopilot on #56922 (key #5), from its receipts on our server. Each order's Lighter tx
  * hash matches a fill in Lighter's public trade list; the file has the receipts and the fills (AGENT_ORDERS_PROOF_URL).
  */
 export const AGENT_ORDERS: [string, string, boolean][] = [

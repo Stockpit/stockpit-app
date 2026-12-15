@@ -29,7 +29,7 @@ so a sealed seed cannot be moved to another row (`agent/src/seal.ts`).
 
 The Worker opens it for two things only:
 
-- To sign for the agent: every order in "Run on its own", the closing order in "Ask first", and when the user presses
+- To sign for the agent: every order in "Autopilot", the closing order in "Ask first", and when the user presses
   Stop.
 - At sign-in, to hand the key to a browser whose wallet has just signed a sign-in message and owns the account on
   Lighter (`signIn` in `agent/src/index.ts`). No other reply carries it: `toView()` in `agent/src/store.ts` leaves it out.
@@ -52,7 +52,7 @@ server does not answer, the page sends nothing. "Remove agent" deletes the serve
 
 ## When something fails
 
-- In "Run on its own", anything Lighter does not accept, or a send that gets no answer, stops the agent instead of
+- In "Autopilot", anything Lighter does not accept, or a send that gets no answer, stops the agent instead of
   retrying. A refusal such as
   "not enough margin" would repeat, and an unanswered send may have landed. The user checks the receipt and presses
   Start again (`tick` in `agent/src/index.ts`).

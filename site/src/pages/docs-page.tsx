@@ -149,7 +149,8 @@ export function DocsPage() {
               <p>
                 Trades happen in the <A href="/app">app</A>, not over MCP. There the user's wallet creates a Lighter key locked to the
                 markets they pick, with an end date. Lighter refuses withdrawals and transfers from that key (error 71003). The user
-                approves each trade, or hands the key to our server to run their rule on its own. See <A href="/security">Security</A>.
+                approves each trade, or turns on Autopilot (formerly Run on its own) and our server trades their rule. See{' '}
+                <A href="/security">Security</A>.
               </p>
               <p>
                 Fees: none. Stockpit is free, and the user's Lighter account stays on its Standard tier, which charges 0%. Reads

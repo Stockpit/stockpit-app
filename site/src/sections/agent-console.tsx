@@ -392,7 +392,7 @@ function AgentLive({
   )
 
   const spec = reading?.spec
-  // Proposals count only in Ask first; with Run on its own the server acts and this page reads along.
+  // Proposals count only in Ask first; on Autopilot the server acts and this page reads along.
   const proposal = reading?.proposal
   const asking = known && !onServer && !stopped
   // A margin block says how much is missing; the bar's main button becomes Add USDG with that amount.
@@ -647,7 +647,7 @@ function AgentLive({
     </>
   )
 
-  // The server checks the rule against every locked market before it runs on its own; say why before the user tries.
+  // The server checks the rule against every locked market before Autopilot starts; say why before the user tries.
   const ruleProblem = reading ? ruleProblemAcross(rule, reading.specs, limits) : null
   // Markets the rule passes over because of Lighter's limits there: marked in the ledger, named in the mode panel.
   const skips = reading ? skippedMarkets(rule, reading.specs, limits) : []
@@ -667,7 +667,7 @@ function AgentLive({
           leverage: rule.leverage,
         }
 
-  const modeName = onServer ? 'Run on its own' : 'Ask first'
+  const modeName = onServer ? 'Autopilot' : 'Ask first'
   return (
     <>
       <AgentActionBar
@@ -691,7 +691,7 @@ function AgentLive({
           text: !known
             ? serverWait
             : onServer
-              ? 'Run on its own: our server sends orders every minute, also with every page closed. Only you can withdraw, not the agent.'
+              ? 'Autopilot: our server sends orders every minute, also with every page closed. Only you can withdraw, not the agent.'
               : 'Ask first: nothing opens until you approve it here. Our server closes it at your exits, page open or not.',
           actions: known ? [{ label: 'Change', onClick: () => setOpen({ kind: 'mode' }) }] : [],
         }}

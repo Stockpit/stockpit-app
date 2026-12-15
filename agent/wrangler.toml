@@ -1,4 +1,5 @@
-# stockpit-agent: "Run on its own". Holds sealed agent keys, runs each user's rule every minute, sends orders through
+# stockpit-agent: Autopilot, and the exits of Ask first.
+# Holds sealed agent keys, runs each user's rule every minute, sends orders through
 # the Tokyo courier (Lighter refuses sendTx from Cloudflare's Singapore exit, PLAN section 4).
 # Local: npx wrangler@4.169.1 dev --test-scheduled   (uses .dev.vars, never deployed by Claude)
 # Before the first deploy (owner, only after saying "ya"):

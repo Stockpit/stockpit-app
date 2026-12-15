@@ -16,7 +16,7 @@ type Props = {
   agent: ServerAgent
   /** The key's markets in words, for the risk line. */
   markets: string
-  /** Why the rule cannot run on its own yet (it must fit every locked market), or null. */
+  /** Why the rule cannot run on Autopilot yet (it must fit every locked market), or null. */
   ruleProblem: string | null
   /** Markets the rule passes over because of Lighter's limits there, in words, or null. */
   skipsLine: string | null
@@ -46,7 +46,7 @@ export function AgentModePanel({ agentKey, agent, markets, ruleProblem, skipsLin
     void act.run(async (say) => {
       say('Switching. The server checks the key and the rule with Lighter first…')
       onState(await setMode(agentKey, 'server', notRestricted))
-      say('Running on its own.')
+      say('Autopilot is on.')
     })
   }
   const toAsk = () =>
@@ -67,7 +67,7 @@ export function AgentModePanel({ agentKey, agent, markets, ruleProblem, skipsLin
 
   return (
     <div className="agent-mode">
-      <h3 className="setup-legend">{onServer ? 'Now: Run on its own' : 'Now: Ask first'}</h3>
+      <h3 className="setup-legend">{onServer ? 'Now: Autopilot' : 'Now: Ask first'}</h3>
       <p className="setup-why">
         {onServer
           ? 'Our server reads Lighter every minute and sends orders on your rule without asking, also with every page closed. Only you can withdraw or transfer, not the agent.'
@@ -84,7 +84,7 @@ export function AgentModePanel({ agentKey, agent, markets, ruleProblem, skipsLin
         </div>
       ) : (
         <>
-          <h3 className="setup-legend">Run on its own instead</h3>
+          <h3 className="setup-legend">Turn on Autopilot</h3>
           <p className="setup-why">
             Our server would send orders without asking. If our server were broken into, someone could make bad trades in {markets} until{' '}
             {day(agent.validUntil)}, when the key expires. Only you can withdraw or transfer, not the agent.
@@ -109,7 +109,7 @@ export function AgentModePanel({ agentKey, agent, markets, ruleProblem, skipsLin
               onClick={toServer}
               onBlur={() => setArmed(null)}
             >
-              {armed === 'server' ? 'Press again: run on its own' : 'Run on its own'}
+              {armed === 'server' ? 'Press again: turn on Autopilot' : 'Turn on Autopilot'}
             </button>
           </div>
         </>

@@ -11,7 +11,7 @@ export type AgentRow = {
   rule: string
   limits: string
   status: 'running' | 'stopped'
-  /** Who opens positions: our server every minute ('server', Run on its own) or an open page ('ask', Ask first). */
+  /** Who opens positions: our server every minute ('server', Autopilot) or an open page ('ask', Ask first). */
   mode: AgentMode
   note: string | null
   day: string | null
@@ -64,7 +64,7 @@ export const getAgent = (db: D1Database, account: number) => db.prepare('SELECT 
 const HAS_GUARD = 'EXISTS (SELECT 1 FROM guards g WHERE g.account = agents.account)'
 
 /**
- * The agents the cron runs: running, and either set to run on their own or in Ask first with a position to close. An open
+ * The agents the cron runs: running, and either on Autopilot or in Ask first with a position to close. An open
  * page opens the positions of an Ask first agent.
  */
 export const runningAgents = (db: D1Database) =>
@@ -136,7 +136,7 @@ export async function dayStart(db: D1Database, row: AgentRow, equityNow: number,
   return equityNow
 }
 
-/** Switches who trades with the key. Running on its own starts it; Ask first keeps whether it was running. */
+/** Switches who trades with the key. Autopilot starts it; Ask first keeps whether it was running. */
 export const setMode = (db: D1Database, account: number, mode: AgentMode, status: 'running' | 'stopped', note: string, now: number) =>
   db.prepare('UPDATE agents SET mode = ?2, status = ?3, note = ?4, failing_since = NULL, failing_told = 0, updated_at = ?5 WHERE account = ?1').bind(account, mode, status, note, now).run()
 
@@ -200,7 +200,7 @@ export const linkChat = (db: D1Database, account: number, chatId: string) =>
 export const agentByChat = (db: D1Database, chatId: string) => db.prepare('SELECT * FROM agents WHERE chat_id = ?').bind(chatId).first<AgentRow>()
 
 /**
- * Every chat whose agent depends on the courier: set to "Run on its own", running or stopped, or in Ask first with a
+ * Every chat whose agent depends on the courier: on Autopilot, running or stopped, or in Ask first with a
  * position our server has to close.
  */
 export const serverChats = (db: D1Database) =>

@@ -29,7 +29,7 @@ export function publicStatusBody(team: PublicAgent | null, note: NoteRow | null,
     team_agent: team && {
       ...team,
       key_valid: team.validUntil > now / 1000,
-      what: 'The team agent on Lighter account #56922: its key is locked by the wallet to these market ids until validUntil (unix seconds). Mode "server" is Run on its own.',
+      what: 'The team agent on Lighter account #56922: its key is locked by the wallet to these market ids until validUntil (unix seconds). Mode "server" is Autopilot.',
     },
     market_note: note && {
       source: note.source,

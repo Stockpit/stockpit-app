@@ -86,7 +86,7 @@ export const HELP = [
   '/resume : messages again',
   '/help : this message',
   '',
-  'To link this chat, open the Stockpit app with your agent running on our server, press "Server and Telegram", then "Connect Telegram".',
+  'To link this chat, open your agent in the Stockpit app, press "Change" next to Mode, then "Connect Telegram".',
   'This bot cannot trade, stop or change your agent. Its key can trade only the markets your wallet locked. Only you can withdraw or transfer, never the agent.',
 ].join('\n')
 
@@ -95,13 +95,13 @@ export const STOPPED =
 
 export const RESUMED = 'Messages on again. You will hear from me when your agent sends orders or stops, and when a funding alert fires.'
 
-export const NOT_LINKED = 'This chat is not linked to an agent yet. In the Stockpit app, press "Server and Telegram", then "Connect Telegram".'
+export const NOT_LINKED = 'This chat is not linked to an agent yet. In the Stockpit app, press "Change" next to Mode, then "Connect Telegram".'
 
 const utc = (ms: number) => new Date(ms).toISOString().slice(0, 16).replace('T', ' ') + ' UTC'
 const day = (unix: number) => new Date(unix * 1000).toISOString().slice(0, 10)
 
 export function statusText(a: ServerAgent, markets: { id: number; symbol: string }[], account: TradingAccount | null, readAt: Date): string {
-  const running = a.mode === 'ask' ? 'running, Ask first' : 'running on its own'
+  const running = a.mode === 'ask' ? 'running, Ask first' : 'running on Autopilot'
   return [
     `Agent for Lighter account #${a.account}: ${a.status === 'running' ? running : 'stopped'}.`,
     `Rule: ${describeRule(a.rule, markets.map((m) => m.symbol))}`,

@@ -45,7 +45,7 @@ test('status: rule, key lock, last check and the live account', () => {
   assert.equal(
     statusText(agent, [{ id: 15, symbol: 'NVDA' }], flat, at),
     [
-      'Agent for Lighter account #56922: running on its own.',
+      'Agent for Lighter account #56922: running on Autopilot.',
       'Rule: Watch NVDA. Open a $10 short at 10x when Lighter pays shorts, once that pay reaches 15.0% a year. One position at a time. Close it when the pay falls under 0.0% a year, or when it is down 5.0% from entry.',
       'Key #5 trades only its locked markets until 2026-12-08.',
       'Last check: Funding is 3.5% a year. Waiting for +15.0% to open a short.',

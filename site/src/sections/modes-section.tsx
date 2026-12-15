@@ -14,7 +14,7 @@ const MODES = [
     signer: 'Your browser to open, our server to close',
   },
   {
-    name: 'Run on its own',
+    name: 'Autopilot',
     tag: '02 · 24/7',
     steps: [
       'The agent watches your markets day and night, weekends too.',
