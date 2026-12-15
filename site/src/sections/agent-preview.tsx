@@ -2,11 +2,12 @@ import { useMemo, useState } from 'react'
 import { SidePanel } from '@/components/side-panel'
 import { StepNote } from '@/components/setup-step'
 import type { AgentSignIn } from '@/hooks/use-agent-sign-in'
-import { skippedMarkets, type CarryRule } from '@/lib/agent-rule'
+import { skippedMarkets } from '@/lib/agent-rule'
 import { DEFAULT_LIMITS, loadLimits } from '@/lib/agent-store'
 import { openWalletPicker, pickerReady, useWallet } from '@/lib/browser-wallet'
 import { shortAddress } from '@/lib/lighter-chain'
-import { scanMarkets, type ScanRow } from '@/lib/market-scan'
+import { previewText } from '@/lib/market-pick'
+import { scanMarkets } from '@/lib/market-scan'
 import { marketNamed } from '@/lib/terminal-command'
 import type { ConsoleProps } from '@/sections/agent-console'
 import { AgentMoneyCard } from '@/sections/agent-money-card'
@@ -14,19 +15,12 @@ import { AgentWithdraw } from '@/sections/agent-withdraw'
 import { AppTerminal, useShownMarket } from '@/sections/app-terminal'
 import { nextStep, SetupList } from '@/sections/setup-panel'
 
-/** What the rule would do on the prices read last, in one sentence. */
-function previewText(r: CarryRule, opening: ScanRow | undefined, closest: ScanRow | null): string {
-  if (opening?.carryPct != null) return `Right now your rule would ${opening.side} ${opening.symbol}, $${r.sizeUsd} at ${r.leverage}x: ${opening.side}s collect ${opening.carryPct.toFixed(1)}% a year.`
-  if (closest?.carryPct != null) return `Right now your rule would wait. Closest is ${closest.symbol}, where ${closest.side}s collect ${closest.carryPct.toFixed(1)}% a year; it opens at ${r.enterAprPct}%.`
-  return 'Reading Lighter…'
-}
-
 /**
  * No agent on this account yet: the same screen on every stock perp, running the user's rule (the default until they
  * change it) as a preview, with the setup steps beside it. It decides with the same entrySide as the real agent
- * (scanMarkets), has no account and sends nothing.
+ * (scanMarkets), has no account and sends nothing. The sentence under the steps is about the picked markets only.
  */
-export function AgentPreview({ address, account, accountError, ready, onAddFunds, markets, marketsReadAt, rule, setup, signIn }: ConsoleProps & { signIn: AgentSignIn }) {
+export function AgentPreview({ address, account, accountError, ready, onAddFunds, markets, marketsReadAt, picked, rule, setup, signIn }: ConsoleProps & { signIn: AgentSignIn }) {
   const wallet = useWallet()
   const [withdrawOpen, setWithdrawOpen] = useState(false)
   const [sheet, setSheet] = useState(false)
@@ -110,7 +104,7 @@ export function AgentPreview({ address, account, accountError, ready, onAddFunds
             ) : (
               <>
                 <SetupList {...setup} />
-                <p className="term-foot">{previewText(rule, opening[0], scan.best)} This is a preview on live prices. Nothing is sent.</p>
+                <p className="term-foot">{previewText(rule, limits, markets, picked)} This is a preview on live prices. Nothing is sent.</p>
               </>
             )}
             <RiskLine />
