@@ -16,8 +16,11 @@ export function serverCloses(order: OrderPlan, reading: Pick<Reading, 'specs' | 
 }
 
 /** Who closes the open position, and whether that still works with every page closed. */
-export function exitWatch(agent: Pick<ServerAgent, 'status' | 'mode' | 'rule' | 'guards'>, held: { market: number; side: Side }): { closes: 'server' | 'page' | 'nobody'; text: string } {
-  if (agent.status === 'stopped') return { closes: 'nobody', text: 'The agent is stopped, so nothing closes this position for you.' }
+export type ExitWatch = { closes: 'server' | 'page' | 'nobody'; text: string }
+
+export function exitWatch(agent: Pick<ServerAgent, 'status' | 'stopping' | 'mode' | 'rule' | 'guards'>, held: { market: number; side: Side }): ExitWatch {
+  if (agent.stopping) return { closes: 'server', text: 'You pressed Stop and this is not closed yet. Our server tries again every minute, also with every page closed.' }
+  if (agent.status === 'stopped') return { closes: 'nobody', text: 'The agent is stopped, so nothing closes this position for you, not even your stop.' }
   if (agent.mode === 'server') return { closes: 'server', text: 'Our server closes it on your rule, also with every page closed.' }
   const guard = guardOf(agent.guards ?? [], held.market, held.side)
   if (!guard) return { closes: 'page', text: 'Not opened through Stockpit, so our server leaves it alone. This page proposes the close, only while it is open.' }

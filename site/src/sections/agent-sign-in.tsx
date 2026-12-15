@@ -8,6 +8,7 @@ import { saveAgentKey, type SavedAgentKey } from '@/lib/agent-key-store'
 import { clock, dayDate, hourMinute } from '@/lib/us-time'
 import type { MarketSpec } from '@/lib/agent-rule'
 import type { PublicAgent } from '@/lib/agent-run'
+import { exitWatch } from '@/lib/exit-watch'
 import { positionFacts } from '@/lib/position-facts'
 import { AgentPositionCard } from '@/sections/agent-position-card'
 import { AgentResults } from '@/sections/agent-results'
@@ -36,7 +37,7 @@ const day = (unix: number) => dayDate(unix * 1000)
 type Seen = { kind: 'loading' } | { kind: 'none' } | { kind: 'agent'; agent: PublicAgent } | { kind: 'unknown' }
 
 /** The open position, read from Lighter every minute. Closing waits for sign-in. */
-function PublicPosition({ agent }: { agent: Pick<PublicAgent, 'account' | 'markets' | 'rule'> }) {
+function PublicPosition({ agent }: { agent: Pick<PublicAgent, 'account' | 'markets' | 'rule' | 'status' | 'stopping' | 'mode'> }) {
   const [read, setRead] = useState<{ specs: MarketSpec[]; account: TradingAccount; readAt: Date } | null>(null)
   const marketsKey = agent.markets.join(',')
   useEffect(() => {
@@ -59,7 +60,9 @@ function PublicPosition({ agent }: { agent: Pick<PublicAgent, 'account' | 'marke
   const held = read.specs.find((m) => (read.account.positions.get(m.id)?.base ?? 0) !== 0)
   const pos = held && read.account.positions.get(held.id)
   if (!held || !pos) return <p className="setup-small">No open position in the agent's markets on Lighter at {clock(read.readAt)}.</p>
-  return <AgentPositionCard facts={positionFacts(pos, held, agent.rule)} readAt={read.readAt} busy />
+  const facts = positionFacts(pos, held, agent.rule)
+  // The public view does not say which positions our server watches in Ask first, so only a stopped agent is named here.
+  return <AgentPositionCard facts={facts} exits={agent.status === 'stopped' ? exitWatch(agent, facts) : null} readAt={read.readAt} busy />
 }
 
 export function AgentSignIn({ address, account, setup, onKey, onShown }: Props) {

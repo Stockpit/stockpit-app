@@ -2,12 +2,13 @@ import { publicStatusBody, TEAM_ACCOUNT } from './public-status'
 import { readStockMarkets } from '@/data/lighter-markets'
 import { readMarketSpecs, readTradingAccount } from '@/data/lighter-trading'
 import { carryRuleFrom, ruleProblemAcross, type CarryRule, type Limits } from '@/lib/agent-rule'
-import { runOnce, stopAll, type AgentKey, type AgentMode, type AgentRuntime, type Guard, type Receipt } from '@/lib/agent-run'
+import { guardsFor, stopAll, type AgentKey, type AgentMode, type AgentRuntime, type Guard, type Receipt } from '@/lib/agent-run'
 import { LIGHTER_CHAIN_ID } from '@/lib/lighter-chain'
 import { isRestrictedCountry } from '@/lib/lighter-restricted'
 import { activateAgentKey, createAuthToken } from '@/lib/lighter-signer'
 import { personalSignSigner, readWalletLoginMessage, WALLET_LOGIN_MAX_AGE_MS } from '@/lib/wallet-proof'
-import { askTick, guardsFor } from './ask-exits'
+import { askTick } from './ask-exits'
+import { autopilotTick } from './autopilot-tick'
 import { courierSend, type CourierEnv } from './courier'
 import { KeyCheckError, readKeyLock, type KeyLock } from './lighter-key-check'
 import { ALERT_USAGE, checkAlerts, listText, MAX_ALERTS_PER_CHAT, parseAlert, setText } from './funding-alerts'
@@ -17,10 +18,12 @@ import { makeNote, NOTE_EVERY_MIN } from './market-note'
 import { askOffRouter, noModel } from './offrouter'
 import { openSeed, sealSeed } from './seal'
 import { bootSigner } from './signer-boot'
+import { stopTick } from './stop-tick'
 import { outageStep, pushBack, pushDown } from './outage'
 import {
   addReceipt,
   agentByChat,
+  beginStop,
   dayStart,
   getAgent,
   getGuards,
@@ -419,9 +422,9 @@ async function route(req: Request, env: Env): Promise<Response> {
   }
   if (path === '/api/agent/stop') {
     // In both modes: the server holds the key, so Stop works from any browser and stops every page's proposals too.
-    await setStatus(env.DB, row.account, 'stopped', 'Stopped by you.', now)
-    const r = await stopAll(await agentKey(env, row), runtime(env, row))
-    await addReceipt(env.DB, row.account, r)
+    // What cannot be closed right now is closed by the tick: the answer says so instead of failing halfway.
+    await beginStop(env.DB, row.account, now)
+    await stopTick(env.DB, row, await agentKey(env, row), runtime(env, row), (text) => tell(env, row.chat_id, text), now, true)
     return agentState(env, row.account)
   }
   if (path === '/api/agent/resume') {
@@ -486,8 +489,8 @@ async function route(req: Request, env: Env): Promise<Response> {
   }
   if (path === '/api/agent/remove') {
     // Stop first (cancel orders, close positions), then forget the key for good. Receipts stay so the history adds up.
-    const r = await stopAll(await agentKey(env, row), runtime(env, row), undefined, 'You removed the agent.')
-    await addReceipt(env.DB, row.account, r)
+    const { receipt } = await stopAll(await agentKey(env, row), runtime(env, row), undefined, 'You removed the agent.')
+    await addReceipt(env.DB, row.account, receipt)
     await removeAgent(env.DB, row.account, row.pubkey, now)
     return json(200, { agent: null, receipts: [] })
   }
@@ -529,21 +532,9 @@ async function tick(env: Env, row: AgentRow) {
       await tell(env, row.chat_id, pushStopped(note))
       return
     }
-    if (row.mode === 'ask') {
-      await askTick(env.DB, row, await agentKey(env, row), runtime(env, row), (text) => tell(env, row.chat_id, text), now)
-      return await trackOutage(env, row, true, now)
-    }
-    const { reading, receipt } = await runOnce(await agentKey(env, row), JSON.parse(row.rule), JSON.parse(row.limits), runtime(env, row))
+    const run = row.stopping ? stopTick : row.mode === 'ask' ? askTick : autopilotTick
+    await run(env.DB, row, await agentKey(env, row), runtime(env, row), (text) => tell(env, row.chat_id, text), now)
     await trackOutage(env, row, true, now)
-    if (!receipt) return await noteIfChanged(env.DB, row, reading.proposal.reason, now)
-    await addReceipt(env.DB, row.account, receipt)
-    await tell(env, row.chat_id, pushReceipt(receipt))
-    if (receipt.sent.every((s) => s.code === 200)) return await noteIfChanged(env.DB, row, `Sent: ${receipt.action}.`, now)
-    // Anything not accepted (refused, or no answer) stops the agent instead of retrying every minute: a refusal such as
-    // "not enough margin" would repeat, and an unanswered send may have landed. The user looks, then presses Start.
-    const note = `Stopped: Lighter did not accept "${receipt.action}". See the receipt, then press Start again.`
-    await setStatus(env.DB, row.account, 'stopped', note, now)
-    await tell(env, row.chat_id, pushStopped(note))
   } catch (e) {
     const why = e instanceof Error ? e.message : String(e)
     await noteIfChanged(env.DB, row, `Could not run this minute: ${why}`, now)

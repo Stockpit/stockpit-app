@@ -7,6 +7,16 @@ Versions follow [Semantic Versioning](https://semver.org); every version is also
 
 ### Agent and trading
 
+- Stop keeps going until nothing is open. If Lighter does not answer, our server tries again every minute, and the page
+  and Telegram say what is still open. Before, one failed read could leave a position open under a stopped agent
+  ([#58](https://github.com/Stockpit/stockpit-app/pull/58)).
+- Autopilot: a close Lighter refuses is tried again every minute instead of stopping the agent with the position open
+  ([#58](https://github.com/Stockpit/stockpit-app/pull/58)).
+- The order ticket shows the liquidation price before you approve, and warns when it comes before your stop. Stop and take
+  profit are also shown in dollars, in the ticket and while you edit the rule
+  ([#58](https://github.com/Stockpit/stockpit-app/pull/58)).
+- The position card shows your take profit and how far along it is, and a stopped agent's open position stays in sight
+  with Close now ([#58](https://github.com/Stockpit/stockpit-app/pull/58)).
 - **Run on its own** is now called **Autopilot**. It works the same and is still free for every wallet
   ([#57](https://github.com/Stockpit/stockpit-app/pull/57)).
 - Ask first: your stop loss, take profit and close level now run on our server every minute, also with every page closed.

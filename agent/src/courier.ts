@@ -13,7 +13,9 @@ export function courierSend(env: CourierEnv) {
       body: JSON.stringify({ tx_type: txType, tx_info: txInfo }),
     })
     const body = (await r.json().catch(() => null)) as (LighterReply & { error?: string }) | null
-    // The courier's own refusals carry {error}; Lighter's replies carry {code}.
+    // The courier's own refusals carry {error}; Lighter's replies carry {code}. A 5xx without a reply from Lighter (the
+    // courier could not reach it, or Supabase timed out) may still have arrived there, so it counts as no answer.
+    if (typeof body?.code !== 'number' && r.status >= 500) throw new Error(`courier ${r.status}: ${body?.error ?? 'no JSON'}`)
     if (!body || typeof body.code !== 'number') return { code: r.status, message: `courier: ${body?.error ?? 'no JSON'}` }
     return body
   }

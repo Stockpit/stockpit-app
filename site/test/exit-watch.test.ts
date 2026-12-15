@@ -28,6 +28,12 @@ test('no promise where our server does not watch: opened elsewhere, on the other
   assert.equal(exitWatch(agent({ status: 'stopped' }), held).closes, 'nobody')
 })
 
+test('after Stop our server keeps closing until nothing is open, and the card says so', () => {
+  const w = exitWatch(agent({ status: 'stopped', stopping: true, guards: [] }), held)
+  assert.equal(w.closes, 'server')
+  assert.match(w.text, /You pressed Stop and this is not closed yet\. Our server tries again every minute/)
+})
+
 test('a close needs no approval only when our server sends it itself', () => {
   const position = { base: -0.0631, entry: 158.64, unrealizedPnl: 0, liquidationPrice: 180 }
   const reading = (funding: number, pnl = 0) => ({ specs: [spec(funding)], account: { positions: new Map([[15, { ...position, unrealizedPnl: pnl }]]) } }) as never

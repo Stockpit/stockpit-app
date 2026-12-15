@@ -115,7 +115,7 @@ export function statusText(a: ServerAgent, markets: { id: number; symbol: string
 
 export function receiptText(r: Receipt): string {
   const lines = [`${r.action} (${utc(r.at)})`, r.reason]
-  for (const s of r.sent) lines.push(`${s.code === 200 ? 'accepted' : `refused ${s.code}`}: ${s.what}${s.message && s.code !== 200 ? ` (${s.message})` : ''}`)
+  for (const s of r.sent) lines.push(`${s.code === 200 ? 'accepted' : s.code === 0 ? 'no answer' : `refused ${s.code}`}: ${s.what}${s.message && s.code !== 200 ? ` (${s.message})` : ''}`)
   if (r.after) lines.push(`After: ${r.after}`)
   return lines.join('\n')
 }

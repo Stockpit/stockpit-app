@@ -116,8 +116,8 @@ Pages:
 `agent/` is a Cloudflare Worker with D1 and a cron every minute. It keeps a key only after Lighter shows it registered
 on that account and locked to markets and a date; the seed is sealed with AES-GCM. It runs the same rule code as the
 browser, checks again before signing, and sends orders through a relay in Tokyo.
-Anything Lighter does not accept stops an agent on Autopilot instead of retrying; a refused close in "Ask first"
-is tried again every minute. It refuses the countries in Lighter's terms.
+A close Lighter does not accept is tried again every minute, and so is Stop until nothing is open. An open Lighter refuses
+stops an agent on Autopilot instead of repeating. It refuses the countries in Lighter's terms.
 
 Every 15 minutes the agent server also writes one shared market note (`agent/src/market-note.ts`): code picks the facts
 with their numbers, and an AI model on OffRouter (`gemma-4-31b`, in a GPU enclave) words them. A note whose numbers are

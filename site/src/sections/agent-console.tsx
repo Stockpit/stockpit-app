@@ -336,7 +336,9 @@ function AgentLive({
       )
       add('read', `read account #${agentKey.account} · free margin ${usd(r.account.available)} · ${describePositions(r.account, r.specs)}`, r.readAt)
       const p = r.proposal
-      if ('side' in p) {
+      if (stopped) {
+        add('hold', 'stopped · nothing is proposed or sent', r.readAt)
+      } else if ('side' in p) {
         // The server sends this itself on its next minute: there is nothing here to approve.
         const byServer = onServer || serverCloses(p, r, rule, guards)
         add(
@@ -353,7 +355,7 @@ function AgentLive({
       add('warn', `could not read Lighter · ${msg}`)
     }
     setLastRead(Date.now())
-  }, [address, agentKey, rule, limits, guards, add, notNow, onServer])
+  }, [address, agentKey, rule, limits, guards, add, notNow, onServer, stopped])
 
   // What the approve and stop jobs say, and how they end, goes into the log too.
   useEffect(() => {
@@ -363,14 +365,15 @@ function AgentLive({
     if (act.error) add('warn', act.error)
   }, [act.error, add])
 
+  // A stopped agent is read too: a position that is still open has to stay in sight (13 Dec 2026: one was not).
   useEffect(() => {
-    if (!known || stopped) return
+    if (!known) return
     void read()
     // Also in a background tab (owner, 3 Dec 2026: the page stays open for hours behind other tabs). Browsers slow hidden
     // tabs' timers to about once a minute, the same pace as here.
     const t = window.setInterval(() => void read(), READ_EVERY_MS)
     return () => window.clearInterval(t)
-  }, [read, known, stopped])
+  }, [read, known])
 
   // A deposit changes the page's account read; read Lighter again now instead of waiting up to a minute.
   const collateral = account?.collateral
@@ -378,8 +381,8 @@ function AgentLive({
   useEffect(() => {
     if (seenCollateral.current === collateral) return
     seenCollateral.current = collateral
-    if (known && !stopped) void read()
-  }, [collateral, read, known, stopped])
+    if (known) void read()
+  }, [collateral, read, known])
 
   const keyIds = agentKey.markets.join(',')
   const keyScan = useMemo(
@@ -424,6 +427,11 @@ function AgentLive({
   const heldPos = held && reading ? reading.account.positions.get(held.id) : undefined
   const facts = held && heldPos ? positionFacts(heldPos, held, rule) : null
   const exits = agent && facts ? exitWatch(agent, facts) : null
+  const stoppedText = !facts
+    ? 'Stopped in every browser. Nothing is sent until you start it again.'
+    : agent?.stopping
+      ? `Stopped, but your ${facts.side} on ${facts.symbol} is not closed yet. Our server tries again every minute.`
+      : `Stopped, and your ${facts.side} on ${facts.symbol} is still open. Nothing closes it for you: press Close now on its card, or start the agent again.`
   // Only this page proposes the close of a position our server does not watch, so the browser asks before closing it.
   const pageNeeded = exits?.closes === 'page'
   useEffect(() => {
@@ -495,15 +503,13 @@ function AgentLive({
       try {
         const s = await serverStop(agentKey)
         setServer(s)
-        const after = s.receipts?.[0]?.after
-        say(`Stopped everywhere.${after ? ` Now: ${after}.` : ''}`)
+        say(s.agent?.note ?? 'Stopped everywhere.')
       } catch (e) {
         if (e instanceof AgentServerError && e.status < 500) throw e
-        const r = await stopAll(agentKey, browserAgentRuntime(address), say)
-        record(r)
-        say(
-          `Our server did not answer, so this page closed everything itself.${r.after ? ` Now: ${r.after}.` : ''} Press Stop again once it answers, so it stays stopped.`,
-        )
+        const { receipt, left } = await stopAll(agentKey, browserAgentRuntime(address), say)
+        record(receipt)
+        const done = left ? `tried to close everything itself, but not all of it is closed (${left})` : 'closed everything itself'
+        say(`Our server did not answer, so this page ${done}. Press Stop again once it answers, so it stays stopped.`)
       }
       await read()
     })
@@ -542,36 +548,38 @@ function AgentLive({
       }
     : !known
       ? { label: 'Decision', text: serverWait, tone: serverError ? 'warn' : 'hold' }
-      : stale
-        ? { label: 'Decision', text: stale, tone: 'warn' }
-        : onServer
-          ? {
-              label: 'Decision',
-              at,
-              text: proposal ? `Our server decides on the same read every minute. ${proposal.reason ?? ''}` : 'Our server decides every minute.',
-              tone: 'hold',
-            }
-          : autoClose
-            ? { label: 'Decision', at, text: `Close ${autoClose.side} ${autoClose.base} ${autoClose.symbol}. Our server sends it within a minute. ${autoClose.reason}`, tone: 'act' }
-            : order
-              ? {
-                  label: 'Decision',
-                  at,
-                  text: `Proposes: ${order.kind} ${order.side} ${order.base} ${order.symbol} ≈ ${usd(order.notionalUsd)}${order.kind === 'open' ? ` at ${order.leverage}x` : ''}. Waiting for you in the order ticket.`,
-                  tone: 'act',
-                }
-              : proposal
+      : stopped
+        ? { label: 'Decision', at, text: stoppedText, tone: facts ? 'warn' : 'hold' }
+        : stale
+          ? { label: 'Decision', text: stale, tone: 'warn' }
+          : onServer
+            ? {
+                label: 'Decision',
+                at,
+                text: proposal ? `Our server decides on the same read every minute. ${proposal.reason ?? ''}` : 'Our server decides every minute.',
+                tone: 'hold',
+              }
+            : autoClose
+              ? { label: 'Decision', at, text: `Close ${autoClose.side} ${autoClose.base} ${autoClose.symbol}. Our server sends it within a minute. ${autoClose.reason}`, tone: 'act' }
+              : order
                 ? {
                     label: 'Decision',
                     at,
-                    text: `${proposal.kind === 'blocked' ? 'Blocked' : 'Hold'}. ${proposal.reason}`,
-                    tone: proposal.kind === 'blocked' ? 'warn' : 'hold',
+                    text: `Proposes: ${order.kind} ${order.side} ${order.base} ${order.symbol} ≈ ${usd(order.notionalUsd)}${order.kind === 'open' ? ` at ${order.leverage}x` : ''}. Waiting for you in the order ticket.`,
+                    tone: 'act',
                   }
-                : {
-                    label: 'Decision',
-                    text: readError ? NOT_ANSWERING : 'Waiting for the first read.',
-                    tone: readError ? 'warn' : 'hold',
-                  }
+                : proposal
+                  ? {
+                      label: 'Decision',
+                      at,
+                      text: `${proposal.kind === 'blocked' ? 'Blocked' : 'Hold'}. ${proposal.reason}`,
+                      tone: proposal.kind === 'blocked' ? 'warn' : 'hold',
+                    }
+                  : {
+                      label: 'Decision',
+                      text: readError ? NOT_ANSWERING : 'Waiting for the first read.',
+                      tone: readError ? 'warn' : 'hold',
+                    }
   const liveSteps: CycleStep[] = [
     {
       label: 'Read markets',
@@ -594,7 +602,7 @@ function AgentLive({
   const headline = !known
     ? serverWait
     : stopped
-      ? 'Stopped. The agent sends and proposes nothing until you start it again.'
+      ? stoppedText
       : onServer
         ? 'Our server reads Lighter every minute and acts on your rule. This page reads along.'
         : autoClose
@@ -610,7 +618,7 @@ function AgentLive({
     : !known
       ? serverWait
       : stopped
-        ? 'Stopped in every browser. Nothing is sent until you start it again.'
+        ? stoppedText
         : onServer
           ? 'Running on our server. It sends orders without asking. Its receipts are below.'
           : stale
@@ -715,17 +723,17 @@ function AgentLive({
       <div className="dash-grid">
         <div className="dash-left">
           {facts && reading && (
-            <AgentPositionCard facts={facts} exits={exits?.text} readAt={reading.readAt} busy={act.busy || onServer} onClose={() => void askCloseNow(facts.market)} />
+            <AgentPositionCard facts={facts} exits={exits} readAt={reading.readAt} busy={act.busy || (onServer && !stopped)} onClose={() => void askCloseNow(facts.market)} />
           )}
           <Panel title="Agent">
             <AgentHeadline>{headline}</AgentHeadline>
             <AgentCycle
-              title={onServer ? 'Our server acts on your rule, this page reads along' : stopped ? 'Stopped' : 'Latest pass'}
+              title={stopped ? 'Stopped' : onServer ? 'Our server acts on your rule, this page reads along' : 'Latest pass'}
               steps={liveSteps}
-              nextReadAt={stopped || !known || lastRead === null ? null : lastRead + READ_EVERY_MS}
+              nextReadAt={!known || lastRead === null ? null : lastRead + READ_EVERY_MS}
             />
             <div className="setup-row">
-              <button type="button" className="setup-link" disabled={act.busy || stopped || !known} onClick={() => void read()}>
+              <button type="button" className="setup-link" disabled={act.busy || !known} onClick={() => void read()}>
                 Read again now
               </button>
             </div>
@@ -759,9 +767,8 @@ function AgentLive({
           <AgentOrderTicket
             plan={order}
             source="agent"
-            stopLossPct={rule.stopLossPct}
-            takeProfitPct={rule.takeProfitPct}
-            freeUsd={reading?.account.available ?? null}
+            rule={rule}
+            reading={reading}
             readAt={reading?.readAt ?? null}
             busy={act.busy}
             onApprove={() => void approve()}
@@ -771,6 +778,7 @@ function AgentLive({
                 agentKey={agentKey}
                 address={address}
                 markets={reading?.specs ?? []}
+                rule={rule}
                 start={ownStart}
                 busy={act.busy}
                 run={act.run}
@@ -796,9 +804,8 @@ function AgentLive({
           <AgentOrderTicket
             plan={open.plan}
             source="close-now"
-            stopLossPct={rule.stopLossPct}
-            takeProfitPct={rule.takeProfitPct}
-            freeUsd={reading?.account.available ?? null}
+            rule={rule}
+            reading={reading}
             readAt={open.readAt}
             busy={act.busy}
             onApprove={() => void confirmCloseNow(open.plan)}
