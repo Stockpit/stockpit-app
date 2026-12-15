@@ -56,7 +56,7 @@ import { HELP, LINK_TTL_MS, linkUrl, marketsText, newLinkCode, NOT_LINKED, parse
 
 // The agent server (owner, 4 Dec 2026: the agent belongs to the Lighter account, not to a browser). /api/agent/* keeps
 // each account's sealed key, rule, limits, mode, status and receipts, so every browser the wallet signs in to shows the
-// same agent. A cron tick every minute runs the rule for agents set to "Run on its own". In "Ask first" an open page
+// same agent. A cron tick every minute runs the rule for agents on Autopilot. In "Ask first" an open page
 // proposes, the user approves, and the page reports what it sent here; the same tick then runs the exits of what it opened
 // (ask-exits.ts).
 
@@ -154,7 +154,7 @@ async function agentKey(env: Env, row: AgentRow): Promise<AgentKey> {
 /**
  * Saves the agent key on our server, in either mode. The browser sends the seed with the rule, limits and mode; the server
  * rebuilds the key, logs in to Lighter with it, and keeps it only if Lighter shows it registered on that account and
- * locked to markets and a date. Setup saves it as Ask first; Run on its own also needs the country checks.
+ * locked to markets and a date. Setup saves it as Ask first; Autopilot also needs the country checks.
  */
 async function saveAgent(req: Request, b: Body, env: Env): Promise<Response> {
   const mode = readMode(b.mode ?? 'server')
@@ -200,7 +200,7 @@ async function saveAgent(req: Request, b: Body, env: Env): Promise<Response> {
     now,
   )
   const lockText = `Key #${slot}, locked to ${lock.markets.length} market(s) until ${new Date(lock.validUntil * 1000).toISOString().slice(0, 10)}.`
-  await addReceipt(env.DB, account, { at: now, action: mode === 'server' ? 'Handed to the server: running on its own' : 'Saved on our server: Ask first', reason: `${lockText}\n${firstRuleText(rule, limits, specs.map((s) => s.symbol))}`, sent: [] })
+  await addReceipt(env.DB, account, { at: now, action: mode === 'server' ? 'Saved on our server: Autopilot' : 'Saved on our server: Ask first', reason: `${lockText}\n${firstRuleText(rule, limits, specs.map((s) => s.symbol))}`, sent: [] })
   return agentState(env, account)
 }
 
@@ -286,7 +286,7 @@ async function answer(env: Env, chatId: string, text: string): Promise<string> {
   if (c.cmd === 'help' || (c.cmd === 'start' && !c.code)) return HELP
   if (c.cmd === 'start' && c.code) {
     const account = await takeLinkCode(env.DB, c.code, Date.now())
-    if (account === null) return 'This link has expired or was already used. Make a new one in the app: Manage, then Connect Telegram.'
+    if (account === null) return 'This link has expired or was already used. Make a new one in the app: press Change next to Mode, then Connect Telegram.'
     if (!(await getAgent(env.DB, account))) return 'That agent is no longer on the server, so there is nothing to follow.'
     await linkChat(env.DB, account, chatId)
     await unmuteChat(env.DB, chatId)
@@ -436,14 +436,14 @@ async function route(req: Request, env: Env): Promise<Response> {
       refuseRestricted(req, b)
       const problem = ruleProblemAcross(JSON.parse(row.rule), await readMarketSpecs(lock.markets), JSON.parse(row.limits))
       if (problem) throw new BadRequest(problem)
-      await setMode(env.DB, row.account, 'server', 'running', 'Running on its own.', now)
+      await setMode(env.DB, row.account, 'server', 'running', 'Autopilot is on.', now)
       await replaceGuards(env.DB, row.account, [])
     } else {
       // Guards first: if the switch failed halfway, an open position would be left without its exits.
       await replaceGuards(env.DB, row.account, guardsFor(await readTradingAccount(row.account), lock.markets, now))
       await setMode(env.DB, row.account, 'ask', row.status, 'Ask first: an open page proposes, you approve, and our server runs the exits.', now)
     }
-    await addReceipt(env.DB, row.account, { at: now, action: mode === 'server' ? 'Switched to Run on its own' : 'Switched to Ask first', reason: 'Changed by you.', sent: [] })
+    await addReceipt(env.DB, row.account, { at: now, action: mode === 'server' ? 'Switched to Autopilot' : 'Switched to Ask first', reason: 'Changed by you.', sent: [] })
     return agentState(env, row.account)
   }
   if (path === '/api/agent/rule') {

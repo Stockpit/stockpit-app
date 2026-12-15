@@ -140,7 +140,7 @@ export function AgentSignIn({ address, account, setup, onKey, onShown }: Props) 
     <section className="strip-wrap" aria-label="Your agent">
       <p className="console-setup-head">
         <span className="console-setup-title">
-          Your agent · account #{agent.account} · {agent.mode === 'server' ? 'Run on its own' : 'Ask first'}
+          Your agent · account #{agent.account} · {agent.mode === 'server' ? 'Autopilot' : 'Ask first'}
         </span>
       </p>
       <p className={`agent-proposal ${agent.status === 'running' ? 'is-order' : 'is-stopped'}`}>

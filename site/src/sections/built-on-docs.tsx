@@ -7,7 +7,7 @@ import { lighterTradesUrl } from '@/data/public-api'
 
 const ON_LIGHTER: [string, string][] = [
   ['Your account and your USDG', 'Deposited to Lighter from your own wallet. Stockpit never holds it.'],
-  ['Every order', 'Signed by your wallet in Ask first, or by the locked key in Run on its own, and sent to Lighter.'],
+  ['Every order', 'Signed with the locked key and sent to Lighter: by your browser after you approve, or by our server for your exits and on Autopilot.'],
   ['The key lock', 'Only you can withdraw. Lighter refuses any withdrawal or transfer from the agent key (71003).'],
 ]
 const ON_OFFROUTER: [string, string][] = [

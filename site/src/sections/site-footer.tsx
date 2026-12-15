@@ -18,7 +18,7 @@ export function ClosingSection() {
         <SplitTextReveal text="Let it run." by="chars" className="is-serif" unitClassName="accent-text" stagger={0.025} delay={0.3} />
       </h2>
       <p className="lead text-center">
-        Connect a wallet, lock a key to your markets and write your rule. Approve each trade, or let it run on its own.
+        Connect a wallet, lock a key to your markets and write your rule. Approve each trade, or turn on Autopilot.
       </p>
       <MagneticLink href="/app" className="circle-btn is-big accent-fill" cursor="Go">
         Open app

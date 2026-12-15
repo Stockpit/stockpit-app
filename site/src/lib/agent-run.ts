@@ -5,7 +5,7 @@ import { LIGHTER_CHAIN_ID, TX_TYPE } from '@/lib/lighter-chain'
 import { activateAgentKey, signCancelMarket, signLeverage, signMarketOrder } from '@/lib/lighter-signer'
 
 // One agent loop for both modes. "Ask first" runs it in the browser and opens only after the user approves, while the
-// Cloudflare Worker closes what it opened (runGuards). "Run on its own" runs all of it in the Worker every minute. Either
+// Cloudflare Worker closes what it opened (runGuards). Autopilot runs all of it in the Worker every minute. Either
 // way: read Lighter, propose, read again, check again, sign with the locked agent key, send. Nothing here touches the
 // wallet, and the key cannot withdraw or transfer.
 
@@ -34,7 +34,7 @@ export type ServerAgent = {
   rule: CarryRule
   limits: Limits
   status: 'running' | 'stopped'
-  /** Who opens positions: our server ('server', Run on its own) or an open page after each approve ('ask', Ask first). */
+  /** Who opens positions: our server ('server', Autopilot) or an open page after each approve ('ask', Ask first). */
   mode: AgentMode
   note: string | null
   /** In Ask first: the positions our server closes by itself. */
@@ -194,7 +194,7 @@ function receipt(plan: OrderPlan, sent: Sent[]): Receipt {
 }
 
 /**
- * "Run on its own", one tick: read, and if the rule gives an order, send it through the same second check as Approve.
+ * Autopilot, one tick: read, and if the rule gives an order, send it through the same second check as Approve.
  * Returns the reading and, when something was sent, its receipt. A changed second read sends nothing and is not an error.
  */
 export async function runOnce(key: AgentKey, rule: CarryRule, limits: Limits, rt: AgentRuntime): Promise<{ reading: Reading; receipt?: Receipt }> {

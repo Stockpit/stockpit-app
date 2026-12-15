@@ -1,6 +1,6 @@
 // Once a day the Worker checks that the courier answers, and keeps its Supabase project awake.
 // 12 Dec 2026: the free Supabase project behind the courier was paused after a week without traffic. Its address stopped
-// resolving, Cloudflare answered 530, and "Run on its own" stopped at the next order with nobody told beforehand.
+// resolving, Cloudflare answered 530, and Autopilot stopped at the next order with nobody told beforehand.
 // The check sends a call the courier always refuses (tx type 0 is not a trading type), so nothing reaches Lighter and
 // nothing is ever signed. It does carry the real courier key, so a wrong key, a wrong region or a dead host all show up.
 
@@ -56,4 +56,4 @@ export async function checkCourier(env: HealthEnv, doFetch: typeof fetch = fetch
 
 export const pushCourierDown = (why: string) =>
   `The check on Stockpit's order courier failed today: ${why}.\n` +
-  'While it is down, "Run on its own" cannot send orders, and our server cannot close positions at your stop in either mode. This check runs once a day, and you hear again if it is still down.'
+  'While it is down, Autopilot cannot send orders, and our server cannot close positions at your stop in either mode. This check runs once a day, and you hear again if it is still down.'

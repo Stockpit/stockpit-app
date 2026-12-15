@@ -102,7 +102,7 @@ export function AgentPage({ account }: { account: number }) {
         </div>
         <p className="mt-4 max-w-2xl text-xs leading-relaxed text-muted">
           {read.readAt ? `Read from api.rh.lighter.xyz at ${clock(read.readAt)}, refreshed every 30 seconds. ` : ''}
-          Trades with their reasons and receipts will show here once the agent runs on its own for this account.
+          Trades with their reasons and receipts will show here once Autopilot runs for this account.
         </p>
       </main>
       <SiteFooter home={false} />

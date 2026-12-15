@@ -128,7 +128,7 @@ export function SecurityPage() {
           <h3 className="sec-proof-date">3-4 Dec 2026: the agent trades on its own</h3>
           <ProofLines rows={AGENT_ORDERS} />
           <p className="setup-why">
-            Run on its own with a $10, 10x rule that opens when funding pays 15% a year or more. Our server sent each order
+            Autopilot with a $10, 10x rule that opens when funding pays 15% a year or more. Our server sent each order
             with the locked key and Lighter filled it. Each receipt with its Lighter tx hash, matched to the fill in
             Lighter's own trade list:{' '}
             <a className="underline underline-offset-4" href={AGENT_ORDERS_PROOF_URL}>{AGENT_ORDERS_PROOF_URL}</a>
@@ -172,12 +172,12 @@ export function SecurityPage() {
         </section>
 
         <section className="sec-block" aria-labelledby="sec-server">
-          <h2 id="sec-server" className="setup-title">Ask first or run on its own</h2>
+          <h2 id="sec-server" className="setup-title">Ask first or Autopilot</h2>
           <p className="setup-why">
             Your agent key is in your browser, and our server keeps a sealed copy in both modes, so every browser your
             wallet signs in to shows the same agent. Ask first: your browser signs, and nothing opens until you press
             Approve. Our server then signs only the order that closes it, at your stop, take profit or close level, also
-            with every page closed. Run on its own: our server signs and sends every order for you. What our server sends
+            with every page closed. Autopilot: our server signs and sends every order for you. What our server sends
             goes through a relay in Tokyo. The lock holds
             in both: no withdrawal, no transfer, no other market. If our server were broken into, someone could make bad
             trades in your locked markets until the key expires. You can stop the agent at any time, and Remove agent

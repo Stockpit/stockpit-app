@@ -1,4 +1,4 @@
-// "Run on its own" cannot trade or use the stop while it cannot run (3 Dec 2026, 19:00 WIB: Lighter Robinhood answered
+// Autopilot cannot trade or use the stop while it cannot run (3 Dec 2026, 19:00 WIB: Lighter Robinhood answered
 // 404 for 15 minutes and nobody was told). After 5 failed minutes in a row the linked Telegram chat hears it once, and
 // once more when the agent runs again. Pure, so tests cover it without D1, Lighter or Telegram.
 
