@@ -1,0 +1,60 @@
+# Changelog
+
+What changed in Stockpit, newest first. Each line links the pull request that shipped it.
+Versions follow [Semantic Versioning](https://semver.org); every version is also a GitHub release.
+
+## Unreleased
+
+## v0.1.0 - 2026-12-15
+
+The first tagged version. It collects everything shipped from 1 to 15 December 2026.
+
+### Agent and trading
+
+- Two modes: **Ask first** proposes each order and your browser signs it; **Run on its own** signs and sends orders
+  inside your limits from the server ([#3](https://github.com/Stockpit/stockpit-app/pull/3),
+  [#4](https://github.com/Stockpit/stockpit-app/pull/4)).
+- Rules written in plain words, read by code with no model ([#5](https://github.com/Stockpit/stockpit-app/pull/5)).
+- The agent watches every stock perp and holds one position per market
+  ([#14](https://github.com/Stockpit/stockpit-app/pull/14), [#16](https://github.com/Stockpit/stockpit-app/pull/16)).
+- Account agent with wallet sign-in, free to use ([#20](https://github.com/Stockpit/stockpit-app/pull/20)).
+- Rule templates, a 30-day test on real Lighter data, rule history and funding alerts
+  ([#24](https://github.com/Stockpit/stockpit-app/pull/24)).
+- Take profit beside the stop loss ([#49](https://github.com/Stockpit/stockpit-app/pull/49)).
+- The Results card shows funding received, fees paid and the net
+  ([#50](https://github.com/Stockpit/stockpit-app/pull/50)).
+
+### Safety and proof
+
+- Setup locks the agent key to the markets you pick and to an expiry date. Only you can withdraw
+  ([#2](https://github.com/Stockpit/stockpit-app/pull/2), [#26](https://github.com/Stockpit/stockpit-app/pull/26)).
+- Mainnet test showing Lighter refuses a withdrawal from a locked agent key
+  ([#30](https://github.com/Stockpit/stockpit-app/pull/30)).
+- The agent's own orders of 3-4 December published as proof, also in plain HTML
+  ([#35](https://github.com/Stockpit/stockpit-app/pull/35), [#37](https://github.com/Stockpit/stockpit-app/pull/37)).
+- Account trades endpoint with links to Lighter's own read ([#29](https://github.com/Stockpit/stockpit-app/pull/29)).
+- The server checks its order relay once a day and tells Telegram when it does not answer
+  ([#48](https://github.com/Stockpit/stockpit-app/pull/48)).
+- Tests run on every push ([#22](https://github.com/Stockpit/stockpit-app/pull/22)).
+
+### AI market note
+
+- A shared market note every 15 minutes, worded by a model on OffRouter in a GPU enclave, with a signed receipt per note
+  ([#15](https://github.com/Stockpit/stockpit-app/pull/15), [#23](https://github.com/Stockpit/stockpit-app/pull/23),
+  [#34](https://github.com/Stockpit/stockpit-app/pull/34)).
+
+### Website, API and Telegram
+
+- Landing page and markets table with live Lighter data ([#1](https://github.com/Stockpit/stockpit-app/pull/1)).
+- Read-only public API and MCP server ([#5](https://github.com/Stockpit/stockpit-app/pull/5),
+  [#33](https://github.com/Stockpit/stockpit-app/pull/33)).
+- Telegram bot with status, receipts, alerts and `/stop` for its messages
+  ([#6](https://github.com/Stockpit/stockpit-app/pull/6), [#40](https://github.com/Stockpit/stockpit-app/pull/40)).
+- Docs page with a side menu ([#7](https://github.com/Stockpit/stockpit-app/pull/7),
+  [#28](https://github.com/Stockpit/stockpit-app/pull/28)).
+- Wallet picker with phone wallets through WalletConnect ([#38](https://github.com/Stockpit/stockpit-app/pull/38)).
+- Try a rule without a wallet, and see why a test finds no trades
+  ([#43](https://github.com/Stockpit/stockpit-app/pull/43), [#47](https://github.com/Stockpit/stockpit-app/pull/47)).
+- The $STOCKPIT contract address on the site ([#51](https://github.com/Stockpit/stockpit-app/pull/51)).
+- ERC-8004 agent registration file, agent #26989 on Robinhood Chain
+  ([#52](https://github.com/Stockpit/stockpit-app/pull/52)).
