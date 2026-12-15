@@ -1,5 +1,6 @@
 @import 'tailwindcss';
 @import './app-terminal.css';
+@import './roadmap.css';
 
 /* White + metallic gold, Geist, square edges. Components only use the accent tokens below.
    Motion: huge uppercase type, masked letter reveals, scroll-lit copy, velocity marquee, magnetic buttons. */
@@ -158,11 +159,11 @@ html:has(dialog[open]) .cursor { display: none; }
 }
 .nav.is-scrolled { background: color-mix(in srgb, var(--color-paper) 88%, transparent); backdrop-filter: blur(12px); border-color: var(--color-line); }
 .nav-links { display: none; gap: 36px; font-size: 13px; font-weight: 500; letter-spacing: 0.04em; text-transform: uppercase; }
-@media (min-width: 900px) { .nav-links { display: flex; } }
-/* five links: tighter until there is room beside the logo */
-@media (min-width: 900px) and (max-width: 1099px) { .nav-links { gap: 22px; } }
+@media (min-width: 1000px) { .nav-links { display: flex; } }
+/* six links: tighter until there is room beside the logo */
+@media (min-width: 1000px) and (max-width: 1199px) { .nav-links { gap: 20px; } }
 
-/* ---------- mobile menu (under 900px) ---------- */
+/* ---------- mobile menu (under 1000px) ---------- */
 .nav.is-open { background: var(--color-paper); backdrop-filter: none; }
 .nav-cta { display: none; }
 .menu-toggle {
@@ -178,18 +179,18 @@ html:has(dialog[open]) .cursor { display: none; }
 .menu-toggle-icon > span:last-child { top: 10px; }
 .menu-toggle-icon.is-open > span:first-child { top: 5px; transform: rotate(45deg); }
 .menu-toggle-icon.is-open > span:last-child { top: 5px; transform: rotate(-45deg); }
-@media (min-width: 900px) {
+@media (min-width: 1000px) {
   .nav-cta { display: inline-block; }
   .menu-toggle { display: none; }
 }
-/* X and GitHub marks (owner, 7 Dec 2026): in the bar beside Open app from 900px, in the menu and the footer below. */
+/* X and GitHub marks (owner, 7 Dec 2026): in the bar beside Open app from 1000px, in the menu and the footer below. */
 .nav-end { display: flex; align-items: center; gap: 24px; }
 .social-links { display: flex; align-items: center; gap: 4px; list-style: none; margin: 0; padding: 0; }
 .social-links a { display: grid; place-items: center; width: 40px; height: 40px; opacity: 0.75; transition: opacity 150ms ease; }
 .social-links a:hover, .social-links a:focus-visible { opacity: 1; }
 .social-links img { width: 18px; height: 18px; }
 .nav-social { display: none; }
-@media (min-width: 900px) { .nav-social { display: flex; } }
+@media (min-width: 1000px) { .nav-social { display: flex; } }
 .menu-social { justify-content: center; margin-top: 16px; }
 .menu-social img { width: 22px; height: 22px; }
 .menu-panel {

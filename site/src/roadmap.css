@@ -1,0 +1,50 @@
+/* /roadmap: the heading and GitHub's count stay in sight on the left while the line of time scrolls on the right. */
+.roadmap { display: grid; gap: 64px; }
+/* Its own box, so the left column stops where the line ends and never slides over the holders below. */
+.roadmap-columns { display: grid; gap: 48px; }
+.roadmap-side { display: grid; gap: 24px; align-content: start; }
+.roadmap-count { max-width: 420px; margin-top: 16px; }
+.roadmap-count dl > div { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; padding-block: 12px; border-top: 1px solid var(--color-line); }
+.roadmap-count dt { color: var(--color-muted); font-size: 15px; }
+.roadmap-count dd { font-size: 18px; font-weight: 700; }
+.roadmap-count p { padding-top: 12px; border-top: 1px solid var(--color-line); color: var(--color-muted); font-size: 14px; }
+.roadmap-count a, .roadmap-changelog { text-decoration: underline; text-decoration-color: var(--color-accent); text-underline-offset: 4px; }
+
+.roadmap-stage { display: grid; gap: 4px; padding-block: 24px; border-top: 1px solid var(--color-line); }
+.roadmap-stage:first-child { padding-top: 0; border-top: 0; }
+.roadmap-stage > p { color: var(--color-accent-deep); font-size: 15px; line-height: 1.6; }
+.roadmap-stage h2 { margin-bottom: 12px; }
+.roadmap-stage h2, .roadmap-holders h2 { font-size: clamp(24px, 2.2vw, 36px); font-weight: 780; line-height: 1.05; letter-spacing: -0.025em; }
+.roadmap-stage li { padding-block: 5px; color: var(--color-muted); font-size: 17px; line-height: 1.45; }
+.roadmap-today { display: flex; align-items: center; gap: 16px; margin-block: 20px 12px; color: var(--color-accent-deep); font-family: var(--font-serif); font-size: 36px; font-style: italic; line-height: 1; }
+.roadmap-today::after { content: ''; flex: 1; height: 2px; background: linear-gradient(90deg, var(--accent-g1), var(--accent-g2) 30%, var(--accent-g3) 60%, var(--accent-g2)); }
+.roadmap-today + .roadmap-stage { border-top: 0; }
+.roadmap-stage.is-shipped { padding-block: 12px; }
+.roadmap-stage.is-shipped h3 { padding-top: 6px; font-size: 16px; font-weight: 650; }
+.roadmap-stage.is-shipped li { color: var(--color-ink); }
+.roadmap-stage.is-shipped a { display: inline-block; padding-block: 4px; margin-block: -4px; color: var(--color-accent-deep); text-decoration: underline; text-decoration-color: var(--color-line); text-underline-offset: 4px; }
+.roadmap-stage.is-shipped a:hover { text-decoration-color: var(--color-accent); }
+.roadmap-changelog { display: inline-block; margin-top: 20px; padding-block: 8px; }
+
+.roadmap-holders { display: grid; gap: 28px 56px; padding-top: 28px; border-top: 2px solid var(--color-ink); }
+.roadmap-holders p { margin-top: 12px; color: var(--color-muted); font-size: 16px; line-height: 1.5; }
+.roadmap-holders dl { display: grid; gap: 16px; }
+.roadmap-holders dl > div { display: grid; grid-template-columns: 110px minmax(0, 1fr); gap: 16px; align-items: center; padding-top: 16px; border-top: 1px solid var(--color-line); }
+.roadmap-holders dt { width: max-content; font-size: 40px; font-weight: 800; line-height: 1; letter-spacing: -0.04em; }
+.roadmap-holders dd { font-size: 16px; line-height: 1.45; }
+.roadmap-risk { max-width: 78ch; color: var(--color-muted); font-size: 15px; line-height: 1.6; }
+
+@media (min-width: 640px) {
+  .roadmap-stage { grid-template-columns: 132px minmax(0, 1fr); gap: 20px; }
+}
+@media (min-width: 900px) {
+  .roadmap-holders { grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); }
+  .roadmap-holders dl { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px; }
+  .roadmap-holders dl > div { display: block; padding-top: 0; border-top: 0; }
+  .roadmap-holders dt { font-size: clamp(44px, 5vw, 76px); }
+  .roadmap-holders dd { margin-top: 10px; }
+}
+@media (min-width: 1000px) {
+  .roadmap-columns { grid-template-columns: minmax(0, 0.85fr) minmax(0, 1fr); gap: 72px; }
+  .roadmap-side { position: sticky; top: 120px; align-self: start; }
+}

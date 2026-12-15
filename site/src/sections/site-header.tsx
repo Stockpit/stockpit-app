@@ -11,6 +11,7 @@ import { EASE_IN_OUT, EASE_OUT_EXPO, INTRO_DELAY } from '@/lib/motion-timing'
 const NAV: { label: string; to: string; section?: boolean }[] = [
   { label: 'Markets', to: '/markets' },
   { label: 'Stats', to: '/stats' },
+  { label: 'Roadmap', to: '/roadmap' },
   { label: 'Docs', to: '/docs' },
   { label: 'Security', to: '/security' },
   ...(TOKEN_LIVE ? [{ label: `$${TOKEN_TICKER}`, to: '/token' }] : []),
@@ -38,7 +39,7 @@ export function IntroCurtain() {
   )
 }
 
-// Clear over the hero, turns into a frosted white bar once the page scrolls. Under 900px the section links move into a
+// Clear over the hero, turns into a frosted white bar once the page scrolls. Under 1000px the section links move into a
 // full-screen menu behind a Menu / Close button. `home` is false on every page but the landing page.
 export function SiteHeader({ home = true }: { home?: boolean }) {
   const LINKS = sectionLinks(home)
@@ -64,7 +65,7 @@ export function SiteHeader({ home = true }: { home?: boolean }) {
         toggle.current?.focus()
       }
     }
-    const wide = window.matchMedia('(min-width: 900px)')
+    const wide = window.matchMedia('(min-width: 1000px)')
     const onWide = () => wide.matches && setOpen(false)
     window.addEventListener('keydown', onKey)
     wide.addEventListener('change', onWide)
