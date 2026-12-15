@@ -34,6 +34,7 @@ const agent: ServerAgent = {
   rule: { market: 15, enterAprPct: 15, exitAprPct: 0, sizeUsd: 10, leverage: 10, stopLossPct: 5, only: 'short' },
   limits: { maxPositionUsd: 50, dailyLossPct: 10 },
   status: 'running',
+  mode: 'server',
   note: 'Funding is 3.5% a year. Waiting for +15.0% to open a short.',
   updatedAt: 0,
 }
@@ -51,6 +52,7 @@ test('status: rule, key lock, last check and the live account', () => {
       'Now: no position, equity $2.00 (Lighter, 2026-12-01 13:00 UTC).',
     ].join('\n'),
   )
+  assert.match(statusText({ ...agent, mode: 'ask' }, [{ id: 15, symbol: 'NVDA' }], flat, at), /#56922: running, Ask first\./)
   assert.match(statusText({ ...agent, note: null, status: 'stopped' }, [{ id: 15, symbol: 'NVDA' }], null, at), /stopped\.[\s\S]*no data yet[\s\S]*Lighter did not answer/)
 })
 

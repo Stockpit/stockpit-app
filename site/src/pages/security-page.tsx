@@ -175,8 +175,10 @@ export function SecurityPage() {
           <h2 id="sec-server" className="setup-title">Ask first or run on its own</h2>
           <p className="setup-why">
             Your agent key is in your browser, and our server keeps a sealed copy in both modes, so every browser your
-            wallet signs in to shows the same agent. Ask first: your browser signs, and nothing is sent until you press
-            Approve. Run on its own: our server signs and sends orders for you, through a relay in Tokyo. The lock holds
+            wallet signs in to shows the same agent. Ask first: your browser signs, and nothing opens until you press
+            Approve. Our server then signs only the order that closes it, at your stop, take profit or close level, also
+            with every page closed. Run on its own: our server signs and sends every order for you. What our server sends
+            goes through a relay in Tokyo. The lock holds
             in both: no withdrawal, no transfer, no other market. If our server were broken into, someone could make bad
             trades in your locked markets until the key expires. You can stop the agent at any time, and Remove agent
             deletes our copy. Orders are checked against your limits when they are built and again before they are sent.

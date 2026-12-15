@@ -28,7 +28,8 @@
 Stockpit is an AI agent that trades stock perps on Lighter Robinhood from rules you write in plain words. Free to use.
 Your money stays in your own Lighter account.
 
-- **Ask first** (default): the agent proposes each order with its reason, and your browser signs and sends it.
+- **Ask first** (default): the agent proposes each order with its reason, and your browser signs and sends it. Our
+  server closes it at your stop, take profit or close level, also with every page closed.
 - **Run on its own:** the agent signs and sends orders inside the limits you set: largest position, daily loss cap and
   a stop button, checked when an order is built and again before it is sent.
 - **Rules in plain words:** `short when funding is over 15% a year, at most $50, stop at a 5% loss` is read by code,
@@ -103,8 +104,8 @@ Pages:
 - `/markets`: every stock perp in one sortable table; for the picked market, 7 days of hourly candles and of the funding
   Lighter charged each hour.
 - `/app`: connect a wallet, deposit USDG to Lighter, pick markets, create and lock an agent key, set limits, then run a
-  funding carry rule. "Ask first" proposes while the page is open and sends nothing until you press Approve. "Run on
-  its own" hands the key to the server.
+  funding carry rule. "Ask first" proposes while the page is open and opens nothing until you press Approve; the server
+  then runs the exits. "Run on its own" leaves every order to the server.
 - `/security`: what the key can and cannot do with Lighter's own error codes, our $2 mainnet proof, a live check of any
   account's keys, and where Lighter is not available.
 - `/agent/<account>`: one Lighter account as anyone can read it: equity, free margin, positions and their distance to
@@ -115,7 +116,8 @@ Pages:
 `agent/` is a Cloudflare Worker with D1 and a cron every minute. It keeps a key only after Lighter shows it registered
 on that account and locked to markets and a date; the seed is sealed with AES-GCM. It runs the same rule code as the
 browser, checks again before signing, and sends orders through a relay in Tokyo.
-Anything Lighter does not accept stops the agent instead of retrying. It refuses the countries in Lighter's terms.
+Anything Lighter does not accept stops an agent in "Run on its own" instead of retrying; a refused close in "Ask first"
+is tried again every minute. It refuses the countries in Lighter's terms.
 
 Every 15 minutes the agent server also writes one shared market note (`agent/src/market-note.ts`): code picks the facts
 with their numbers, and an AI model on OffRouter (`gemma-4-31b`, in a GPU enclave) words them. A note whose numbers are

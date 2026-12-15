@@ -1,5 +1,5 @@
 import type { SavedAgentKey } from '@/lib/agent-key-store'
-import type { AgentKey, AgentMode, PublicAgent, Receipt, ServerAgent } from '@/lib/agent-run'
+import type { AgentKey, AgentMode, Guard, PublicAgent, Receipt, ServerAgent } from '@/lib/agent-run'
 import type { CarryRule, Limits } from '@/lib/agent-rule'
 import { loadSigner } from '@/lib/browser-signer-loader'
 import { LIGHTER_CHAIN_ID } from '@/lib/lighter-chain'
@@ -100,6 +100,18 @@ export const serverRemove = signed('remove')
 export const setMode = async (key: AgentKey, mode: AgentMode, notRestricted = false) => post('mode', { ...(await proof(key)), mode, notRestricted })
 
 export const saveServerRule = async (key: AgentKey, rule: CarryRule, limits: Limits) => post('rule', { ...(await proof(key)), rule, limits })
+
+/**
+ * Ask first, right before an approved order opens a position: our server takes over its exits, so they also run with every
+ * page closed. It throws when our server cannot, and the caller then sends nothing: no position without its stop.
+ */
+export async function guardPosition(key: AgentKey, guard: Omit<Guard, 'at'>): Promise<ServerState> {
+  try {
+    return await post('guard', { ...(await proof(key)), guard })
+  } catch (e) {
+    throw new Error(`Nothing was sent: our server could not take over the stop for this position. ${e instanceof Error ? e.message : String(e)}`)
+  }
+}
 
 /** What an Ask first page sent to Lighter, kept for every browser and the Telegram chat. */
 export const postReceipt = async (key: AgentKey, receipt: Receipt) => post('receipt', { ...(await proof(key)), receipt })

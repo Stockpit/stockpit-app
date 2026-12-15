@@ -52,7 +52,7 @@ export function AgentModePanel({ agentKey, agent, markets, ruleProblem, skipsLin
   const toAsk = () =>
     act.run(async (say) => {
       onState(await setMode(agentKey, 'ask'))
-      say('Ask first: this page proposes and you approve each order. Our server sends nothing on its own now.')
+      say('Ask first: this page proposes and you approve what opens. Our server only closes, at your exits.')
     })
   const connectTelegram = () => act.run(async () => setTgUrl((await telegramLink(agentKey)).url))
   const remove = () => {
@@ -71,7 +71,7 @@ export function AgentModePanel({ agentKey, agent, markets, ruleProblem, skipsLin
       <p className="setup-why">
         {onServer
           ? 'Our server reads Lighter every minute and sends orders on your rule without asking, also with every page closed. Only you can withdraw or transfer, not the agent.'
-          : 'An open Stockpit page proposes orders and sends each one only after you approve it. Close every page and nothing trades.'}{' '}
+          : 'An open Stockpit page proposes orders, and nothing opens until you approve it. Our server checks what you approved every minute and closes it at your stop, take profit or close level, also with every page closed. A position you open on Lighter yourself stays yours to close.'}{' '}
         Our server keeps a sealed copy of the agent key in both modes, so every browser your wallet signs in to shows this same agent. Key expires{' '}
         {day(agent.validUntil)}.
       </p>

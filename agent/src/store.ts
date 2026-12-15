@@ -1,4 +1,4 @@
-import type { AgentMode, PublicAgent, Receipt, ServerAgent } from '@/lib/agent-run'
+import type { AgentMode, Guard, PublicAgent, Receipt, ServerAgent } from '@/lib/agent-run'
 
 export type AgentRow = {
   account: number
@@ -11,7 +11,7 @@ export type AgentRow = {
   rule: string
   limits: string
   status: 'running' | 'stopped'
-  /** Who trades with the key: our server every minute ('server', Run on its own) or an open page ('ask', Ask first). */
+  /** Who opens positions: our server every minute ('server', Run on its own) or an open page ('ask', Ask first). */
   mode: AgentMode
   note: string | null
   day: string | null
@@ -25,8 +25,8 @@ export type AgentRow = {
   failing_told: number
 }
 
-/** What the site may see: everything except the sealed seed. */
-export const toView = (r: AgentRow): ServerAgent => ({
+/** What the site may see: everything except the sealed seed. `guards`: the positions our server closes in Ask first. */
+export const toView = (r: AgentRow, guards: Guard[] = []): ServerAgent => ({
   account: r.account,
   slot: r.slot,
   markets: JSON.parse(r.markets),
@@ -39,6 +39,7 @@ export const toView = (r: AgentRow): ServerAgent => ({
   updatedAt: r.updated_at,
   createdAt: r.created_at,
   telegramLinked: r.chat_id !== null,
+  guards,
 })
 
 /**
@@ -60,9 +61,36 @@ export const toPublicView = (r: AgentRow): PublicAgent => ({
 
 export const getAgent = (db: D1Database, account: number) => db.prepare('SELECT * FROM agents WHERE account = ?').bind(account).first<AgentRow>()
 
-/** The agents the cron trades for: running, and set to run on their own. An Ask first agent is traded by its open page. */
+const HAS_GUARD = 'EXISTS (SELECT 1 FROM guards g WHERE g.account = agents.account)'
+
+/**
+ * The agents the cron runs: running, and either set to run on their own or in Ask first with a position to close. An open
+ * page opens the positions of an Ask first agent.
+ */
 export const runningAgents = (db: D1Database) =>
-  db.prepare("SELECT * FROM agents WHERE status = 'running' AND mode = 'server'").all<AgentRow>().then((r) => r.results)
+  db.prepare(`SELECT * FROM agents WHERE status = 'running' AND (mode = 'server' OR ${HAS_GUARD})`).all<AgentRow>().then((r) => r.results)
+
+// Guards: the positions opened through Stockpit in Ask first, whose exits our server runs. See migrations/0009_guards.sql.
+
+export const getGuards = (db: D1Database, account: number) =>
+  db.prepare('SELECT market, side, by, at FROM guards WHERE account = ? ORDER BY at').bind(account).all<Guard>().then((r) => r.results)
+
+const insertGuard = (db: D1Database, account: number, g: Guard) =>
+  db
+    .prepare('INSERT INTO guards (account, market, side, by, at) VALUES (?1, ?2, ?3, ?4, ?5) ON CONFLICT (account, market) DO UPDATE SET side = ?3, by = ?4, at = ?5')
+    .bind(account, g.market, g.side, g.by, g.at)
+
+export const putGuard = (db: D1Database, account: number, g: Guard) => insertGuard(db, account, g).run()
+
+/** Drops guards whose position is gone. Matched on `at` too, so one approved again while the tick ran stays. */
+export async function dropGuards(db: D1Database, account: number, gone: Guard[]) {
+  if (!gone.length) return
+  await db.batch(gone.map((g) => db.prepare('DELETE FROM guards WHERE account = ? AND market = ? AND at = ?').bind(account, g.market, g.at)))
+}
+
+/** Puts these in place of every guard the account has. */
+export const replaceGuards = (db: D1Database, account: number, guards: Guard[]) =>
+  db.batch([db.prepare('DELETE FROM guards WHERE account = ?').bind(account), ...guards.map((g) => insertGuard(db, account, g))])
 
 export function putAgent(
   db: D1Database,
@@ -129,6 +157,7 @@ export async function lockIfChanged(db: D1Database, row: AgentRow, markets: numb
 export const removeAgent = (db: D1Database, account: number, pubkey: string, now: number) =>
   db.batch([
     db.prepare('INSERT OR IGNORE INTO removed_keys (account, pubkey, at) VALUES (?, ?, ?)').bind(account, pubkey, now),
+    db.prepare('DELETE FROM guards WHERE account = ?').bind(account),
     db.prepare('DELETE FROM agents WHERE account = ?').bind(account),
   ])
 
@@ -170,10 +199,13 @@ export const linkChat = (db: D1Database, account: number, chatId: string) =>
 
 export const agentByChat = (db: D1Database, chatId: string) => db.prepare('SELECT * FROM agents WHERE chat_id = ?').bind(chatId).first<AgentRow>()
 
-/** Every chat that follows an agent set to "Run on its own", running or stopped: the ones that depend on the courier. */
+/**
+ * Every chat whose agent depends on the courier: set to "Run on its own", running or stopped, or in Ask first with a
+ * position our server has to close.
+ */
 export const serverChats = (db: D1Database) =>
   db
-    .prepare("SELECT DISTINCT chat_id FROM agents WHERE mode = 'server' AND chat_id IS NOT NULL")
+    .prepare(`SELECT DISTINCT chat_id FROM agents WHERE chat_id IS NOT NULL AND (mode = 'server' OR ${HAS_GUARD})`)
     .all<{ chat_id: string }>()
     .then((r) => r.results.map((x) => x.chat_id))
 

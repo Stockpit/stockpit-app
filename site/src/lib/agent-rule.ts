@@ -189,30 +189,41 @@ export function ruleProblemAcross(r: CarryRule, specs: MarketSpec[], limits: Lim
   return null
 }
 
+/** Who chose a position: the rule, or the user with "Your own order". */
+export type OpenedBy = 'rule' | 'own'
+
+/**
+ * An open position: close it at the stop, the take profit or the rule's close level, or hold. The user's own order keeps
+ * only the stop and the take profit: they picked the side, and the funding level would close it the next minute whenever
+ * that side pays.
+ */
+export function exitProposal(rule: CarryRule, m: MarketSpec, position: PositionView, by: OpenedBy = 'rule'): Proposal {
+  if (!(m.mark > 0)) return { kind: 'hold', reason: `No ${m.symbol} price from Lighter yet.` }
+  const side: Side = position.base > 0 ? 'long' : 'short'
+  const close = (reason: string) => closeOrder(m, position.base, rule.leverage, reason)
+  const entryValue = Math.abs(position.base) * position.entry
+  const lossPct = entryValue > 0 ? (-position.unrealizedPnl / entryValue) * 100 : 0
+  const down = lossPct > 0 ? `down ${pct(lossPct)}` : 'not down'
+  // The stop needs no funding rate, so it is checked first (3 Dec 2026: with no rate the agent skipped the stop too).
+  if (lossPct >= rule.stopLossPct) return close(`Down ${pct(lossPct)} from entry. Your stop is ${pct(rule.stopLossPct)}.`)
+  // The profit target needs no funding rate either, so it sits beside the stop (owner, 12 Dec 2026: "profit stop").
+  const gainPct = -lossPct
+  const target = rule.takeProfitPct ?? 0
+  if (target > 0 && gainPct >= target) return close(`Up ${pct(gainPct)} from entry. Your take profit is ${pct(target)}.`)
+  const onlyStop = `only your stop${target > 0 ? ' and take profit are' : ' is'} checked.`
+  if (by === 'own') return { kind: 'hold', reason: `Holding your own ${side}, ${down} from entry. It is your order, so ${onlyStop}` }
+  if (m.fundingAprPct === null)
+    return { kind: 'hold', reason: `Holding the ${side}, ${down} from entry. No ${m.symbol} funding rate from Lighter right now, so ${onlyStop}` }
+  const carry = carryFor(side, m.fundingAprPct)
+  if (carry < rule.exitAprPct)
+    return close(`The ${side} now collects ${pct(carry)} a year, under your close level of ${pct(rule.exitAprPct)}.`)
+  return { kind: 'hold', reason: `Holding the ${side}. It collects ${pct(carry)} a year and is ${down} from entry.` }
+}
+
 /** One market: what the rule does there, given its position (or none). */
 export function propose(rule: CarryRule, limits: Limits, m: MarketSpec, position: PositionView | null, account: AccountView): Proposal {
+  if (position && position.base !== 0) return exitProposal(rule, m, position)
   if (!(m.mark > 0)) return { kind: 'hold', reason: `No ${m.symbol} price from Lighter yet.` }
-
-  if (position && position.base !== 0) {
-    const side: Side = position.base > 0 ? 'long' : 'short'
-    const close = (reason: string) => closeOrder(m, position.base, rule.leverage, reason)
-    const entryValue = Math.abs(position.base) * position.entry
-    const lossPct = entryValue > 0 ? (-position.unrealizedPnl / entryValue) * 100 : 0
-    const down = lossPct > 0 ? `down ${pct(lossPct)}` : 'not down'
-    // The stop needs no funding rate, so it is checked first (3 Dec 2026: with no rate the agent skipped the stop too).
-    if (lossPct >= rule.stopLossPct)
-      return close(`Down ${pct(lossPct)} from entry. Your stop is ${pct(rule.stopLossPct)}.`)
-    // The profit target needs no funding rate either, so it sits beside the stop (owner, 12 Dec 2026: "profit stop").
-    const gainPct = -lossPct
-    const target = rule.takeProfitPct ?? 0
-    if (target > 0 && gainPct >= target) return close(`Up ${pct(gainPct)} from entry. Your take profit is ${pct(target)}.`)
-    if (m.fundingAprPct === null)
-      return { kind: 'hold', reason: `Holding the ${side}, ${down} from entry. No ${m.symbol} funding rate from Lighter right now, so only your stop${target > 0 ? ' and take profit are' : ' is'} checked.` }
-    const carry = carryFor(side, m.fundingAprPct)
-    if (carry < rule.exitAprPct)
-      return close(`The ${side} now collects ${pct(carry)} a year, under your close level of ${pct(rule.exitAprPct)}.`)
-    return { kind: 'hold', reason: `Holding the ${side}. It collects ${pct(carry)} a year and is ${down} from entry.` }
-  }
 
   if (m.fundingAprPct === null) return { kind: 'hold', reason: `No ${m.symbol} funding rate from Lighter yet.` }
   const apr = m.fundingAprPct

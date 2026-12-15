@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { guardPosition } from '@/data/agent-server'
 import type { SavedAgentKey } from '@/lib/agent-key-store'
 import type { MarketSpec, OrderPlan, Proposal, Side } from '@/lib/agent-rule'
 import { readOwnOrder, sendOwnOrder, type OwnOrder, type Receipt } from '@/lib/agent-run'
@@ -43,6 +44,8 @@ export function AgentOwnOrder({ agentKey, address, markets, start, busy, run, on
   const send = () =>
     run(async (say) => {
       if (!plan) return
+      say('Asking our server to take over the stop…')
+      await guardPosition(agentKey, { market: plan.market, side: plan.side, by: 'own' })
       const r = await sendOwnOrder(agentKey, loadLimits(address), own, plan, browserAgentRuntime(address), say)
       setChecked(null)
       const ok = r.sent.every((s) => s.code === 200)
@@ -104,7 +107,7 @@ export function AgentOwnOrder({ agentKey, address, markets, start, busy, run, on
           Add USDG (at least {usd(current.proposal.needsUsd)})
         </button>
       ) : null}
-      <p className="setup-small">Same hard limits as the agent: your largest position, today's loss limit, Lighter's minimum, and one position at a time.</p>
+      <p className="setup-small">Same hard limits as the agent: your largest position, today's loss limit, Lighter's minimum, and one position at a time. Once it fills, our server closes it at your stop or take profit, not at the funding close level.</p>
     </div>
   )
 }
