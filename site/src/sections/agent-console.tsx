@@ -16,10 +16,9 @@ import {
   type CarryRule,
   type Limits,
   type NotNow,
-  type OrderPlan,
   type Side,
 } from '@/lib/agent-rule'
-import { describePositions, readAndPropose, readCloseNow, sendApproved, sendCloseNow, stopAll, type Guard, type Reading, type Receipt } from '@/lib/agent-run'
+import { describePositions, readAndPropose, sendApproved, stopAll, type Guard, type Reading, type Receipt } from '@/lib/agent-run'
 import { limitsText, loadLimits, loadNotNow, saveNotNow } from '@/lib/agent-store'
 import { browserAgentRuntime } from '@/lib/browser-agent-runtime'
 import { exitWatch, serverCloses } from '@/lib/exit-watch'
@@ -223,8 +222,8 @@ function AgentIdle({ address, account, accountError, ready, onAddFunds, markets,
   )
 }
 
-/** Which side panel is open: the order ticket (the agent's proposal or a Close now), the rule editor, or the mode. */
-type Open = { kind: 'ticket' } | { kind: 'close'; plan: OrderPlan; readAt: Date } | { kind: 'rule' } | { kind: 'mode' } | { kind: 'withdraw' } | null
+/** Which side panel is open: the agent's order ticket, the rule editor, the mode, or how to withdraw. */
+type Open = { kind: 'ticket' } | { kind: 'rule' } | { kind: 'mode' } | { kind: 'withdraw' } | null
 
 function AgentLive({
   address,
@@ -436,7 +435,7 @@ function AgentLive({
     ? 'Stopped in every browser. Nothing is sent until you start it again.'
     : agent?.stopping
       ? `Stopped, but your ${facts.side} on ${facts.symbol} is not closed yet. Our server tries again every minute.`
-      : `Stopped, but your ${facts.side} on ${facts.symbol} is still open, with no stop loss. Press Close position.`
+      : `Stopped, but your ${facts.side} on ${facts.symbol} is still open. Start again, or close it on Lighter.`
   // Only this page proposes the close of a position our server does not watch, so the browser asks before closing it.
   const pageNeeded = exits?.closes === 'page'
   useEffect(() => {
@@ -457,11 +456,6 @@ function AgentLive({
     close()
   }
 
-  const sent = (r: Receipt, say: (s: string) => void) => {
-    record(r)
-    say(outcomeText(r))
-  }
-
   const approve = () =>
     act.run(async (say) => {
       if (!order) return
@@ -470,23 +464,9 @@ function AgentLive({
         say('Asking our server to take over the stop…')
         setServer(await guardPosition(agentKey, { market: order.market, side: order.side, by: 'rule' }))
       }
-      sent(await sendApproved(agentKey, rule, limits, order, browserAgentRuntime(address), notNow, say), say)
-      await read()
-    })
-
-  const askCloseNow = (market: number) =>
-    act.run(async (say) => {
-      say('Reading the position from Lighter…')
-      const r = await readCloseNow(agentKey, market)
-      say('')
-      if ('side' in r.proposal) setOpen({ kind: 'close', plan: r.proposal, readAt: r.readAt })
-      else say(r.proposal.reason)
-    })
-
-  const confirmCloseNow = (plan: OrderPlan) =>
-    act.run(async (say) => {
-      close()
-      sent(await sendCloseNow(agentKey, plan.market, plan, browserAgentRuntime(address), say), say)
+      const receipt = await sendApproved(agentKey, rule, limits, order, browserAgentRuntime(address), notNow, say)
+      record(receipt)
+      say(outcomeText(receipt))
       await read()
     })
 
@@ -631,17 +611,9 @@ function AgentLive({
                     : 'Reading Lighter…'
 
   const barActions = stopped ? (
-    <>
-      {facts && !agent?.stopping && (
-        // The same request as Stop: our server closes everything and keeps trying until nothing is open.
-        <button type="button" className={`setup-btn ${armStop ? 'agent-stop is-armed' : 'is-main'}`} disabled={act.busy} onClick={stop} onBlur={() => setArmStop(false)}>
-          {armStop ? 'Press again: close it' : 'Close position'}
-        </button>
-      )}
-      <button type="button" className="setup-btn" disabled={act.busy} onClick={() => void resume()}>
-        Start again
-      </button>
-    </>
+    <button type="button" className="setup-btn" disabled={act.busy} onClick={() => void resume()}>
+      Start again
+    </button>
   ) : (
     <>
       {order && (
@@ -727,9 +699,7 @@ function AgentLive({
 
       <div className="dash-grid">
         <div className="dash-left">
-          {facts && reading && (
-            <AgentPositionCard facts={facts} exits={exits} readAt={reading.readAt} busy={act.busy} onClose={onServer || stopped ? undefined : () => void askCloseNow(facts.market)} />
-          )}
+          {facts && reading && <AgentPositionCard facts={facts} exits={exits} readAt={reading.readAt} />}
           <Panel title="Agent">
             <AgentHeadline>{headline}</AgentHeadline>
             <AgentCycle
@@ -777,7 +747,6 @@ function AgentLive({
         {order ? (
           <AgentOrderTicket
             plan={order}
-            source="agent"
             rule={rule}
             reading={reading}
             readAt={reading?.readAt ?? null}
@@ -807,20 +776,6 @@ function AgentLive({
           />
         ) : (
           <p className="console-empty">The agent no longer proposes an order. {proposal?.reason}</p>
-        )}
-      </SidePanel>
-
-      <SidePanel open={open?.kind === 'close'} title="Close now" onClose={close}>
-        {open?.kind === 'close' && (
-          <AgentOrderTicket
-            plan={open.plan}
-            source="close-now"
-            rule={rule}
-            reading={reading}
-            readAt={open.readAt}
-            busy={act.busy}
-            onApprove={() => void confirmCloseNow(open.plan)}
-          />
         )}
       </SidePanel>
 

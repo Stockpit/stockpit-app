@@ -35,7 +35,7 @@ export function AgentWithdraw({ free, total, readAt }: Props) {
         </div>
       </dl>
       <ol className="withdraw-steps">
-        <li>To free the money held in a position, close it first: Close now on the position card, or Stop to close everything.</li>
+        <li>To free the money held in a position, press Stop first. It closes everything.</li>
         <li>Open your Lighter portfolio on Robinhood Chain and connect the same wallet.</li>
         <li>Press Withdraw at the top right. Your wallet signs it. The agent key plays no part.</li>
       </ol>

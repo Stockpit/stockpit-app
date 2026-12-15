@@ -15,7 +15,7 @@ const held = { market: 15, side: 'short' as const }
 const agent = (over: object = {}) => ({ status: 'running' as const, mode: 'ask' as const, rule, guards: [guard('rule')], ...over })
 
 test('the sentence names who closes it and at what', () => {
-  assert.deepEqual(exitWatch(agent(), held), { closes: 'server', text: 'Our server closes it at your stop, take profit or close level, also with every page closed.' })
+  assert.deepEqual(exitWatch(agent(), held), { closes: 'server', text: 'Our server closes it at your stop, take profit or close level, also with every page closed. To close it sooner, press Stop.' })
   assert.match(exitWatch(agent({ rule: { ...rule, takeProfitPct: 0 } }), held).text, /at your stop or close level,/)
   assert.match(exitWatch(agent({ guards: [guard('own')] }), held).text, /^Your own order\. Our server closes it at your stop or take profit,/)
   assert.equal(exitWatch(agent({ mode: 'server', guards: [] }), held).closes, 'server')

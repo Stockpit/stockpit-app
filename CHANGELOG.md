@@ -7,8 +7,8 @@ Versions follow [Semantic Versioning](https://semver.org); every version is also
 
 ### Agent and trading
 
-- A stopped agent with a position still open has one button, Close position. Our server closes it and keeps trying until it
-  is closed ([#59](https://github.com/Stockpit/stockpit-app/pull/59)).
+- Positions close by themselves in both modes: at your stop, take profit or close level, or all at once when you press
+  Stop. Close now and Close position are gone, because Stop does the same from our server ([#60](https://github.com/Stockpit/stockpit-app/pull/60)).
 - Results count the open position: closed trades, funding, fees, what is open now, and the total. The position card shows
   profit or loss on your margin and funding since it opened
   ([#59](https://github.com/Stockpit/stockpit-app/pull/59)).
@@ -23,7 +23,7 @@ Versions follow [Semantic Versioning](https://semver.org); every version is also
   profit are also shown in dollars, in the ticket and while you edit the rule
   ([#58](https://github.com/Stockpit/stockpit-app/pull/58)).
 - The position card shows your take profit and how far along it is, and a stopped agent's open position stays in sight
-  with Close now ([#58](https://github.com/Stockpit/stockpit-app/pull/58)).
+  ([#58](https://github.com/Stockpit/stockpit-app/pull/58)).
 - **Run on its own** is now called **Autopilot**. It works the same and is still free for every wallet
   ([#57](https://github.com/Stockpit/stockpit-app/pull/57)).
 - Ask first: your stop loss, take profit and close level now run on our server every minute, also with every page closed.

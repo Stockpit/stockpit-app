@@ -62,7 +62,7 @@ function PublicPosition({ agent }: { agent: Pick<PublicAgent, 'account' | 'marke
   if (!held || !pos) return <p className="setup-small">No open position in the agent's markets on Lighter at {clock(read.readAt)}.</p>
   const facts = positionFacts(pos, held, agent.rule)
   // The public view does not say which positions our server watches in Ask first, so only a stopped agent is named here.
-  return <AgentPositionCard facts={facts} exits={agent.status === 'stopped' ? exitWatch(agent, facts) : null} readAt={read.readAt} busy />
+  return <AgentPositionCard facts={facts} exits={agent.status === 'stopped' ? exitWatch(agent, facts) : null} readAt={read.readAt} />
 }
 
 export function AgentSignIn({ address, account, setup, onKey, onShown }: Props) {
