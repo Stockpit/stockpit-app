@@ -45,7 +45,7 @@ export function RuleBacktestPanel({ rule, limits, specs }: { rule: CarryRule; li
       {run && r && (
         <div className="rule-backtest-run" aria-live="polite">
           <p className="setup-small">
-            {simulationText(run.symbol, r)}
+            {simulationText(run.symbol, r, run.rule)}
             {stale && ' The rule changed since this run: run it again to see the new one.'}
           </p>
           {run.skip && <p className="setup-small">{run.skip}</p>}

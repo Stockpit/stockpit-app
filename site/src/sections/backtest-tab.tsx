@@ -38,7 +38,7 @@ export function BacktestTab({ rule, limits, spec }: BacktestInput & { spec: Mark
 
   const none = zeroTradeReason(r, run.rule, run.symbol, Boolean(run.skip))
   const cells: [string, string, string | undefined, string][] = [
-    [`${run.symbol}, 30 days`, signedUsd(r.net), tone(r.net), 'simulated'],
+    [`${run.symbol}, 30 days`, signedUsd(r.net), tone(r.net), `simulated, $${run.rule.sizeUsd} at ${run.rule.leverage}x`],
     ['Funding', signedUsd(r.fundingPnl), tone(r.fundingPnl), 'collected or paid'],
     ['Price moves', signedUsd(r.pricePnl), tone(r.pricePnl), 'up or down'],
     ['Lowest point', signedUsd(r.worst), tone(r.worst), 'on the way'],
@@ -66,7 +66,7 @@ export function BacktestTab({ rule, limits, spec }: BacktestInput & { spec: Mark
         )}
         {run.skip && <p>{run.skip}</p>}
         {none && <p>{none}</p>}
-        <p>{simulationText(run.symbol, r)}</p>
+        <p>{simulationText(run.symbol, r, run.rule)}</p>
       </div>
     </>
   )

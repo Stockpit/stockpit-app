@@ -1,6 +1,7 @@
 import { carryFor, propose, type CarryRule, type Limits, type MarketSpec, type Side } from '@/lib/agent-rule'
 import type { Candle } from '@/data/lighter-markets'
 import type { FundingHour } from '@/data/lighter-fundings'
+import { usd } from '@/lib/format-number'
 import { dayDate, dayTime } from '@/lib/us-time'
 
 // "What would this rule have done over the last 30 days?" (owner, 8 Dec 2026). A simulation on Lighter's real hourly
@@ -126,9 +127,11 @@ export function backtest(rule: CarryRule, limits: Limits, spec: MarketSpec, cand
 
 const pct = (n: number) => `${n.toFixed(1)}%`
 
-/** What a run is and is not, said with every result. */
-export const simulationText = (symbol: string, r: Pick<BacktestResult, 'from' | 'to'>) =>
-  `Simulation on Lighter's real hourly funding and prices for ${symbol}, ${dayDate(r.from)} to ${dayDate(r.to)}. Fills at the hour's close, no slippage, no fees, checked once an hour. Not a record of real trades and not a promise.`
+/** What a run is, the money in it, and what it leaves out, said with every result. */
+export const simulationText = (symbol: string, r: Pick<BacktestResult, 'from' | 'to'>, { sizeUsd, leverage }: Pick<CarryRule, 'sizeUsd' | 'leverage'>) =>
+  `Simulation on Lighter's real hourly funding and prices for ${symbol}, ${dayDate(r.from)} to ${dayDate(r.to)}. ` +
+  `Every position is ${usd(sizeUsd)} at ${leverage}x, about ${usd(sizeUsd / leverage)} of margin, one at a time. Gains are not added to the next one. ` +
+  `Fills at the hour's close, checked once an hour, with no slippage, no fees and no liquidation. Not a record of real trades and not a promise.`
 
 /**
  * Why a run found no trades, in plain words, from the same hours the run read (owner, 10 Dec 2026: a rule opening at
