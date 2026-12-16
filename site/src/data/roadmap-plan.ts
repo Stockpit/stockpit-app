@@ -41,6 +41,7 @@ export type Shipped = { pull: number; mergedAt: string; text: string }
 
 /** Newest first. `mergedAt` is GitHub's own time for the pull request. Add a line when something a visitor can see ships. */
 export const shippedWork: Shipped[] = [
+  { pull: 65, mergedAt: '2026-12-16T13:26:42Z', text: 'Hyperliquid funding beside Lighter, on the site and over MCP' },
   { pull: 61, mergedAt: '2026-12-15T15:11:51Z', text: 'The app as one trading terminal, with a Backtest tab' },
   { pull: 58, mergedAt: '2026-12-15T11:15:50Z', text: 'Liquidation price shown before you approve' },
   { pull: 56, mergedAt: '2026-12-15T11:15:24Z', text: 'Stop loss runs on our server with the page closed' },
