@@ -42,8 +42,22 @@ export type RawHyperliquidFunding = { fundingRate: string; time: number }
 export const toHyperliquidHours = (raw: RawHyperliquidFunding[]): FundingHour[] =>
   raw.map((h) => ({ t: Math.floor(h.time / HOUR_MS) * 3600, pct: hourlyPct(h.fundingRate) })).sort((a, b) => a.t - b.t)
 
+/**
+ * Hyperliquid counts reads per IP address, and our server shares its addresses with other Cloudflare sites. After the
+ * 16 Dec 2026 deploy about 1 call in 35 came back "too many requests" (429) while the next one was fine, so a refused
+ * read is tried again after each of these waits.
+ */
+const RETRY_AFTER_MS = [400, 1200]
+
 async function info<T>(body: Record<string, unknown>, signal?: AbortSignal): Promise<T> {
-  const r = await fetch(HYPERLIQUID_INFO, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body), signal })
+  const ask = () =>
+    fetch(HYPERLIQUID_INFO, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body), signal })
+  let r = await ask()
+  for (const wait of RETRY_AFTER_MS) {
+    if (r.status !== 429) break
+    await new Promise((done) => setTimeout(done, wait))
+    r = await ask()
+  }
   if (!r.ok) throw new Error(`Hyperliquid ${body.type}: HTTP ${r.status}`)
   return (await r.json()) as T
 }

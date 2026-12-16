@@ -2,7 +2,14 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
-import { compareBody, historyWindows, hyperliquidCoin, toHyperliquidHours, toHyperliquidMarkets } from '../src/data/hyperliquid-funding.ts'
+import {
+  compareBody,
+  historyWindows,
+  hyperliquidCoin,
+  readHyperliquidMarkets,
+  toHyperliquidHours,
+  toHyperliquidMarkets,
+} from '../src/data/hyperliquid-funding.ts'
 import { toStockMarkets } from '../src/data/lighter-markets.ts'
 
 const fx = JSON.parse(readFileSync(new URL('./fixtures/lighter-hyperliquid-2026-12-16.json', import.meta.url), 'utf8'))
@@ -53,4 +60,22 @@ test('a 30 day window is read in pieces of 500 hours with no gap and no overlap'
   assert.deepEqual(historyWindows(now, 500).length, 1)
   const [a, b] = historyWindows(now, 720)
   assert.deepEqual([a, b], [[280 * hour, 780 * hour - 1], [780 * hour, now - 1]])
+})
+
+test('a refused read is tried again, at most twice, and only when refused for too many requests', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  const answer = async (statuses: number[]) => {
+    const fetched = t.mock.method(globalThis, 'fetch', async () => new Response(JSON.stringify(fx.hyperliquid), { status: statuses.shift() }))
+    const read = readHyperliquidMarkets().then((m) => `${m.size} markets`, (e: Error) => e.message)
+    for (let i = 0; i < 3; i++) {
+      await new Promise((done) => setImmediate(done))
+      t.mock.timers.tick(1200)
+    }
+    const result = [await read, fetched.mock.callCount()]
+    fetched.mock.restore()
+    return result
+  }
+  assert.deepEqual(await answer([429, 200]), [`${hyperliquid.size} markets`, 2])
+  assert.deepEqual(await answer([429, 429, 429]), ['Hyperliquid metaAndAssetCtxs: HTTP 429', 3])
+  assert.deepEqual(await answer([500]), ['Hyperliquid metaAndAssetCtxs: HTTP 500', 1])
 })
