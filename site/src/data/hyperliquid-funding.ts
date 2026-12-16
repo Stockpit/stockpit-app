@@ -42,14 +42,14 @@ export type RawHyperliquidFunding = { fundingRate: string; time: number }
 export const toHyperliquidHours = (raw: RawHyperliquidFunding[]): FundingHour[] =>
   raw.map((h) => ({ t: Math.floor(h.time / HOUR_MS) * 3600, pct: hourlyPct(h.fundingRate) })).sort((a, b) => a.t - b.t)
 
-async function info<T>(body: Record<string, unknown>): Promise<T> {
-  const r = await fetch(HYPERLIQUID_INFO, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })
+async function info<T>(body: Record<string, unknown>, signal?: AbortSignal): Promise<T> {
+  const r = await fetch(HYPERLIQUID_INFO, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body), signal })
   if (!r.ok) throw new Error(`Hyperliquid ${body.type}: HTTP ${r.status}`)
   return (await r.json()) as T
 }
 
-export const readHyperliquidMarkets = async () =>
-  toHyperliquidMarkets(await info<RawHyperliquidMarkets>({ type: 'metaAndAssetCtxs', dex: DEX }))
+export const readHyperliquidMarkets = async (signal?: AbortSignal) =>
+  toHyperliquidMarkets(await info<RawHyperliquidMarkets>({ type: 'metaAndAssetCtxs', dex: DEX }, signal))
 
 /** Hyperliquid gives at most 500 hours per read, oldest first, so a longer window is read in pieces. */
 const HOURS_PER_READ = 500

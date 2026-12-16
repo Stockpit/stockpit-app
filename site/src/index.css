@@ -468,6 +468,11 @@ html:has(dialog[open]) .cursor { display: none; }
 .mk-table thead button, .mk-table tbody th button { min-height: 44px; font: inherit; color: inherit; letter-spacing: inherit; text-transform: inherit; }
 .mk-table thead th[aria-sort='ascending'], .mk-table thead th[aria-sort='descending'] { color: var(--color-ink); }
 .mk-table tbody th button { display: inline-flex; align-items: center; gap: 10px; font-family: var(--font-mono); font-weight: 600; letter-spacing: 0.04em; }
+/* The market's name stays in view when the table is wider than the screen. */
+.mk-table th:first-child { position: sticky; left: 0; background: var(--color-paper); }
+.mk-table thead th:first-child { z-index: 2; }
+.mk-table tbody tr:hover th, .mk-table tbody tr.is-on th { background: var(--color-accent-soft); }
+.mk-venue { display: inline-block; width: 14px; height: 14px; margin-right: 6px; vertical-align: -3px; }
 .mk-table tbody tr:hover { background: var(--color-accent-soft); }
 .mk-table tbody tr.is-on { background: var(--color-accent-soft); }
 .mk-dot { width: 6px; height: 6px; background: var(--color-line); }

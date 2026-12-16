@@ -6,10 +6,11 @@ import { FundingBars } from '@/components/funding-bars'
 import { SectionLabel } from '@/components/section-label'
 import { SplitTextReveal } from '@/components/split-text-reveal'
 import { summarizeFunding } from '@/data/lighter-fundings'
-import type { StockMarket } from '@/data/lighter-markets'
 import { useCandles } from '@/data/use-candles'
 import { useFundingHistory } from '@/data/use-funding-history'
+import { useHyperliquidMarkets } from '@/data/use-hyperliquid-markets'
 import { useStockMarkets } from '@/data/use-stock-markets'
+import { sortBoard, toBoardRows, type SortKey } from '@/lib/board-rows'
 import { signedPct, usd, usdCompact } from '@/lib/format-number'
 import { clock } from '@/lib/us-time'
 import { SiteFooter } from '@/sections/site-footer'
@@ -17,32 +18,27 @@ import { SiteHeader } from '@/sections/site-header'
 
 const HOURS = 168 // 7 days
 
-type SortKey = 'symbol' | 'price' | 'changePct' | 'volumeUsd' | 'openInterestUsd' | 'fundingAprPct'
-const COLUMNS: { key: SortKey; label: string; num: boolean }[] = [
+const COLUMNS: { key: SortKey; label: string; num: boolean; logo?: string }[] = [
   { key: 'symbol', label: 'Market', num: false },
   { key: 'price', label: 'Price', num: true },
   { key: 'changePct', label: '24h', num: true },
   { key: 'volumeUsd', label: 'Volume 24h', num: true },
   { key: 'openInterestUsd', label: 'Open interest', num: true },
-  { key: 'fundingAprPct', label: 'Funding / yr', num: true },
+  { key: 'fundingAprPct', label: 'Lighter funding / yr', num: true, logo: '/logos/lighter.svg' },
+  { key: 'hyperliquidAprPct', label: 'Hyperliquid funding / yr', num: true, logo: '/logos/hyperliquid.svg' },
 ]
 
 const pickFromUrl = () => new URLSearchParams(window.location.search).get('m')?.toUpperCase() ?? 'NVDA'
 
-function sortMarkets(markets: StockMarket[], key: SortKey, down: boolean) {
-  const v = (m: StockMarket) => (key === 'symbol' ? m.symbol : (m[key] ?? -Infinity))
-  return [...markets].sort((a, b) => {
-    const x = v(a)
-    const y = v(b)
-    const c = typeof x === 'string' ? x.localeCompare(String(y)) : x - (y as number)
-    return down ? -c : c
-  })
-}
+/** A yearly rate, or why there is none: the venue does not list the stock, or it has not answered. */
+const fundingText = (pct: number | null, missing = 'no data yet') => (pct === null ? missing : signedPct(pct))
 
 // /markets: every stock perp on Lighter Robinhood in one sortable table, and for the picked market its last 7 days of
-// hourly candles and of what funding actually charged each hour. All numbers are live reads; nothing is stored.
+// hourly candles and of what funding actually charged each hour. The table also has the same stock's funding on
+// Hyperliquid. All numbers are live reads; nothing is stored.
 export function MarketsPage() {
   const board = useStockMarkets()
+  const hyperliquid = useHyperliquidMarkets()
   const [symbol, setSymbol] = useState(pickFromUrl)
   const [sort, setSort] = useState<{ key: SortKey; down: boolean }>({ key: 'volumeUsd', down: true })
   const detailRef = useRef<HTMLDivElement>(null)
@@ -51,7 +47,11 @@ export function MarketsPage() {
   const candles = useCandles(picked?.id ?? 15, HOURS)
   const funding = useFundingHistory(picked?.id ?? 15, HOURS)
   const summary = summarizeFunding(funding.hours)
-  const rows = useMemo(() => sortMarkets(board.markets, sort.key, sort.down), [board.markets, sort])
+  const rows = useMemo(
+    () => sortBoard(toBoardRows(board.markets, hyperliquid), sort.key, sort.down),
+    [board.markets, hyperliquid, sort],
+  )
+  const hyperliquidRead = hyperliquid.size > 0
 
   useEffect(() => {
     if (picked) window.history.replaceState(null, '', `/markets?m=${picked.symbol}`)
@@ -131,6 +131,7 @@ export function MarketsPage() {
                 {COLUMNS.map((c) => (
                   <th key={c.key} scope="col" className={c.num ? 'is-num' : ''} aria-sort={sort.key === c.key ? (sort.down ? 'descending' : 'ascending') : 'none'}>
                     <button type="button" onClick={() => sortBy(c.key)}>
+                      {c.logo && <img src={c.logo} alt="" width={14} height={14} className="mk-venue" />}
                       {c.label}
                       <span aria-hidden="true">{sort.key === c.key ? (sort.down ? ' ↓' : ' ↑') : ''}</span>
                     </button>
@@ -155,7 +156,10 @@ export function MarketsPage() {
                     <td className={`is-num ${m.changePct >= 0 ? 'text-accent-deep' : 'text-muted'}`}>{signedPct(m.changePct)}</td>
                     <td className="is-num">{usdCompact(m.volumeUsd)}</td>
                     <td className="is-num">{usdCompact(m.openInterestUsd)}</td>
-                    <td className="is-num">{m.fundingAprPct == null ? 'no data yet' : signedPct(m.fundingAprPct)}</td>
+                    <td className="is-num">{fundingText(m.fundingAprPct)}</td>
+                    <td className={`is-num ${m.hyperliquidAprPct === null ? 'text-muted' : ''}`}>
+                      {fundingText(m.hyperliquidAprPct, hyperliquidRead ? 'not listed' : 'no data yet')}
+                    </td>
                   </tr>
                 )
               })}
@@ -171,7 +175,8 @@ export function MarketsPage() {
         </div>
         <p className="mt-4 max-w-2xl text-xs leading-relaxed text-muted">
           {board.readAt ? `Read from api.rh.lighter.xyz at ${clock(board.readAt)}, refreshed every 30 seconds. ` : ''}
-          Funding / yr: Lighter's current rate over a year. Positive means longs pay shorts. Data, not investment advice.
+          Funding / yr: each venue's current hourly rate over a year. Positive means longs pay shorts. Hyperliquid is read from
+          its xyz stock markets; "not listed" means the stock has no market there. Data, not investment advice.
         </p>
       </main>
       <SiteFooter home={false} />
