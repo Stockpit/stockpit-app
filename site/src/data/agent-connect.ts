@@ -84,6 +84,7 @@ export const WORKS_WITH = AGENTS.map(([name, file]) => ({ name, logo: `/logos/${
 
 export const TOOLS: [string, string][] = [
   ['list_stock_markets', 'Every stock perp: price, 24h change, volume, open interest, yearly funding.'],
-  ['get_funding_history', 'The funding one market charged each hour, with the yearly average, low and high.'],
+  ['get_funding_history', 'The funding one market charged each hour on Lighter or Hyperliquid, with the yearly average, low and high.'],
+  ['compare_funding', 'Funding on Lighter and Hyperliquid side by side, for every stock on both.'],
   ['get_account', 'One Lighter account: equity, free margin, positions and how far each is from liquidation.'],
 ]

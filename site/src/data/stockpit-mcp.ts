@@ -2,7 +2,7 @@ import { FUNDING_HOURS_DEFAULT, FUNDING_HOURS_MAX, parseAccountIndex, parseHours
 import type { ApiResult } from '@/data/public-api-read'
 
 // Stockpit's MCP server (Model Context Protocol, how AI apps call outside tools), served at /mcp by functions/mcp.ts.
-// Read only: the same three Lighter reads as /api/v1. There is no tool that signs, trades, deposits or withdraws, so an
+// Read only: the same three Lighter reads as /api/v1, plus funding on Hyperliquid. There is no tool that signs, trades, deposits or withdraws, so an
 // AI app connected here can look but never move money.
 //
 // Transport: Streamable HTTP, one JSON-RPC message per POST, answered with one JSON reply (no event stream, no
@@ -14,19 +14,23 @@ import type { ApiResult } from '@/data/public-api-read'
 export const SUPPORTED_VERSIONS = ['2026-07-28', '2025-11-25', '2025-06-18', '2025-03-26'] as const
 const LATEST_WITH_INITIALIZE = '2025-11-25'
 
-export const SERVER_INFO = { name: 'stockpit', title: 'Stockpit', version: '0.1.0' }
+export const SERVER_INFO = { name: 'stockpit', title: 'Stockpit', version: '0.2.0' }
 
 const INSTRUCTIONS =
-  'Read-only data from Lighter Robinhood (stock perps, USDG margin), read live on each call. Funding is in percent: ' +
-  'positive means longs pay shorts. Values Lighter did not give are null. These tools cannot trade or move money.'
+  'Read-only data from Lighter Robinhood (stock perps, USDG margin), read live on each call, with funding on Hyperliquid ' +
+  'for the stocks listed on both. Funding is in percent: positive means longs pay shorts. Values a venue did not give are null. These tools cannot trade or move money.'
 
 export type McpReads = {
   markets: () => Promise<ApiResult>
   funding: (symbol: string, hours: number) => Promise<ApiResult>
+  hyperliquidFunding: (symbol: string, hours: number) => Promise<ApiResult>
+  compare: () => Promise<ApiResult>
   account: (index: number) => Promise<ApiResult>
 }
 
 const READ_ONLY = { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: true }
+
+const VENUES = ['lighter', 'hyperliquid'] as const
 
 export const TOOLS = [
   {
@@ -42,17 +46,27 @@ export const TOOLS = [
     name: 'get_funding_history',
     title: 'Funding history for one stock perp',
     description:
-      'The funding Lighter charged each hour for one stock perp, oldest first, as percent per hour (positive: longs paid ' +
-      'shorts), with the yearly average, low, high and how many hours longs paid.',
+      'The funding Lighter or Hyperliquid charged each hour for one stock perp, oldest first, as percent per hour ' +
+      '(positive: longs paid shorts), with the yearly average, low, high and how many hours longs paid.',
     inputSchema: {
       type: 'object',
       properties: {
         symbol: { type: 'string', description: 'Ticker, for example NVDA or SPY.' },
         hours: { type: 'integer', minimum: 1, maximum: FUNDING_HOURS_MAX, default: FUNDING_HOURS_DEFAULT, description: 'How many past hours.' },
+        venue: { type: 'string', enum: VENUES, default: 'lighter', description: 'Whose funding to read. Not every stock is on Hyperliquid.' },
       },
       required: ['symbol'],
       additionalProperties: false,
     },
+    annotations: READ_ONLY,
+  },
+  {
+    name: 'compare_funding',
+    title: 'Compare funding on Lighter and Hyperliquid',
+    description:
+      'Current yearly funding and price side by side for every stock perp on both Lighter Robinhood and Hyperliquid (its ' +
+      'xyz stock markets), with the difference (Hyperliquid minus Lighter), and the list of stocks only Lighter has.',
+    inputSchema: { type: 'object', properties: {}, additionalProperties: false },
     annotations: READ_ONLY,
   },
   {
@@ -100,8 +114,12 @@ async function callTool(name: string, args: Record<string, unknown>, reads: McpR
     if (!symbol) return badArgs('symbol must be a ticker like NVDA')
     const hours = args.hours === undefined ? FUNDING_HOURS_DEFAULT : parseHours(typeof args.hours === 'number' ? String(args.hours) : 'x')
     if (hours === null) return badArgs(`hours must be a whole number from 1 to ${FUNDING_HOURS_MAX}`)
-    return toolResult(await reads.funding(symbol, hours))
+    const venue = args.venue ?? 'lighter'
+    if (venue === 'lighter') return toolResult(await reads.funding(symbol, hours))
+    if (venue === 'hyperliquid') return toolResult(await reads.hyperliquidFunding(symbol, hours))
+    return badArgs(`venue must be one of ${VENUES.join(', ')}`)
   }
+  if (name === 'compare_funding') return toolResult(await reads.compare())
   if (name === 'get_account') {
     const index = parseAccountIndex(typeof args.account_index === 'number' ? String(args.account_index) : undefined)
     if (index === null) return badArgs('account_index must be a whole number')

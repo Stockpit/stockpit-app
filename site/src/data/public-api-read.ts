@@ -1,7 +1,15 @@
 import { readFundingHistory, summarizeFunding } from '@/data/lighter-fundings'
+import {
+  compareBody,
+  hyperliquidCoin,
+  HYPERLIQUID_SOURCE,
+  readHyperliquidHistory,
+  readHyperliquidMarkets,
+} from '@/data/hyperliquid-funding'
 import { LIGHTER_API, readStockMarkets, type RawMarket } from '@/data/lighter-markets'
 import { toTradingAccount, type RawTradingAccount } from '@/data/lighter-trading'
 import {
+  API_SOURCE,
   accountBody,
   accountReplyKind,
   findMarket,
@@ -14,8 +22,8 @@ import {
   type RawAccountTrade,
 } from '@/data/public-api'
 
-// The three public reads, shared by the REST API (functions/api/v1) and the MCP server (functions/mcp.ts), so both
-// answer with the same numbers. Each returns the reply body or a failure with the HTTP status it maps to.
+// The public reads, shared by the REST API (functions/api/v1) and the MCP server (functions/mcp.ts), so both answer
+// with the same numbers. The two Hyperliquid reads are used by the MCP server only. Each returns the reply body or a failure with the HTTP status it maps to.
 
 export type ApiResult = { ok: true; body: unknown } | { ok: false; status: 400 | 404 | 502; error: string }
 
@@ -42,6 +50,36 @@ export async function readFundingResult(symbol: string, hours: number): Promise<
   } catch (e) {
     return lighterDown(e)
   }
+}
+
+const hyperliquidDown = (e: unknown) => fail(502, `Hyperliquid did not answer: ${(e as Error).message}`)
+
+/** The same body as readFundingResult, for what Hyperliquid charged. Only stocks that are on both venues. */
+export async function readHyperliquidFundingResult(symbol: string, hours: number): Promise<ApiResult> {
+  let markets
+  try {
+    markets = (await readStockMarkets()).markets
+  } catch (e) {
+    return lighterDown(e)
+  }
+  const market = findMarket(markets, symbol)
+  if (!market) return fail(404, `no stock perp ${symbol} on Lighter Robinhood`)
+  const coin = hyperliquidCoin(symbol)
+  try {
+    if (!(await readHyperliquidMarkets()).has(coin)) return fail(404, `${symbol} is on Lighter but not on Hyperliquid`)
+    const history = await readHyperliquidHistory(coin, hours)
+    const body = fundingBody(market, hours, history, summarizeFunding(history), new Date())
+    return ok({ ...body, source: HYPERLIQUID_SOURCE, market_id: coin })
+  } catch (e) {
+    return hyperliquidDown(e)
+  }
+}
+
+export async function readCompareResult(): Promise<ApiResult> {
+  const [lighterRead, hyperliquidRead] = await Promise.allSettled([readStockMarkets(), readHyperliquidMarkets()])
+  if (lighterRead.status === 'rejected') return lighterDown(lighterRead.reason)
+  if (hyperliquidRead.status === 'rejected') return hyperliquidDown(hyperliquidRead.reason)
+  return ok(compareBody(lighterRead.value.markets, hyperliquidRead.value, API_SOURCE, new Date()))
 }
 
 // Raw reads here (not readTradingAccount) because an unknown account must become a 404 and only the raw reply tells
