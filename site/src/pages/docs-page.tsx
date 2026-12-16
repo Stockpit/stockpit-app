@@ -100,7 +100,10 @@ export function DocsPage() {
             </Block>
 
             <Block id="docs-tools" title="Tools">
-              <p>Three MCP tools, the same three reads as the HTTP API. None of them trades, signs or moves money.</p>
+              <p>
+                Four MCP tools: the three reads of the HTTP API, plus funding on Hyperliquid for the stocks listed there too.
+                None of them trades, signs or moves money.
+              </p>
               <ul className="own-agent-tools">
                 {TOOLS.map(([name, what]) => (
                   <li key={name}>
@@ -111,7 +114,8 @@ export function DocsPage() {
               </ul>
               <p>
                 Arguments: <C>get_funding_history</C> takes <C>symbol</C> (a ticker like NVDA) and <C>hours</C> (1 to 720, default
-                168). <C>get_account</C> takes <C>account_index</C>. Protocol versions 2026-07-28 and 2025-03-26 to 2025-11-25.
+                168) and <C>venue</C> (lighter or hyperliquid, default lighter). <C>compare_funding</C> takes none.{' '}
+                <C>get_account</C> takes <C>account_index</C>. Protocol versions 2026-07-28 and 2025-03-26 to 2025-11-25.
               </p>
             </Block>
 

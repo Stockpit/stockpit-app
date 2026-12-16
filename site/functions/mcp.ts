@@ -1,5 +1,11 @@
 // Cloudflare Pages Function: POST /mcp, Stockpit's read-only MCP server (see src/data/stockpit-mcp.ts).
-import { readAccountResult, readFundingResult, readMarketsResult } from '../src/data/public-api-read.ts'
+import {
+  readAccountResult,
+  readCompareResult,
+  readFundingResult,
+  readHyperliquidFundingResult,
+  readMarketsResult,
+} from '../src/data/public-api-read.ts'
 import { handleMcp, mcpInfoBody, wantsEventStream } from '../src/data/stockpit-mcp.ts'
 
 const CORS = {
@@ -8,7 +14,13 @@ const CORS = {
   'access-control-allow-headers': 'content-type, accept, mcp-protocol-version, mcp-method, mcp-name, mcp-session-id',
 }
 
-const reads = { markets: readMarketsResult, funding: readFundingResult, account: readAccountResult }
+const reads = {
+  markets: readMarketsResult,
+  funding: readFundingResult,
+  hyperliquidFunding: readHyperliquidFundingResult,
+  compare: readCompareResult,
+  account: readAccountResult,
+}
 
 export const onRequestOptions = async (): Promise<Response> => new Response(null, { status: 204, headers: CORS })
 

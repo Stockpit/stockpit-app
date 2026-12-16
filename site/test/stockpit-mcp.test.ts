@@ -8,6 +8,8 @@ const calls: string[] = []
 const reads = {
   markets: async (): Promise<ApiResult> => (calls.push('markets'), { ok: true, body: { count: 1 } }),
   funding: async (s: string, h: number): Promise<ApiResult> => (calls.push(`funding ${s} ${h}`), { ok: true, body: { symbol: s } }),
+  hyperliquidFunding: async (s: string, h: number): Promise<ApiResult> => (calls.push(`hyperliquid ${s} ${h}`), { ok: true, body: { symbol: s } }),
+  compare: async (): Promise<ApiResult> => (calls.push('compare'), { ok: true, body: { count: 1 } }),
   account: async (i: number): Promise<ApiResult> => (calls.push(`account ${i}`), i === 2 ? { ok: false, status: 404, error: 'Lighter has no account #2' } : { ok: true, body: { account_index: i } }),
 }
 
@@ -27,7 +29,7 @@ test('older clients: initialize answers their version, or 2025-11-25', async () 
 
 test('tools are read only and none can move money', async () => {
   const tools = result(await send(rpc('tools/list'))).tools as typeof TOOLS
-  assert.deepEqual(tools.map((t) => t.name), ['list_stock_markets', 'get_funding_history', 'get_account'])
+  assert.deepEqual(tools.map((t) => t.name), ['list_stock_markets', 'get_funding_history', 'compare_funding', 'get_account'])
   for (const t of tools) assert.equal(t.annotations.readOnlyHint, true)
   assert.ok(!tools.some((t) => /order|trade|withdraw|transfer|deposit|sign/i.test(t.name)))
 })
@@ -42,6 +44,20 @@ test('tools/call returns the read as structuredContent and text', async () => {
   await send(rpc('tools/call', { name: 'get_funding_history', arguments: { symbol: 'TSLA', hours: 24 } }))
   await send(rpc('tools/call', { name: 'get_account', arguments: { account_index: 56922 } }))
   assert.deepEqual(calls, ['markets', 'funding NVDA 168', 'funding TSLA 24', 'account 56922'])
+})
+
+test('funding history stays on Lighter unless the caller asks for Hyperliquid', async () => {
+  calls.length = 0
+  const history = (args: object) => send(rpc('tools/call', { name: 'get_funding_history', arguments: { symbol: 'NVDA', hours: 24, ...args } }))
+  await history({})
+  await history({ venue: 'lighter' })
+  await history({ venue: 'hyperliquid' })
+  await send(rpc('tools/call', { name: 'compare_funding', arguments: {} }))
+  assert.deepEqual(calls, ['funding NVDA 24', 'funding NVDA 24', 'hyperliquid NVDA 24', 'compare'])
+  const bad = result(await history({ venue: 'atlas' }))
+  assert.equal(bad.isError, true)
+  assert.match((bad.content as { text: string }[])[0].text, /lighter, hyperliquid/)
+  assert.equal(calls.length, 4, 'an unknown venue is never read')
 })
 
 test('bad arguments and Lighter misses are tool errors, unknown tools are protocol errors', async () => {

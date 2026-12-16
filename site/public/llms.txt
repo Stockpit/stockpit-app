@@ -80,9 +80,11 @@ cannot read). They only read market data and write text; they never hold a Light
 POST /mcp, Streamable HTTP, one JSON-RPC message per request, one JSON reply (no event stream, no sessions).
 Protocol versions 2026-07-28 (no initialize) and 2025-03-26 to 2025-11-25 (with initialize). No key needed.
 
-Tools, the same reads as the API above:
+Tools, the same reads as the API above plus funding on Hyperliquid:
 - list_stock_markets: every stock perp with price, volume, open interest and funding_apr_pct.
-- get_funding_history: symbol, hours (1 to 720, default 168).
+- get_funding_history: symbol, hours (1 to 720, default 168), venue (lighter or hyperliquid, default lighter).
+- compare_funding: current funding and price on Lighter and Hyperliquid for every stock on both, the difference, and
+  the stocks only Lighter has.
 - get_account: account_index.
 
 There is no tool that trades, signs, deposits or withdraws.

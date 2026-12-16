@@ -121,7 +121,7 @@ export function ApiPage() {
           <h2 id="api-mcp" className="setup-title">MCP</h2>
           <p className="setup-why">
             The same three reads as tools for AI apps, at POST /mcp: list_stock_markets, get_funding_history and
-            get_account. Read only. No tool can trade, sign or move money.
+            get_account. A fourth, compare_funding, puts Lighter and Hyperliquid funding side by side. Read only. No tool can trade, sign or move money.
           </p>
           <pre className="overflow-auto border border-line bg-paper p-4 font-mono text-[13px] leading-relaxed whitespace-pre">
             {`claude mcp add --transport http stockpit ${typeof window === 'undefined' ? '' : window.location.origin}/mcp`}
