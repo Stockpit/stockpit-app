@@ -7,6 +7,8 @@ Versions follow [Semantic Versioning](https://semver.org); every version is also
 
 ### Website, API and Telegram
 
+- When Hyperliquid refuses a read because of too many requests, Stockpit waits a moment and asks again, up to twice
+  ([#66](https://github.com/Stockpit/stockpit-app/pull/66)).
 - The markets table shows each stock's funding on Hyperliquid beside Lighter's, or "not listed". Market names stay in view
   when the table is scrolled sideways on a phone ([#65](https://github.com/Stockpit/stockpit-app/pull/65)).
 - The MCP server reads funding on Hyperliquid next to Lighter: `compare_funding` puts both side by side for the 32 stocks
