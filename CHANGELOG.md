@@ -7,6 +7,8 @@ Versions follow [Semantic Versioning](https://semver.org); every version is also
 
 ### Website, API and Telegram
 
+- The markets table shows each stock's funding on Hyperliquid beside Lighter's, or "not listed". Market names stay in view
+  when the table is scrolled sideways on a phone ([#65](https://github.com/Stockpit/stockpit-app/pull/65)).
 - The MCP server reads funding on Hyperliquid next to Lighter: `compare_funding` puts both side by side for the 32 stocks
   listed on both, and `get_funding_history` takes `venue: hyperliquid` for up to 30 days of hours
   ([#64](https://github.com/Stockpit/stockpit-app/pull/64)).
