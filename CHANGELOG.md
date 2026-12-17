@@ -7,6 +7,8 @@ Versions follow [Semantic Versioning](https://semver.org); every version is also
 
 ### Website, API and Telegram
 
+- From Dec 15 to Jan 1 the logo wears a Christmas hat and it snows on the candles of the home page. Visitors who turn
+  animations off see no falling snow ([#67](https://github.com/Stockpit/stockpit-app/pull/67)).
 - When Hyperliquid refuses a read because of too many requests, Stockpit waits a moment and asks again, up to twice
   ([#66](https://github.com/Stockpit/stockpit-app/pull/66)).
 - The markets table shows each stock's funding on Hyperliquid beside Lighter's, or "not listed". Market names stay in view
