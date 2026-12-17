@@ -1,22 +1,27 @@
 import { AnimatePresence, motion, useMotionValue, useReducedMotion, useScroll, useSpring, useTransform } from 'motion/react'
 import { useEffect, useRef, useState, type PointerEvent } from 'react'
 import { CountUp } from '@/components/count-up'
+import { FallingSnow } from '@/components/falling-snow'
 import { SectionLabel } from '@/components/section-label'
 import { SplitTextReveal } from '@/components/split-text-reveal'
 import { HeroCa } from '@/components/token-ca'
 import type { MarketsState } from '@/data/use-stock-markets'
+import { isChristmas } from '@/lib/christmas'
 import { usdCompact } from '@/lib/format-number'
 import { scanMarkets } from '@/lib/market-scan'
 import { EASE_OUT_EXPO, INTRO_DELAY } from '@/lib/motion-timing'
 
 const ROTATE_MS = 2200
 const FALLBACK_SYMBOLS = ['NVDA', 'TSLA', 'SPY', 'AAPL']
+// object-fit: cover on a tall screen draws the still wider than the screen (the hero is 100svh, the still is 1.79:1)
+const STILL_SIZES = 'max(100vw, 180svh)'
 
 // The candles open out of a small window, drift in a slow zoom, then sink and zoom as the page scrolls while the
 // copy rises away. A sharp 2K still since 4 Dec 2026 (owner): Flow's video tops out at 1080p upscaled from 720p. "It trades NVDA / TSLA / ..." cycles through the live top markets by volume.
 export function HeroSection({ board }: { board: MarketsState }) {
   const ref = useRef<HTMLElement>(null)
   const reduce = useReducedMotion()
+  const snow = isChristmas()
   const symbols = board.markets.length > 0 ? board.markets.slice(0, 8).map((m) => m.symbol) : FALLBACK_SYMBOLS
   const [wordIndex, setWordIndex] = useState(0)
 
@@ -52,7 +57,7 @@ export function HeroSection({ board }: { board: MarketsState }) {
       >
         <motion.div style={{ scale: mediaScale, y: mediaY }} className="hero-media-inner">
           <motion.div
-            className="h-full w-full"
+            className="relative h-full w-full"
             style={{ x: px, y: py }}
             initial={{ scale: 1.5 }}
             animate={{ scale: 1.08 }}
@@ -62,15 +67,27 @@ export function HeroSection({ board }: { board: MarketsState }) {
               className="hero-still"
               src="/media/hero.webp"
               srcSet="/media/hero-1376.webp 1376w, /media/hero.webp 2752w"
-              // object-fit: cover on a tall screen draws it wider than the screen (the hero is 100svh, the still is 1.79:1)
-              sizes="max(100vw, 180svh)"
+              sizes={STILL_SIZES}
               width={2752}
               height={1536}
               alt=""
               fetchPriority="high"
             />
+            {/* Snow lying on each candle: drawn over the still at the same size, so it takes the same camera move. */}
+            {snow && (
+              <img
+                className="hero-still hero-snow-caps"
+                src="/media/snow-caps.webp"
+                srcSet="/media/snow-caps-1376.webp 1376w, /media/snow-caps.webp 2752w"
+                sizes={STILL_SIZES}
+                width={2752}
+                height={1536}
+                alt=""
+              />
+            )}
           </motion.div>
         </motion.div>
+        {snow && <FallingSnow />}
       </motion.div>
 
       <motion.div className="hero-copy" style={{ y: copyY, opacity: copyOpacity }}>
