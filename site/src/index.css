@@ -163,6 +163,18 @@ html:has(dialog[open]) .cursor { display: none; }
 /* six links: tighter until there is room beside the logo */
 @media (min-width: 1000px) and (max-width: 1199px) { .nav-links { gap: 20px; } }
 
+/* The Christmas hat on the logo (components/brand-mark.tsx). --logo is the drawn size of the S, --drop lowers it to make
+   room for the hat in the bar. The hat nods when the logo is pointed at. */
+.has-hat { position: relative; --logo: 40px; --drop: 3px; }
+.has-hat.is-sm { --logo: 28px; --drop: 5px; }
+.has-hat > img:first-child { translate: 0 var(--drop); }
+.santa-hat {
+  position: absolute; left: calc(var(--logo) * -0.02); top: calc(var(--logo) * -0.427 + var(--drop));
+  width: calc(var(--logo) * 0.76); height: auto; max-width: none; rotate: -14deg; transform-origin: 40% 90%; pointer-events: none;
+}
+@media (hover: hover) and (prefers-reduced-motion: no-preference) { a:hover > .has-hat > .santa-hat { animation: hat-nod 620ms ease-in-out; } }
+@keyframes hat-nod { 30% { transform: translateY(-3px) rotate(-9deg); } 65% { transform: rotate(5deg); } }
+
 /* ---------- mobile menu (under 1000px) ---------- */
 .nav.is-open { background: var(--color-paper); backdrop-filter: none; }
 .nav-cta { display: none; }
@@ -231,6 +243,9 @@ html:has(dialog[open]) .cursor { display: none; }
   to { transform: scale(1.16) translate3d(-3.5%, -2%, 0); }
 }
 @media (prefers-reduced-motion: reduce) { .hero-still { animation: none; } }
+/* Christmas (lib/christmas.ts): snow on the candles, and flakes over the white wash but under the copy. */
+.hero-snow-caps { position: absolute; inset: 0; }
+.falling-snow { position: absolute; inset: 0; z-index: 1; width: 100%; height: 100%; pointer-events: none; }
 .hero-copy {
   position: absolute; inset: 0; z-index: 3; display: flex; flex-direction: column; justify-content: space-between;
   padding: 104px var(--gutter) 28px; pointer-events: none;
