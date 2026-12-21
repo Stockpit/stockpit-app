@@ -7,6 +7,8 @@ Versions follow [Semantic Versioning](https://semver.org); every version is also
 
 ### Website, API and Telegram
 
+- The dates on the Roadmap page are GitHub's own merge times, read when the page opens. They were typed in before the merge
+  and could be a day off ([#70](https://github.com/Stockpit/stockpit-app/pull/70)).
 - /token and the new `/api/v1/holders` say what holding $STOCKPIT adds, with what is live kept apart from what is planned
   ([#69](https://github.com/Stockpit/stockpit-app/pull/69)).
 - From Dec 15 to Jan 1 the logo wears a Christmas hat and it snows on the candles of the home page. Visitors who turn

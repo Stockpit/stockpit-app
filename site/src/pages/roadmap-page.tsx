@@ -5,22 +5,15 @@ import { HolderSteps } from '@/components/holder-steps'
 import { SectionLabel } from '@/components/section-label'
 import { SplitTextReveal } from '@/components/split-text-reveal'
 import { readMergedPulls, type MergedPulls } from '@/data/merged-pulls'
-import { groupByDay, plannedStages, pullUrl, REPO_URL, shippedWork } from '@/data/roadmap-plan'
+import { groupByDay, plannedStages, pullUrl, REPO_URL, shippedWork, withMergeTimes } from '@/data/roadmap-plan'
 import { clock, dayTime } from '@/lib/us-time'
 import { SiteFooter } from '@/sections/site-footer'
 import { SiteHeader } from '@/sections/site-header'
 
 // /roadmap: one line of time. Plans on top, furthest first, then today, then what shipped, each line with its pull
-// request on GitHub. The numbers beside it are GitHub's, read when the page opens.
+// request on GitHub. The numbers beside it and the dates are GitHub's, read when the page opens.
 
-function MergeCount() {
-  const [read, setRead] = useState<MergedPulls | 'failed' | null>(null)
-  useEffect(() => {
-    const ctl = new AbortController()
-    readMergedPulls(ctl.signal).then(setRead, () => !ctl.signal.aborted && setRead('failed'))
-    return () => ctl.abort()
-  }, [])
-
+function MergeCount({ read }: { read: MergedPulls | 'failed' | null }) {
   const pulls = read === 'failed' ? null : read
   const waiting = read === 'failed' ? 'no data yet' : '…'
   return (
@@ -50,9 +43,15 @@ function MergeCount() {
   )
 }
 
-const shippedDays = groupByDay(shippedWork)
-
 export function RoadmapPage() {
+  const [read, setRead] = useState<MergedPulls | 'failed' | null>(null)
+  useEffect(() => {
+    const ctl = new AbortController()
+    readMergedPulls(ctl.signal).then(setRead, () => !ctl.signal.aborted && setRead('failed'))
+    return () => ctl.abort()
+  }, [])
+  const shipped = read && read !== 'failed' ? withMergeTimes(shippedWork, read.mergedAt) : shippedWork
+
   return (
     <MotionConfig reducedMotion="user">
       <CustomCursor />
@@ -66,7 +65,7 @@ export function RoadmapPage() {
               <SplitTextReveal text="in the open." onMount className="is-serif" unitClassName="accent-text" delay={0.18} />
             </h1>
             <p className="lead">Plans on top, then today, then what shipped. Every shipped line links its change on GitHub.</p>
-            <MergeCount />
+            <MergeCount read={read} />
           </div>
 
           <div className="roadmap-line">
@@ -86,7 +85,7 @@ export function RoadmapPage() {
 
             <h2 className="roadmap-today">Today</h2>
 
-            {shippedDays.map(({ day, work }) => (
+            {groupByDay(shipped).map(({ day, work }) => (
               <section key={day} className="roadmap-stage is-shipped">
                 <h3 className="num">{day}</h3>
                 <ul>
