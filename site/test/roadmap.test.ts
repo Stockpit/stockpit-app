@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
 import { toMergedPulls } from '../src/data/merged-pulls.ts'
 import { holderTiers } from '../src/data/holder-tiers.ts'
-import { groupByDay, plannedStages, pullUrl, shippedWork } from '../src/data/roadmap-plan.ts'
+import { groupByDay, plannedStages, pullUrl, shippedWork, withMergeTimes } from '../src/data/roadmap-plan.ts'
 
 const changelog = readFileSync(new URL('../../CHANGELOG.md', import.meta.url), 'utf8')
 
@@ -29,9 +29,20 @@ test('days follow New York, not UTC', () => {
 })
 
 test('GitHub: the total, the last 7 days and the newest merge, whatever order the items come in', () => {
-  const at = (merged_at: string | null) => ({ pull_request: { merged_at } })
+  const at = (number: number, merged_at: string | null) => ({ number, pull_request: { merged_at } })
   const readAt = new Date('2026-12-15T16:00:00Z')
-  const read = toMergedPulls({ total_count: 60, items: [at('2026-12-08T15:59:00Z'), at('2026-12-15T15:11:51Z'), at(null), at('2026-12-09T00:00:00Z')] }, readAt)
-  assert.deepEqual(read, { total: 60, week: 2, lastAt: new Date('2026-12-15T15:11:51Z'), readAt })
+  const read = toMergedPulls({ total_count: 60, items: [at(49, '2026-12-08T15:59:00Z'), at(61, '2026-12-15T15:11:51Z'), at(62, null), at(50, '2026-12-09T00:00:00Z')] }, readAt)
+  const mergedAt = new Map([[49, '2026-12-08T15:59:00Z'], [61, '2026-12-15T15:11:51Z'], [50, '2026-12-09T00:00:00Z']])
+  assert.deepEqual(read, { total: 60, week: 2, lastAt: new Date('2026-12-15T15:11:51Z'), mergedAt, readAt })
   assert.throws(() => toMergedPulls({}, readAt))
+})
+
+test("a date written before the merge gives way to GitHub's own, and stays when GitHub does not have it", () => {
+  // 21 Dec 2026: #69 was merged at 10:26 PM in New York on the 20th, and the page said the 21st.
+  const written = [
+    { pull: 69, mergedAt: '2026-12-21T15:01:00Z', text: 'guessed' },
+    { pull: 1, mergedAt: '2026-12-01T09:43:23Z', text: 'not on the page GitHub sent' },
+  ]
+  const shown = groupByDay(withMergeTimes(written, new Map([[69, '2026-12-21T03:26:48Z']])))
+  assert.deepEqual(shown.map((d) => d.day), ['Dec 20', 'Dec 1'])
 })

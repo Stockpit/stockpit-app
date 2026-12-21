@@ -39,10 +39,13 @@ export const plannedStages: Stage[] = [
 
 export type Shipped = { pull: number; mergedAt: string; text: string }
 
-/** Newest first. `mergedAt` is GitHub's own time for the pull request. Add a line when something a visitor can see ships. */
+/**
+ * Newest first. Add a line when something a visitor can see ships. `mergedAt` is written before the merge, so it can be
+ * off; the page puts GitHub's own time in its place (withMergeTimes) and falls back to this one.
+ */
 export const shippedWork: Shipped[] = [
-  { pull: 69, mergedAt: '2026-12-21T15:01:00Z', text: 'Autopilot for wallets holding 1M $STOCKPIT. Ask first stays free for everyone' },
-  { pull: 68, mergedAt: '2026-12-21T15:00:00Z', text: 'The engine refuses a trade that would be liquidated before its stop' },
+  { pull: 69, mergedAt: '2026-12-21T03:26:48Z', text: 'Autopilot for wallets holding 1M $STOCKPIT. Ask first stays free for everyone' },
+  { pull: 68, mergedAt: '2026-12-21T03:26:29Z', text: 'The engine refuses a trade that would be liquidated before its stop' },
   { pull: 65, mergedAt: '2026-12-16T13:26:42Z', text: 'Hyperliquid funding beside Lighter, on the site and over MCP' },
   { pull: 61, mergedAt: '2026-12-15T15:11:51Z', text: 'The app as one trading terminal, with a Backtest tab' },
   { pull: 58, mergedAt: '2026-12-15T11:15:50Z', text: 'Liquidation price shown before you approve' },
@@ -62,6 +65,9 @@ export const shippedWork: Shipped[] = [
   { pull: 3, mergedAt: '2026-12-01T12:19:38Z', text: 'Ask first: it proposes, you approve each order' },
   { pull: 1, mergedAt: '2026-12-01T09:43:23Z', text: 'Landing page with live Lighter prices' },
 ]
+
+export const withMergeTimes = (work: Shipped[], times: Map<number, string>): Shipped[] =>
+  work.map((w) => ({ ...w, mergedAt: times.get(w.pull) ?? w.mergedAt }))
 
 /** One entry per New York day, in the order given. */
 export function groupByDay(work: Shipped[]): { day: string; work: Shipped[] }[] {
