@@ -54,6 +54,13 @@
 .term-quote > strong { font-size: 22px; font-weight: 700; letter-spacing: -0.01em; }
 .term-quote dt { font-size: 11.5px; color: var(--color-muted); }
 .term-quote dd { font-weight: 600; }
+.term-rent a { display: inline-flex; align-items: center; gap: 5px; }
+.term-rent a:hover { color: var(--color-ink); }
+.term-rent time { margin-left: 6px; font-weight: 500; color: var(--color-muted); }
+/* With a position open, a laptop has no room for both: the background price gives way, never the profit or loss. */
+@media (min-width: 900px) and (max-width: 1439px) {
+  .term-quote:has(.term-pnl) .term-rent { display: none; }
+}
 .term-symbol { display: inline-flex; align-items: center; min-height: 36px; font-weight: 700; }
 .term-symbol::after { content: ''; width: 6px; height: 6px; margin: -4px 3px 0 9px; border: solid var(--color-muted); border-width: 0 1.5px 1.5px 0; transform: rotate(45deg); }
 .term-symbol:hover::after, .term-symbol[aria-expanded='true']::after { border-color: var(--gold); }
@@ -281,6 +288,7 @@
   .term-main { display: block; overflow-y: auto; overscroll-behavior: contain; }
   .term-quote { flex-wrap: wrap; gap: 4px 18px; padding: 12px 14px; }
   .term-quote dl { order: 3; display: flex; gap: 6px; }
+  .term-quote .term-rent { flex-wrap: wrap; row-gap: 0; }
   .term-pnl { order: 2; width: 100%; margin: 0; display: flex; align-items: baseline; gap: 8px; text-align: left; }
   .term-quote dt { font-size: 13px; }
   .term-mid { display: block; }
