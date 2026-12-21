@@ -1,5 +1,5 @@
 import { filledOrders } from '@/lib/filled-orders'
-import type { AccountView, MarketSpec, PositionView } from '@/lib/agent-rule'
+import type { AccountView, CrossMargin, MarketSpec, PositionView } from '@/lib/agent-rule'
 import { LIGHTER_API, toMarketSpec, type RawFunding, type RawMarket } from '@/data/lighter-markets'
 
 // Fresh Lighter reads the agent decides on. Read again right before each order is signed (PLAN section 3).
@@ -77,8 +77,8 @@ export type TradingAccount = {
   wallet: string
   equity: number
   available: number
-  /** The cross-margin side of the account, $: what it is worth, and the least its open positions need. Null when Lighter gave none. */
-  cross: { worth: number; needed: number } | null
+  /** Null when Lighter gave none. */
+  cross: CrossMargin | null
   positions: Map<number, AccountPosition>
 }
 
@@ -115,6 +115,7 @@ export const accountView = (a: TradingAccount, dayStartEquity: number): AccountV
   equity: a.equity,
   available: a.available,
   dayStartEquity,
+  cross: a.cross,
 })
 
 /** A fill on Lighter, only the fields we read. `timestamp` is ms; the account is the buyer when it is `bid_account_id`. */

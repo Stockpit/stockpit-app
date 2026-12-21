@@ -49,7 +49,7 @@ export function AgentProposalCard({ plan, rule, reading, busy, onApprove, onNotN
           <div>
             <dt>Liquidation</dt>
             <dd>
-              <Liquidation plan={plan} stopPrice={t.stop?.price ?? null} reading={reading} />
+              <Liquidation plan={plan} reading={reading} />
             </dd>
           </div>
         )}

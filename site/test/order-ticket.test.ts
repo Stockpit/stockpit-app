@@ -6,7 +6,7 @@ import { test } from 'node:test'
 import { toMarketSpec } from '../src/data/lighter-markets.ts'
 import { toTradingAccount, type AccountPosition } from '../src/data/lighter-trading.ts'
 import { closeOrder, DEFAULT_RULE, propose, type OrderPlan } from '../src/lib/agent-rule.ts'
-import { liquidatesBeforeStop, liquidationAfter, ticketFacts } from '../src/lib/order-ticket.ts'
+import { liquidationAfter, ticketFacts } from '../src/lib/order-ticket.ts'
 import { positionFacts } from '../src/lib/position-facts.ts'
 import { ruleInDollars } from '../src/lib/rule-in-dollars.ts'
 
@@ -103,10 +103,6 @@ test('liquidation: what other positions need comes off first, a covered long has
   assert.equal(at('long', { worth: 10, needed: 0 }), 'none')
   assert.equal(at('short', null), null)
   assert.equal(liquidationAfter(openAt('short', 0.1, 100), { maintenance: null }, { cross: { worth: 1, needed: 0 } }), null)
-  // With only its margin on the account, a 10x order is liquidated under 4% away, before a 5% stop.
-  assert.equal(liquidatesBeforeStop('short', 11 / 0.106, 105), true)
-  assert.equal(liquidatesBeforeStop('long', 9 / 0.094, 95), true)
-  assert.equal(liquidatesBeforeStop('short', 12 / 0.106, 105), false)
 })
 
 test('the rule in dollars: a 5% stop at 10x is half the margin', () => {

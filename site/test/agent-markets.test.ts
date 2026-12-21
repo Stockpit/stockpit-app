@@ -128,16 +128,16 @@ test('Not now ends after an hour, or once the pay dips under the open level', ()
 
 test('your own order: refused outside the key, with a position open, or past the hard limits', () => {
   const tsla = { ...nvda, id: 16, symbol: 'TSLA' }
-  assert.match(ownOrder('long', 10, 10, limits, tsla, specs, none, view).reason ?? '', /TSLA is not one of the markets your agent key is locked to/)
-  const withPos = ownOrder('long', 10, 10, limits, nvda, specs, new Map([[49, short(iren, 0)]]), view)
+  assert.match(ownOrder('long', rule, limits, tsla, specs, none, view).reason ?? '', /TSLA is not one of the markets your agent key is locked to/)
+  const withPos = ownOrder('long', rule, limits, nvda, specs, new Map([[49, short(iren, 0)]]), view)
   assert.equal(withPos.kind, 'blocked')
   assert.match('reason' in withPos ? withPos.reason : '', /close the IREN position first/)
-  assert.match(ownOrder('long', 10, 25, limits, nvda, specs, none, view).reason ?? '', /between 1x and 20x/)
-  assert.match(ownOrder('long', 500, 10, limits, nvda, specs, none, view).reason ?? '', /largest position limit of \$100/)
+  assert.match(ownOrder('long', { ...rule, leverage: 25 }, limits, nvda, specs, none, view).reason ?? '', /between 1x and 20x/)
+  assert.match(ownOrder('long', { ...rule, sizeUsd: 500 }, limits, nvda, specs, none, view).reason ?? '', /largest position limit of \$100/)
 })
 
 test('your own order: a $10 NVDA long at 10x on the real read, even though the rule would wait', () => {
-  const p = asPlan(ownOrder('long', 10, 10, limits, nvda, specs, none, view))
+  const p = asPlan(ownOrder('long', rule, limits, nvda, specs, none, view))
   assert.equal(p.kind, 'open')
   assert.equal(p.market, 15)
   assert.equal(p.side, 'long')

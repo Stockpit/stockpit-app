@@ -51,6 +51,3 @@ export function liquidationAfter(plan: OrderPlan, spec: Pick<MarketSpec, 'mainte
   const price = (account.cross.worth - account.cross.needed - side * plan.notionalUsd) / (plan.base * (spec.maintenance - side))
   return price > 0 ? price : 'none'
 }
-
-/** Whether Lighter would liquidate before the price reaches the stop. */
-export const liquidatesBeforeStop = (side: Side, liquidation: number, stopPrice: number) => (side === 'long' ? liquidation >= stopPrice : liquidation <= stopPrice)

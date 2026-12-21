@@ -181,7 +181,8 @@ export function SecurityPage() {
             goes through a relay in Tokyo. The lock holds
             in both: no withdrawal, no transfer, no other market. If our server were broken into, someone could make bad
             trades in your locked markets until the key expires. You can stop the agent at any time, and Remove agent
-            deletes our copy. Orders are checked against your limits when they are built and again before they are sent.
+            deletes our copy. Orders are checked against your limits when they are built and again before they are sent,
+            and a position Lighter would liquidate before its stop is not opened.
           </p>
         </section>
 

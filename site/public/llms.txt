@@ -4,7 +4,8 @@ Stockpit is an AI agent that trades stock perps (perpetual futures on US stocks 
 USDG as margin. It follows rules the account owner sets, in one of two modes: "Ask first" (the agent proposes each order,
 nothing opens until the owner approves and their browser signs it, and the server closes it at the owner's exits) or
 "Autopilot", formerly "Run on its own" (the agent signs orders with a restricted Lighter API key, inside limits the owner
-sets). Perps can be liquidated and you can lose your margin. Nothing here is investment advice.
+sets). Both modes refuse to open a position that Lighter would liquidate before its stop. Perps can be liquidated and you
+can lose your margin: a fast market can jump past a stop. Nothing here is investment advice.
 
 All numbers below come live from Lighter Robinhood mainnet (https://api.rh.lighter.xyz). Each reply carries `read_at`
 (ISO time of the read) and `source`. When Lighter has no value, the field is null.
