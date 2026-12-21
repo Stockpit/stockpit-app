@@ -39,7 +39,16 @@ export type MarketSpec = {
 
 export type PositionView = { base: number; entry: number; unrealizedPnl: number; liquidationPrice: number }
 
-export type AccountView = { equity: number; available: number; dayStartEquity: number }
+/** The cross-margin side of an account, $: what it is worth, and the least its open positions need. */
+export type CrossMargin = { worth: number; needed: number }
+
+export type AccountView = {
+  equity: number
+  available: number
+  dayStartEquity: number
+  /** Null when Lighter gave none, and then nothing opens. Only the backtest leaves it out: it has no account to liquidate. */
+  cross?: CrossMargin | null
+}
 
 export type Side = 'long' | 'short'
 
@@ -62,7 +71,16 @@ export type OrderPlan = {
 
 /** A hold or block names the market it is about when there is one (the open position, or the closest market). */
 export type Proposal =
-  OrderPlan | { kind: 'hold' | 'blocked'; reason: string; market?: number; /** Dollars of margin missing, on a margin block. */ needsUsd?: number }
+  | OrderPlan
+  | {
+      kind: 'hold' | 'blocked'
+      reason: string
+      market?: number
+      /** Dollars missing on Lighter for this order. */
+      needsUsd?: number
+      /** Refused because it would be liquidated before its stop. Another market may still take the order. */
+      liquidatesFirst?: boolean
+    }
 
 /** A market order may fill up to this far from the mark price, or Lighter cancels it. */
 export const SLIPPAGE = 0.01
@@ -235,10 +253,9 @@ export function propose(rule: CarryRule, limits: Limits, m: MarketSpec, position
 
   const problem = ruleProblem(rule, m, limits)
   if (problem) return { kind: 'blocked', reason: problem }
-  return sizedOpen(side, rule.sizeUsd, rule.leverage, limits, m, account, `Funding is ${pct(apr)} a year, so a ${side} collects ${pct(carryFor(side, apr))}. Your open level is ${pct(rule.enterAprPct)}.`)
+  return sizedOpen(side, rule, limits, m, account, `Funding is ${pct(apr)} a year, so a ${side} collects ${pct(carryFor(side, apr))}. Your open level is ${pct(rule.enterAprPct)}.`)
 }
 
-/** An open order of this size and leverage, after the daily loss limit, the size rounding and the margin check. */
 /** Round the size up so $10 stays at or above Lighter's $10 minimum, but never past the largest-position limit. */
 function sizeFor(sizeUsd: number, limits: Limits, m: MarketSpec): { baseInt: number; capped: boolean } {
   const scale = 10 ** m.sizeDecimals
@@ -269,7 +286,38 @@ export const skippedMarkets = (r: CarryRule, specs: MarketSpec[], limits: Limits
     return why ? [{ id: m.id, symbol: m.symbol, why }] : []
   })
 
-function sizedOpen(side: Side, sizeUsd: number, leverage: number, limits: Limits, m: MarketSpec, account: AccountView, reason: string): Proposal {
+/**
+ * Dollars missing for the price to reach the stop before Lighter liquidates; under zero when the account covers it. The
+ * agent trades on cross margin, so the whole account stands behind the position: at the stop it must still be worth more
+ * than all its positions need. Leverage plays no part, only size, stop and balance. `valueUsd`: the position at its fill.
+ */
+export function missingAtStop(side: Side, valueUsd: number, stopLossPct: number, maintenance: number, cross: CrossMargin): number {
+  const loss = (valueUsd * stopLossPct) / 100
+  const valueAtStop = side === 'long' ? valueUsd - loss : valueUsd + loss
+  return cross.needed + maintenance * valueAtStop + loss - cross.worth
+}
+
+/** Why an open would be liquidated before its stop, or null when the stop comes first (owner, 15 Dec 2026). */
+function liquidationProblem(side: Side, valueUsd: number, stopLossPct: number, m: MarketSpec, account: AccountView): Proposal | null {
+  if (account.cross === undefined) return null
+  if (account.cross === null || m.maintenance === null)
+    return { kind: 'blocked', reason: 'Lighter did not give the numbers for the liquidation price, so nothing opens until it does.' }
+  const missing = missingAtStop(side, valueUsd, stopLossPct, m.maintenance, account.cross)
+  if (missing < 0) return null
+  // A cent past the exact amount: at the exact amount both prices are the same.
+  const needsUsd = (Math.floor(missing * 100) + 1) / 100
+  return {
+    kind: 'blocked',
+    reason: `Lighter would liquidate this ${side} before your ${pct(stopLossPct)} stop, so it is not opened. Add at least $${needsUsd.toFixed(2)}, or use a smaller size or a closer stop.`,
+    needsUsd,
+    liquidatesFirst: true,
+  }
+}
+
+type OrderSize = Pick<CarryRule, 'sizeUsd' | 'leverage' | 'stopLossPct'>
+
+/** An open order of this size and leverage, after the daily loss limit, the size rounding, the margin and the liquidation check. */
+function sizedOpen(side: Side, { sizeUsd, leverage, stopLossPct }: OrderSize, limits: Limits, m: MarketSpec, account: AccountView, reason: string): Proposal {
   const floor = account.dayStartEquity * (1 - limits.dailyLossPct / 100)
   if (account.dayStartEquity > 0 && account.equity < floor)
     return { kind: 'blocked', reason: `Today's loss passed your ${pct(limits.dailyLossPct)} limit. No new positions until tomorrow (UTC).` }
@@ -283,15 +331,16 @@ function sizedOpen(side: Side, sizeUsd: number, leverage: number, limits: Limits
         ? `Your largest position limit of $${limits.maxPositionUsd} buys only ${plan.base} ${m.symbol}, under Lighter's $${m.minQuote} minimum. Raise it a little in Rule & limits.`
         : `$${sizeUsd} buys ${plan.base} ${m.symbol}, under Lighter's minimum order. Raise the size a little.`,
     }
-  // Margin at the higher of mark and worst fill price (a short's worst price is under the mark), rounded up to the cent.
-  const margin = Math.ceil(((plan.base * Math.max(m.mark, plan.worstPrice)) / leverage) * 100) / 100
+  // At the higher of mark and worst fill price (a short's worst price is under the mark).
+  const valueUsd = plan.base * Math.max(m.mark, plan.worstPrice)
+  const margin = Math.ceil((valueUsd / leverage) * 100) / 100
   if (margin > account.available)
     return {
       kind: 'blocked',
       reason: `Needs $${margin.toFixed(2)} margin at ${leverage}x, but $${account.available.toFixed(2)} is free on Lighter.`,
       needsUsd: Math.ceil((margin - account.available) * 100) / 100,
     }
-  return plan
+  return liquidationProblem(side, valueUsd, stopLossPct, m, account) ?? plan
 }
 
 // ---------- many markets: the key's whole lock, one position at a time (PLAN 13: decisions 6 and 7, PLAN 14: 3) ----------
@@ -347,6 +396,7 @@ export function proposeAcross(
   const skipped = (c: { m: MarketSpec; side: Side }) => notNow.some((n) => n.market === c.m.id && n.side === c.side)
   // Best pay first. A market Lighter's limits rule out is skipped, and the order says which were skipped and why.
   const misfits: string[] = []
+  let refused: Proposal | null = null
   for (const c of ranked) {
     if (skipped(c)) continue
     const why = marketMisfit(rule, c.m, limits)
@@ -356,9 +406,15 @@ export function proposeAcross(
     }
     const note = misfits.length ? ` Skipped ${misfits.join(', ')}.` : ''
     const p = propose(rule, limits, c.m, null, account)
+    if ('side' in p) return { ...p, reason: `${p.reason}${note}` }
     // Name the market on a block: with many markets, a reason alone does not say which one.
-    return 'side' in p ? { ...p, reason: `${p.reason}${note}` } : { ...p, reason: `${c.m.symbol}: ${p.reason}${note}`, market: c.m.id }
+    const block = { ...p, reason: `${c.m.symbol}: ${p.reason}${note}`, market: c.m.id }
+    if (!p.liquidatesFirst) return block
+    // What must stay behind a position differs per market, so the next one may still fit. If none does, this one says why.
+    refused ??= block
+    misfits.push(`${c.m.symbol} (Lighter would liquidate it before your stop)`)
   }
+  if (refused) return refused
 
   const onNotNow = ranked.filter(skipped).length
   const skippedNote =
@@ -383,12 +439,11 @@ export function proposeAcross(
 
 /**
  * "Your own order" from the ticket: the user's market, side, size and leverage, through the same hard limits as the
- * agent (largest position, daily loss, margin, Lighter's minimum) and one position at a time.
+ * agent (largest position, daily loss, margin, liquidation, Lighter's minimum) and one position at a time.
  */
 export function ownOrder(
   side: Side,
-  sizeUsd: number,
-  leverage: number,
+  size: OrderSize,
   limits: Limits,
   m: MarketSpec,
   specs: MarketSpec[],
@@ -399,10 +454,10 @@ export function ownOrder(
   const open = specs.find((s) => isOpen(positions.get(s.id)))
   if (open) return { kind: 'blocked', reason: `One position at a time: close the ${open.symbol} position first.`, market: open.id }
   if (!(m.mark > 0)) return { kind: 'hold', reason: `No ${m.symbol} price from Lighter yet.`, market: m.id }
-  const problem = orderProblem(sizeUsd, leverage, m, limits)
+  const problem = orderProblem(size.sizeUsd, size.leverage, m, limits)
   if (problem) return { kind: 'blocked', reason: problem, market: m.id }
   const pay = m.fundingAprPct === null ? 'no funding rate from Lighter yet' : `${side}s ${carryFor(side, m.fundingAprPct) >= 0 ? 'collect' : 'pay'} ${pct(Math.abs(carryFor(side, m.fundingAprPct)))} a year`
-  const p = sizedOpen(side, sizeUsd, leverage, limits, m, account, `Your own order. On ${m.symbol} ${pay}.`)
+  const p = sizedOpen(side, size, limits, m, account, `Your own order. On ${m.symbol} ${pay}.`)
   return 'side' in p ? p : { ...p, market: m.id }
 }
 

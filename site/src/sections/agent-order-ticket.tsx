@@ -4,7 +4,7 @@ import type { CarryRule, OrderPlan } from '@/lib/agent-rule'
 import type { Reading } from '@/lib/agent-run'
 import { signedUsd, usd } from '@/lib/format-number'
 import { clock } from '@/lib/us-time'
-import { liquidatesBeforeStop, liquidationAfter, ticketFacts } from '@/lib/order-ticket'
+import { liquidationAfter, ticketFacts } from '@/lib/order-ticket'
 
 // The order ticket (owner's decision, 3 Dec 2026, PLAN 14.3). Everything about one order before it is sent, then three
 // answers: Approve (send exactly this), Your own order (change it, same hard limits), Not now (send nothing, skip this
@@ -25,8 +25,8 @@ type Props = {
   ownOrder?: ReactNode
 }
 
-/** Where Lighter would liquidate, said plainly when that comes before the rule's own stop. */
-export function Liquidation({ plan, stopPrice, reading }: { plan: OrderPlan; stopPrice: number | null; reading: Props['reading'] }) {
+/** Where Lighter would liquidate. Always past the stop: the engine refuses an order where it is not. */
+export function Liquidation({ plan, reading }: Pick<Props, 'plan' | 'reading'>) {
   const spec = reading?.specs.find((m) => m.id === plan.market)
   const price = reading && spec ? liquidationAfter(plan, spec, reading.account) : null
   if (price === null) return 'no data yet'
@@ -36,9 +36,6 @@ export function Liquidation({ plan, stopPrice, reading }: { plan: OrderPlan; sto
     <>
       about {usd(price)}
       {away !== null && `, ${away.toFixed(1)}% from the price now`}
-      {stopPrice !== null && liquidatesBeforeStop(plan.side, price, stopPrice) && (
-        <p className="setup-error">That is before your stop, so your stop would come too late. Use a smaller size or add USDG.</p>
-      )}
     </>
   )
 }
@@ -57,7 +54,7 @@ export function OrderFacts({ plan, rule, reading }: Pick<Props, 'plan' | 'rule' 
     ['Stop', t.stop ? `about ${usd(t.stop.price)}, where it is down ${rule.stopLossPct}% (${signedUsd(t.stop.usd)})` : 'not for a close'],
   ]
   if (t.profit) rows.push(['Take profit', `about ${usd(t.profit.price)}, where it is up ${rule.takeProfitPct}% (${signedUsd(t.profit.usd)})`])
-  if (plan.kind === 'open') rows.push(['Liquidation', <Liquidation plan={plan} stopPrice={t.stop?.price ?? null} reading={reading} />])
+  if (plan.kind === 'open') rows.push(['Liquidation', <Liquidation plan={plan} reading={reading} />])
   return (
     <dl className="ticket-facts">
       {rows.map(([k, v]) => (

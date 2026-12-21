@@ -26,6 +26,7 @@ let answer: (type: number, market: number) => Answer
 let fills: boolean
 let broken: (path: string) => boolean
 let mark: number
+let worth: string // what stands behind the account's positions, as Lighter words it
 let calls: string[]
 let sent: { type: number; market: number }[]
 let said: string[]
@@ -37,6 +38,7 @@ beforeEach(() => {
   fills = true
   broken = () => false
   mark = Number(real.details.mark_price)
+  worth = '10'
   calls = []
   sent = []
   said = []
@@ -49,13 +51,14 @@ globalThis.fetch = (async (url: string) => {
   if (broken(path)) return new Response('{}', { status: 429 })
   if (path === 'orderBookDetails') {
     mark += 0.1 // the price moves between reads, as it does on Lighter
-    const details = { ...real.details, mark_price: String(mark) }
+    // The 1 Dec read was saved without its maintenance margin; Lighter gave 300, so 3%, on 21 Dec 2026.
+    const details = { ...real.details, maintenance_margin_fraction: 300, mark_price: String(mark) }
     return json({ order_book_details: [details, { ...details, market_id: CRCL, symbol: 'CRCL' }] })
   }
   if (path === 'funding-rates') return json({ funding_rates: [NVDA, CRCL].map((market_id) => ({ market_id, exchange: 'lighter', rate: (fundingApr / 100 / 365 / 24) * 8 })) })
   if (path === 'nextNonce') return json({ nonce: 7 })
   const positions = [...open].map(([market_id, pnl]) => ({ market_id, sign: -1, position: '0.0631', avg_entry_price: '158.64', unrealized_pnl: String(pnl), liquidation_price: '180', open_order_count: 0 }))
-  return json({ accounts: [{ ...real.account, available_balance: '10', positions }] })
+  return json({ accounts: [{ ...real.account, available_balance: '10', cross_asset_value: worth, cross_maintenance_margin_requirement: '0', positions }] })
 }) as typeof fetch
 // The send waits two seconds before it reads the position back; not worth waiting for here.
 globalThis.setTimeout = ((f: () => void) => queueMicrotask(f)) as unknown as typeof setTimeout
@@ -244,4 +247,16 @@ test('a close with no answer that did fill counts as closed', async () => {
   }
   await a.pressStop()
   assert.deepEqual([(await a.row()).note, said], ['Stopped by you.', []])
+})
+
+test('Autopilot: an open that would be liquidated before its stop is never sent, and the agent keeps watching', async () => {
+  const a = await setup([NVDA])
+  worth = '0.5' // $10 with a 5% stop loses $0.50 there, and Lighter wants 3% behind it
+  await a.tick()
+  assert.deepEqual([sent.length, said.length, (await a.row()).status], [0, 0, 'running'])
+  assert.match((await a.row()).note ?? '', /^NVDA: Lighter would liquidate this short before your 5\.0% stop, so it is not opened\. Add at least \$0\.32/)
+
+  worth = '2'
+  await a.tick()
+  assert.deepEqual([...open.keys()], [NVDA], 'opens by itself once the balance covers it')
 })

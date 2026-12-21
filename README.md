@@ -120,6 +120,10 @@ browser, checks again before signing, and sends orders through a relay in Tokyo.
 A close Lighter does not accept is tried again every minute, and so is Stop until nothing is open. An open Lighter refuses
 stops an agent on Autopilot instead of repeating. It refuses the countries in Lighter's terms.
 
+Both modes refuse to open a position that Lighter would liquidate before its stop, worked out from the whole account's
+balance (`missingAtStop` in [`agent-rule.ts`](site/src/lib/agent-rule.ts)). They say how much is missing, or use the next
+market that fits.
+
 Every 15 minutes the agent server also writes one shared market note (`agent/src/market-note.ts`): code picks the facts
 with their numbers, and an AI model on OffRouter (`gemma-4-31b`, in a GPU enclave) words them. A note whose numbers are
 not all in the facts is replaced by one code writes. Each AI note links the receipt OffRouter's enclave signed for it

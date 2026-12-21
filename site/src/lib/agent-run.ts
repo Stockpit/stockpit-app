@@ -88,13 +88,13 @@ export type OwnOrder = { market: number; side: Side; sizeUsd: number; leverage: 
 /** What one order would do, and the read it was worked out from. */
 export type OrderPreview = Pick<Reading, 'proposal' | 'specs' | 'account' | 'readAt'>
 
-/** The ticket's preview of an own order: the plan the hard limits allow, or why they refuse it. */
-export async function readOwnOrder(key: KeyMarkets, limits: Limits, own: OwnOrder, rt: AgentRuntime): Promise<OrderPreview> {
+/** The ticket's preview of an own order: the plan the hard limits allow, or why they refuse it. The rule's stop runs on it too. */
+export async function readOwnOrder(key: KeyMarkets, { stopLossPct }: Pick<CarryRule, 'stopLossPct'>, limits: Limits, own: OwnOrder, rt: AgentRuntime): Promise<OrderPreview> {
   const [specs, account] = await Promise.all([readMarketSpecs(key.markets), readTradingAccount(key.account)])
   const view = accountView(account, await rt.dayStart(account.equity))
   const m = specs.find((s) => s.id === own.market)
   const proposal: Proposal = m
-    ? ownOrder(own.side, own.sizeUsd, own.leverage, limits, m, specs, account.positions, view)
+    ? ownOrder(own.side, { ...own, stopLossPct }, limits, m, specs, account.positions, view)
     : { kind: 'blocked', reason: `Market #${own.market} is not one of the markets your agent key is locked to.` }
   return { proposal, specs, account, readAt: new Date() }
 }
@@ -154,8 +154,15 @@ export const sendApproved = (
 ) => sendChecked(key, approved, async () => (await readAndPropose(key, rule, limits, rt, notNow)).proposal, rt, say)
 
 /** Sends the user's own order, through the same second read and the same hard limits. */
-export const sendOwnOrder = (key: AgentKey, limits: Limits, own: OwnOrder, approved: OrderPlan, rt: AgentRuntime, say: (s: string) => void = () => {}) =>
-  sendChecked(key, approved, async () => (await readOwnOrder(key, limits, own, rt)).proposal, rt, say)
+export const sendOwnOrder = (
+  key: AgentKey,
+  rule: Pick<CarryRule, 'stopLossPct'>,
+  limits: Limits,
+  own: OwnOrder,
+  approved: OrderPlan,
+  rt: AgentRuntime,
+  say: (s: string) => void = () => {},
+) => sendChecked(key, approved, async () => (await readOwnOrder(key, rule, limits, own, rt)).proposal, rt, say)
 
 async function sendChecked(key: AgentKey, approved: OrderPlan, rebuild: () => Promise<Proposal>, rt: AgentRuntime, say: (s: string) => void): Promise<Receipt> {
   say('Reading Lighter again before signing…')

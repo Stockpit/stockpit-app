@@ -39,7 +39,7 @@ export function AgentOwnOrder({ agentKey, address, markets, rule, start, busy, r
   const check = () =>
     run(async (say) => {
       say('Reading Lighter for your order…')
-      const r = await readOwnOrder(agentKey, loadLimits(address), own, browserAgentRuntime(address))
+      const r = await readOwnOrder(agentKey, rule, loadLimits(address), own, browserAgentRuntime(address))
       setChecked({ ...r, for: own })
       say('')
     })
@@ -49,7 +49,7 @@ export function AgentOwnOrder({ agentKey, address, markets, rule, start, busy, r
       if (!plan) return
       say('Asking our server to take over the stop…')
       await guardPosition(agentKey, { market: plan.market, side: plan.side, by: 'own' })
-      const r = await sendOwnOrder(agentKey, loadLimits(address), own, plan, browserAgentRuntime(address), say)
+      const r = await sendOwnOrder(agentKey, rule, loadLimits(address), own, plan, browserAgentRuntime(address), say)
       setChecked(null)
       const ok = r.sent.every((s) => s.code === 200)
       say(ok ? `Lighter accepted your order. ${r.after ? `Now: ${r.after}.` : ''}` : 'Lighter did not accept all of it. See the receipt below.')
@@ -109,7 +109,7 @@ export function AgentOwnOrder({ agentKey, address, markets, rule, start, busy, r
           Add USDG (at least {usd(current.proposal.needsUsd)})
         </button>
       ) : null}
-      <p className="setup-small">Same hard limits as the agent: your largest position, today's loss limit, Lighter's minimum, and one position at a time. Once it fills, our server closes it at your stop or take profit, not at the funding close level.</p>
+      <p className="setup-small">Same hard limits as the agent: your largest position, today's loss limit, Lighter's minimum, a stop that comes before liquidation, and one position at a time. Once it fills, our server closes it at your stop or take profit, not at the funding close level.</p>
     </div>
   )
 }
