@@ -44,6 +44,7 @@ export type Shipped = { pull: number; mergedAt: string; text: string }
  * off; the page puts GitHub's own time in its place (withMergeTimes) and falls back to this one.
  */
 export const shippedWork: Shipped[] = [
+  { pull: 71, mergedAt: '2026-12-21T10:09:10Z', text: 'H100 rent from the FLOPX index beside NVDA' },
   { pull: 69, mergedAt: '2026-12-21T03:26:48Z', text: 'Autopilot for wallets holding 1M $STOCKPIT. Ask first stays free for everyone' },
   { pull: 68, mergedAt: '2026-12-21T03:26:29Z', text: 'The engine refuses a trade that would be liquidated before its stop' },
   { pull: 65, mergedAt: '2026-12-16T13:26:42Z', text: 'Hyperliquid funding beside Lighter, on the site and over MCP' },

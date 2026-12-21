@@ -7,6 +7,8 @@ Versions follow [Semantic Versioning](https://semver.org); every version is also
 
 ### Website, API and Telegram
 
+- NVDA in the app shows what an hour of an Nvidia H100 rents for, from the FLOPX index, with the time of its last update. It
+  is an asking price for background only: no rule or order reads it ([#71](https://github.com/Stockpit/stockpit-app/pull/71)).
 - The dates on the Roadmap page are GitHub's own merge times, read when the page opens. They were typed in before the merge
   and could be a day off ([#70](https://github.com/Stockpit/stockpit-app/pull/70)).
 - /token and the new `/api/v1/holders` say what holding $STOCKPIT adds, with what is live kept apart from what is planned

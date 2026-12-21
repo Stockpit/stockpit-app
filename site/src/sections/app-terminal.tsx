@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { BrandMark } from '@/components/brand-mark'
 import { CommandLine, type Command } from '@/components/command-line'
+import { H100Rent } from '@/components/h100-rent'
 import { MarketChart, type ChartLevel } from '@/components/market-chart'
 import { MarketNote } from '@/components/market-note'
 import { MarketPicker, type PickerFoot } from '@/components/market-picker'
@@ -228,6 +229,7 @@ function Quote({ market, row, side, held, scan, markets, rule, skipped, shown, o
       <Stat name="24h volume" extra>
         {usdCompact(market.volumeUsd)}
       </Stat>
+      {market.symbol === 'NVDA' && <H100Rent />}
       {held && (
         <>
           <Stat name="Stop" extra>
@@ -316,6 +318,7 @@ function ReadingGuide() {
     ['% a year', 'That hourly payment kept up for a year, as a share of the position. It changes every hour, so it is a speed, not a promise.'],
     ['Opens, Closes', 'Your two levels on the Funding chart. The agent opens on the side that collects once its pay reaches the first, and closes under the second.'],
     ['S and B', 'Where the agent sold and bought: a short opens with a sell and closes with a buy.'],
+    ['FLOPX index', 'Shown on NVDA: what providers ask for one hour of an Nvidia H100, a chip for AI, and when Flopx last updated it. Not a price you can trade on, and your rule never reads it.'],
     ['AI note', 'Written every 15 minutes about all markets. It only explains: your rule decides every trade.'],
     ['Which market', 'The agent takes the best paying of its markets past your level, one position at a time. Clicking a market only shows its chart.'],
     ['Risk', 'Perps can be liquidated and you can lose your margin. Nothing here is investment advice.'],
