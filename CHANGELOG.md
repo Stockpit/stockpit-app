@@ -7,6 +7,8 @@ Versions follow [Semantic Versioning](https://semver.org); every version is also
 
 ### Website, API and Telegram
 
+- /token and the new `/api/v1/holders` say what holding $STOCKPIT adds, with what is live kept apart from what is planned
+  ([#69](https://github.com/Stockpit/stockpit-app/pull/69)).
 - From Dec 15 to Jan 1 the logo wears a Christmas hat and it snows on the candles of the home page. Visitors who turn
   animations off see no falling snow ([#67](https://github.com/Stockpit/stockpit-app/pull/67)).
 - When Hyperliquid refuses a read because of too many requests, Stockpit waits a moment and asks again, up to twice
@@ -21,6 +23,13 @@ Versions follow [Semantic Versioning](https://semver.org); every version is also
 
 ### Agent and trading
 
+- Autopilot opens positions only for wallets holding 1,000,000 $STOCKPIT. At launch we said it was free for every wallet;
+  this changes that. The server reads the balance when you turn it on and once a day. Under that amount it opens nothing
+  new and your exits keep running. Ask first and every safety tool need no token
+  ([#69](https://github.com/Stockpit/stockpit-app/pull/69)).
+- The engine refuses a trade that Lighter would liquidate before its stop, in both modes and for your own order. It says how
+  many dollars are missing, or uses the next market that fits. Before, the ticket only warned
+  ([#68](https://github.com/Stockpit/stockpit-app/pull/68)).
 - Before there is an agent, the line under the setup steps says what your rule would do on the markets you picked. It named
   the best of all stock perps before, also when you had picked only NVDA. A market Lighter's limits rule out is now named
   with the reason ([#63](https://github.com/Stockpit/stockpit-app/pull/63)).

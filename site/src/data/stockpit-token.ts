@@ -2,6 +2,7 @@
 // contract: no hero CA, no /token page (the path falls back to the home page) and no CA in the static HTML. Nothing
 // says a token is coming either. vite.config.ts imports this file, so it stays free of `@/` imports.
 import { ROBINHOOD_CHAIN } from '../lib/lighter-chain.ts'
+import { AUTOPILOT_TOKENS, tokenAmount } from './holder-tiers.ts'
 
 export const TOKEN_TICKER = 'STOCKPIT'
 export const TOKEN_ADDRESS: string = '0x8D059B48950DC9F9B7A21648cd390eCd023b7DE7'
@@ -23,5 +24,5 @@ export const tokenLinks = (a: string): [string, string][] => [
 export function tokenNoscriptHtml(a: string): string {
   if (!isAddress(a)) return ''
   const links = tokenLinks(a).map(([name, href]) => `<a href="${href}">${name}</a>`).join(', ')
-  return `<h2>$${TOKEN_TICKER} token</h2>\n        <p>Contract address on Robinhood Chain: <code>${a}</code>. Check it on ${links}. Details: <a href="/token">stockpit.pro/token</a>.</p>`
+  return `<h2>$${TOKEN_TICKER} token</h2>\n        <p>Contract address on Robinhood Chain: <code>${a}</code>. Check it on ${links}. Autopilot opens positions only for wallets holding ${tokenAmount(AUTOPILOT_TOKENS)} $${TOKEN_TICKER}; Ask first needs none. Details: <a href="/token">stockpit.pro/token</a>.</p>`
 }

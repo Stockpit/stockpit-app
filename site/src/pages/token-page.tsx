@@ -1,8 +1,10 @@
 import { MotionConfig } from 'motion/react'
 import { CustomCursor } from '@/components/custom-cursor'
+import { HolderSteps } from '@/components/holder-steps'
 import { SectionLabel } from '@/components/section-label'
 import { SplitTextReveal } from '@/components/split-text-reveal'
 import { CaBox } from '@/components/token-ca'
+import { AUTOPILOT_TOKENS, freeForEveryone, tokenAmount } from '@/data/holder-tiers'
 import { TOKEN_ADDRESS, TOKEN_TICKER, tokenLinks } from '@/data/stockpit-token'
 import { SiteFooter } from '@/sections/site-footer'
 import { SiteHeader } from '@/sections/site-header'
@@ -11,8 +13,8 @@ import { SiteHeader } from '@/sections/site-header'
 // GeckoTerminal's symbol from geckoterminal.com, Pons's logo from ponsfamily.com. Never recoloured.
 const LOGOS: Record<string, string> = { Blockscout: '/logos/blockscout.png', GeckoTerminal: '/logos/geckoterminal.svg', Pons: '/logos/pons.png' }
 
-// /token: the full contract address and where to check it. main.tsx only routes here once TOKEN_LIVE. No utility,
-// burns or holder perks are listed: none is switched on.
+// /token: the full contract address, where to check it, and what holding adds (data/holder-tiers.ts), with what is live kept
+// apart from what is planned. main.tsx only routes here once TOKEN_LIVE.
 export function TokenPage() {
   return (
     <MotionConfig reducedMotion="user">
@@ -49,7 +51,27 @@ export function TokenPage() {
               </li>
             ))}
           </ul>
-          <p className="setup-note">Stockpit itself is free and needs no token: the agent, the rule test and the app work the same without it.</p>
+        </section>
+
+        <section className="sec-block" aria-labelledby="token-adds">
+          <h2 id="token-adds" className="setup-title">
+            What holding adds
+          </h2>
+          <p className="setup-why">
+            Autopilot opens positions only for wallets holding {tokenAmount(AUTOPILOT_TOKENS)} ${TOKEN_TICKER}. Your tokens stay in your
+            wallet: our server reads the balance when you turn Autopilot on, and once a day. If it falls under the amount,
+            Autopilot opens nothing new and your exits keep running. Each step keeps what is below it.
+          </p>
+          <HolderSteps />
+          <p className="setup-why">No token needed: {freeForEveryone.join(', ')}.</p>
+          <p className="setup-why">
+            Steps and extras can change, and this page changes with them. Holding ${TOKEN_TICKER} gives no claim on Stockpit or on any
+            income. Nothing here is financial advice. The same list as data:{' '}
+            <a className="underline underline-offset-4" href="/api/v1/holders">
+              /api/v1/holders
+            </a>
+            .
+          </p>
         </section>
       </main>
       <SiteFooter home={false} />

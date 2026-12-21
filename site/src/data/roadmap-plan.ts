@@ -33,7 +33,7 @@ export const plannedStages: Stage[] = [
   {
     when: 'This quarter',
     name: 'Next up',
-    items: ['The engine refuses a trade that could liquidate before its stop', 'Autopilot moves to wallets holding 1M $STOCKPIT. Ask first stays free for everyone'],
+    items: ['More funding alerts, a daily summary in Telegram and the first vote, for $STOCKPIT holders', 'One rule tested on all markets at once'],
   },
 ]
 
@@ -41,6 +41,8 @@ export type Shipped = { pull: number; mergedAt: string; text: string }
 
 /** Newest first. `mergedAt` is GitHub's own time for the pull request. Add a line when something a visitor can see ships. */
 export const shippedWork: Shipped[] = [
+  { pull: 69, mergedAt: '2026-12-21T15:01:00Z', text: 'Autopilot for wallets holding 1M $STOCKPIT. Ask first stays free for everyone' },
+  { pull: 68, mergedAt: '2026-12-21T15:00:00Z', text: 'The engine refuses a trade that would be liquidated before its stop' },
   { pull: 65, mergedAt: '2026-12-16T13:26:42Z', text: 'Hyperliquid funding beside Lighter, on the site and over MCP' },
   { pull: 61, mergedAt: '2026-12-15T15:11:51Z', text: 'The app as one trading terminal, with a Backtest tab' },
   { pull: 58, mergedAt: '2026-12-15T11:15:50Z', text: 'Liquidation price shown before you approve' },
@@ -59,12 +61,6 @@ export const shippedWork: Shipped[] = [
   { pull: 4, mergedAt: '2026-12-01T13:06:15Z', text: 'Autopilot: our server runs your rule every minute' },
   { pull: 3, mergedAt: '2026-12-01T12:19:38Z', text: 'Ask first: it proposes, you approve each order' },
   { pull: 1, mergedAt: '2026-12-01T09:43:23Z', text: 'Landing page with live Lighter prices' },
-]
-
-export const holderTiers: { amount: string; adds: string }[] = [
-  { amount: '1M', adds: 'Autopilot, 10 alerts, a vote on what we build' },
-  { amount: '5M', adds: 'Plus a daily summary and one rule tested on all markets' },
-  { amount: '15M', adds: 'Plus first seats on Telegram trading' },
 ]
 
 /** One entry per New York day, in the order given. */

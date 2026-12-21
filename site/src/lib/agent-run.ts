@@ -43,6 +43,8 @@ export type ServerAgent = {
   guards?: Guard[]
   /** A Telegram chat follows this agent through @stockpitai_bot. */
   telegramLinked?: boolean
+  /** On Autopilot, but our server has not seen enough $STOCKPIT in the wallet: it opens nothing and only runs the exits. */
+  autopilotPaused?: boolean
   updatedAt: number
   /** When the agent was first saved on our server (ms). */
   createdAt?: number
@@ -195,9 +197,9 @@ export type OnReceipt = (r: Receipt, plan: OrderPlan) => Promise<void>
 /**
  * Autopilot, one tick: read, and if the rule gives an order, send it through the same second check as Approve. Once the
  * rule closes anything, every open position gets its own try, so a close Lighter keeps refusing cannot hold back
- * another one's stop. A changed second read sends nothing and is not an error.
+ * another one's stop. A changed second read sends nothing and is not an error. With `mayOpen` false only the exits run.
  */
-export async function runOnce(key: AgentKey, rule: CarryRule, limits: Limits, rt: AgentRuntime, onReceipt: OnReceipt): Promise<Reading> {
+export async function runOnce(key: AgentKey, rule: CarryRule, limits: Limits, rt: AgentRuntime, onReceipt: OnReceipt, mayOpen = true): Promise<Reading> {
   const reading = await readAndPropose(key, rule, limits, rt)
   const p = reading.proposal
   if (!('side' in p)) return reading
@@ -205,6 +207,7 @@ export async function runOnce(key: AgentKey, rule: CarryRule, limits: Limits, rt
     await runGuards(key, rule, guardsFor(reading.account, key.markets, Date.now()), rt, onReceipt)
     return reading
   }
+  if (!mayOpen) return reading
   try {
     await onReceipt(await sendApproved(key, rule, limits, p, rt), p)
   } catch (e) {

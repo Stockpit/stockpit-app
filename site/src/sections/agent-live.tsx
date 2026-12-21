@@ -378,12 +378,14 @@ export function AgentLive({
     if (!known) return serverWait
     if (stopped) return stoppedText
     if (toApprove) return 'The agent waits for your answer. Nothing is sent until you approve.'
+    if (agent?.autopilotPaused && agent.note) return agent.note
     return stale ?? proposal?.reason ?? (readError ? NOT_ANSWERING : 'Reading Lighter…')
   }
   const modeText = () => {
     if (!known) return serverWait
     if (stopped) return 'Stopped. It opens nothing until you start it again.'
     if (serverError) return 'Our server did not answer the last check, so this may be a minute old.'
+    if (agent?.autopilotPaused) return 'Opens nothing until your wallet holds 1M $STOCKPIT. Still closes by itself.'
     return onServer ? 'Opens and closes by itself.' : 'Opens after you approve. Closes by itself.'
   }
   const jobNote = <StepNote note={act.note} error={act.error} />
@@ -600,6 +602,7 @@ export function AgentLive({
           <AgentModePanel
             agentKey={agentKey}
             agent={agent}
+            wallet={address}
             markets={symbols.join(', ')}
             ruleProblem={ruleProblem}
             skipsLine={skips.length ? skips.map((x) => `${x.symbol} (${x.why})`).join(', ') : null}

@@ -4,7 +4,7 @@ Stockpit is an AI agent that trades stock perps (perpetual futures on US stocks 
 USDG as margin. It follows rules the account owner sets, in one of two modes: "Ask first" (the agent proposes each order,
 nothing opens until the owner approves and their browser signs it, and the server closes it at the owner's exits) or
 "Autopilot", formerly "Run on its own" (the agent signs orders with a restricted Lighter API key, inside limits the owner
-sets). Both modes refuse to open a position that Lighter would liquidate before its stop. Perps can be liquidated and you
+sets; it opens positions only for wallets holding 1,000,000 $STOCKPIT, and Ask first needs none). Both modes refuse to open a position that Lighter would liquidate before its stop. Perps can be liquidated and you
 can lose your margin: a fast market can jump past a stop. Nothing here is investment advice.
 
 All numbers below come live from Lighter Robinhood mainnet (https://api.rh.lighter.xyz). Each reply carries `read_at`
@@ -52,6 +52,13 @@ Lighter's public API, so every row can be checked without Stockpit.
 
 Example: curl /api/v1/accounts/56922/trades
 
+### GET /api/v1/holders
+
+What holding $STOCKPIT adds, step by step: `live` works now, `planned` does not yet. Also what never needs the token and
+how the balance is read.
+
+Example: curl /api/v1/holders
+
 The agent trading on its own (Autopilot) on #56922, 3-4 Dec 2026: 6 orders it decided and sent with its locked key,
 each with its reason and Lighter tx hash, matched to the fill in Lighter's trade list:
 https://stockpit.pro/proof/agent-orders-56922-2026-12-03.json
@@ -96,7 +103,7 @@ Setup for Cursor and Hermes: https://stockpit.pro/docs
 
 ## Fees
 
-Stockpit is free. It adds no fee, and the user's Lighter account stays on Lighter's Standard tier, which charges 0%
+Stockpit adds no fee, and the user's Lighter account stays on Lighter's Standard tier, which charges 0%
 maker and taker on Robinhood Chain. Orders carry Lighter partner attribution to account #56922 with a fee of 0, so
 Lighter counts the trades and volume that came through Stockpit. That count is public: Lighter
 GET /api/v1/partnerStats?account_index=56922, also shown on /stats.
@@ -120,7 +127,8 @@ Cannot:
 - /markets: every stock perp in one table, with hourly candles and funding history.
 - /security: the key lock with Lighter's error codes, a mainnet test, and a live check of any account's keys.
 - /stats: what Stockpit earned (Lighter partnerStats) and live market totals.
-- /roadmap: what is planned, what shipped with its pull request, and what holding $STOCKPIT is planned to add.
+- /roadmap: what is planned, what shipped with its pull request, and what holding $STOCKPIT adds.
+- /token: the $STOCKPIT contract address, and what holding adds.
 - /api: these endpoints with a live "Try it".
 - /docs: connect your own AI agent (MCP, skill, HTTP).
 - /app: connect a wallet, pick markets, create and lock an agent key, set limits.

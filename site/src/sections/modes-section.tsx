@@ -15,7 +15,7 @@ const MODES = [
   },
   {
     name: 'Autopilot',
-    tag: '02 · 24/7',
+    tag: '02 · Wallets with 1M $STOCKPIT',
     steps: [
       'The agent watches your markets day and night, weekends too.',
       'When your rule fires, it signs and sends the order inside your limits.',
