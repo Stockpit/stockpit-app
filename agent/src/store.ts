@@ -25,6 +25,8 @@ export type AgentRow = {
   /** First failed tick in a row (unix ms), null while it runs; and whether the chat was told (0 or 1). */
   failing_since: number | null
   failing_told: number
+  /** The last UTC day the wallet's $STOCKPIT balance was enough for Autopilot, null when it was not. See holder.ts. */
+  holder_day: string | null
 }
 
 /** What the site may see: everything except the sealed seed. `guards`: the positions our server closes in Ask first. */
@@ -42,6 +44,7 @@ export const toView = (r: AgentRow, guards: Guard[] = []): ServerAgent => ({
   updatedAt: r.updated_at,
   createdAt: r.created_at,
   telegramLinked: r.chat_id !== null,
+  autopilotPaused: r.mode === 'server' && r.holder_day === null,
   guards,
 })
 
@@ -98,7 +101,7 @@ export const replaceGuards = (db: D1Database, account: number, guards: Guard[]) 
 
 export function putAgent(
   db: D1Database,
-  a: Omit<AgentRow, 'note' | 'stopping' | 'day' | 'day_equity' | 'created_at' | 'updated_at' | 'chat_id' | 'failing_since' | 'failing_told'>,
+  a: Omit<AgentRow, 'note' | 'stopping' | 'day' | 'day_equity' | 'created_at' | 'updated_at' | 'chat_id' | 'failing_since' | 'failing_told' | 'holder_day'>,
   now: number,
 ) {
   return db
@@ -148,6 +151,13 @@ export async function dayStart(db: D1Database, row: AgentRow, equityNow: number,
 /** Switches who trades with the key. Autopilot starts it; Ask first keeps whether it was running, or still closing after Stop. */
 export const setMode = (db: D1Database, account: number, mode: AgentMode, status: 'running' | 'stopped', note: string, now: number) =>
   db.prepare("UPDATE agents SET mode = ?2, status = ?3, stopping = CASE WHEN ?3 = 'running' THEN 0 ELSE stopping END, note = ?4, failing_since = NULL, failing_told = 0, updated_at = ?5 WHERE account = ?1").bind(account, mode, status, note, now).run()
+
+/** Written only when it changed: once a day while the balance is enough (D1 write budget). */
+export async function setHolderDay(db: D1Database, row: Pick<AgentRow, 'account' | 'holder_day'>, day: string | null) {
+  if (row.holder_day === day) return
+  await db.prepare('UPDATE agents SET holder_day = ?2 WHERE account = ?1').bind(row.account, day).run()
+  row.holder_day = day
+}
 
 /** The rule and limits for every browser and the cron. */
 export const setRule = (db: D1Database, account: number, rule: string, limits: string, now: number) =>

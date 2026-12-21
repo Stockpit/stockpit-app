@@ -1,7 +1,9 @@
 import { useState } from 'react'
 import { StepNote } from '@/components/setup-step'
 import { serverRemove, setMode, telegramLink, type ServerState } from '@/data/agent-server'
+import { AUTOPILOT_TOKENS, tokenAmount } from '@/data/holder-tiers'
 import { useAction } from '@/hooks/use-action'
+import { useTokenBalance } from '@/hooks/use-token-balance'
 import type { AgentKey, ServerAgent } from '@/lib/agent-run'
 import { LIGHTER_TERMS_URL, restrictedNames } from '@/lib/lighter-restricted'
 import { dayDate } from '@/lib/us-time'
@@ -14,6 +16,8 @@ export const TelegramLogo = () => <img className="telegram-logo" src="/logos/tel
 type Props = {
   agentKey: AgentKey
   agent: ServerAgent
+  /** The wallet that owns the account: Autopilot needs $STOCKPIT in it. */
+  wallet: string
   /** The key's markets in words, for the risk line. */
   markets: string
   /** Why the rule cannot run on Autopilot yet (it must fit every locked market), or null. */
@@ -28,16 +32,24 @@ type Props = {
   busy: boolean
 }
 
+function balanceText(held: ReturnType<typeof useTokenBalance>) {
+  if (held === null) return 'Reading yours…'
+  if (held === 'failed') return 'Robinhood Chain did not give your balance; our server reads it again when you turn it on.'
+  return `Yours holds ${tokenAmount(held)}.`
+}
+
 /**
  * The agent's mode and what goes with it (owner, 4 Dec 2026): the agent belongs to the account and our server keeps
  * its key in both modes, so this panel only switches who trades with it. Also Telegram, and Remove agent.
  */
-export function AgentModePanel({ agentKey, agent, markets, ruleProblem, skipsLine, onState, onRemoved, busy }: Props) {
+export function AgentModePanel({ agentKey, agent, wallet, markets, ruleProblem, skipsLine, onState, onRemoved, busy }: Props) {
   const act = useAction()
   const [armed, setArmed] = useState<'server' | 'remove' | null>(null)
   const [notRestricted, setNotRestricted] = useState(false)
   const [tgUrl, setTgUrl] = useState<string | null>(null)
   const onServer = agent.mode === 'server'
+  const held = useTokenBalance(wallet)
+  const tooFew = typeof held === 'number' && held < AUTOPILOT_TOKENS
   const off = busy || act.busy
 
   const toServer = () => {
@@ -75,6 +87,7 @@ export function AgentModePanel({ agentKey, agent, markets, ruleProblem, skipsLin
         Our server keeps a sealed copy of the agent key in both modes, so every browser your wallet signs in to shows this same agent. Key expires{' '}
         {day(agent.validUntil)}.
       </p>
+      {agent.autopilotPaused && <p className="setup-error">{agent.note}</p>}
 
       {onServer ? (
         <div className="setup-row">
@@ -88,6 +101,13 @@ export function AgentModePanel({ agentKey, agent, markets, ruleProblem, skipsLin
           <p className="setup-why">
             Our server would send orders without asking. If our server were broken into, someone could make bad trades in {markets} until{' '}
             {day(agent.validUntil)}, when the key expires. Only you can withdraw or transfer, not the agent.
+          </p>
+          <p className={tooFew ? 'setup-error' : 'setup-why'}>
+            It needs {tokenAmount(AUTOPILOT_TOKENS)} $STOCKPIT in your wallet. {balanceText(held)} Your tokens stay there. Ask first
+            needs none.{' '}
+            <a className="underline underline-offset-4" href="/token">
+              What holding adds
+            </a>
           </p>
           {ruleProblem && <p className="setup-error">Fix the rule first (Edit rule): {ruleProblem}</p>}
           {!ruleProblem && skipsLine && <p className="setup-small">The server skips {skipsLine} and uses the next best market.</p>}
@@ -105,7 +125,7 @@ export function AgentModePanel({ agentKey, agent, markets, ruleProblem, skipsLin
             <button
               type="button"
               className={`setup-btn ${armed === 'server' ? 'is-main' : ''}`}
-              disabled={off || !notRestricted || Boolean(ruleProblem)}
+              disabled={off || !notRestricted || tooFew || Boolean(ruleProblem)}
               onClick={toServer}
               onBlur={() => setArmed(null)}
             >

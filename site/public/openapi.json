@@ -292,6 +292,24 @@
           }
         }
       }
+    },
+    "/api/v1/holders": {
+      "get": {
+        "operationId": "getHolderSteps",
+        "summary": "What holding $STOCKPIT adds, live and planned",
+        "responses": {
+          "200": {
+            "description": "The steps by token amount, and what never needs the token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Holders"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -670,6 +688,78 @@
                 }
               }
             }
+          }
+        }
+      },
+      "Holders": {
+        "type": "object",
+        "required": [
+          "token",
+          "steps",
+          "no_token_needed",
+          "how_it_is_read",
+          "terms"
+        ],
+        "properties": {
+          "token": {
+            "type": "object",
+            "required": [
+              "symbol",
+              "address",
+              "chain_id"
+            ],
+            "properties": {
+              "symbol": {
+                "type": "string"
+              },
+              "address": {
+                "type": "string"
+              },
+              "chain_id": {
+                "type": "integer"
+              }
+            }
+          },
+          "steps": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "tokens",
+                "live",
+                "planned"
+              ],
+              "properties": {
+                "tokens": {
+                  "type": "integer",
+                  "description": "Whole tokens in the wallet"
+                },
+                "live": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "planned": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          },
+          "no_token_needed": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "how_it_is_read": {
+            "type": "string"
+          },
+          "terms": {
+            "type": "string"
           }
         }
       }

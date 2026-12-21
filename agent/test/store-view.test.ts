@@ -24,6 +24,7 @@ const row: AgentRow = {
   chat_id: '123',
   failing_since: null,
   failing_told: 0,
+  holder_day: null,
 }
 
 test('the view carries when the agent came to the server, and no seed or wallet', () => {

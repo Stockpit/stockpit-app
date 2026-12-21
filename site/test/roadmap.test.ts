@@ -2,7 +2,8 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
 import { toMergedPulls } from '../src/data/merged-pulls.ts'
-import { groupByDay, holderTiers, plannedStages, pullUrl, shippedWork } from '../src/data/roadmap-plan.ts'
+import { holderTiers } from '../src/data/holder-tiers.ts'
+import { groupByDay, plannedStages, pullUrl, shippedWork } from '../src/data/roadmap-plan.ts'
 
 const changelog = readFileSync(new URL('../../CHANGELOG.md', import.meta.url), 'utf8')
 
@@ -14,7 +15,7 @@ test('every shipped line is a pull request the changelog links, newest first', (
 })
 
 test('the plan promises no dates beyond Q2 2027, no safety and no profit', () => {
-  const copy = [...plannedStages.flatMap((s) => [s.when, s.name, ...s.items]), ...shippedWork.map((w) => w.text), ...holderTiers.map((t) => t.adds)].join('\n')
+  const copy = [...plannedStages.flatMap((s) => [s.when, s.name, ...s.items]), ...shippedWork.map((w) => w.text), ...holderTiers.flatMap((t) => [...t.live, ...t.planned])].join('\n')
   assert.deepEqual(plannedStages.filter((s) => /\d{4}/.test(s.when)).map((s) => s.when), ['Q2 2027', 'Q1 2027, v1.0'])
   assert.doesNotMatch(copy, /—|\bsafe(ly)?\b|guarante|profit(?! beside)/i)
 })

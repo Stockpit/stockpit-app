@@ -6,7 +6,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { beforeEach, test } from 'node:test'
 import type { AgentRuntime } from '../../site/src/lib/agent-run.ts'
-import { TX_TYPE } from '../../site/src/lib/lighter-chain.ts'
+import { ROBINHOOD_CHAIN, TX_TYPE } from '../../site/src/lib/lighter-chain.ts'
 import { autopilotTick } from '../src/autopilot-tick.ts'
 import { stopTick } from '../src/stop-tick.ts'
 import { beginStop, getAgent, putAgent, recentReceipts, runningAgents, setMode, setStatus } from '../src/store.ts'
@@ -26,6 +26,7 @@ let answer: (type: number, market: number) => Answer
 let fills: boolean
 let broken: (path: string) => boolean
 let mark: number
+let tokens: number // $STOCKPIT in the wallet
 let worth: string // what stands behind the account's positions, as Lighter words it
 let calls: string[]
 let sent: { type: number; market: number }[]
@@ -39,6 +40,7 @@ beforeEach(() => {
   broken = () => false
   mark = Number(real.details.mark_price)
   worth = '10'
+  tokens = 1_000_000
   calls = []
   sent = []
   said = []
@@ -46,6 +48,7 @@ beforeEach(() => {
 
 const json = (b: unknown) => new Response(JSON.stringify(b))
 globalThis.fetch = (async (url: string) => {
+  if (url === ROBINHOOD_CHAIN.rpc) return json({ result: '0x' + (BigInt(tokens) * 10n ** 18n).toString(16).padStart(64, '0') })
   const path = new URL(url).pathname.split('/').pop()!
   calls.push(path)
   if (broken(path)) return new Response('{}', { status: 429 })
@@ -97,7 +100,7 @@ async function setup(markets = [NVDA, CRCL]) {
     db,
     row,
     receipts: () => recentReceipts(db, 56922),
-    tick: async () => autopilotTick(db, await row(), key, rt, say, NOW),
+    tick: async (now = NOW) => autopilotTick(db, await row(), key, rt, say, now),
     pressStop: async () => {
       await beginStop(db, 56922, NOW)
       await stopTick(db, await row(), key, rt, say, NOW, true)
@@ -259,4 +262,33 @@ test('Autopilot: an open that would be liquidated before its stop is never sent,
   worth = '2'
   await a.tick()
   assert.deepEqual([...open.keys()], [NVDA], 'opens by itself once the balance covers it')
+})
+
+test('Autopilot with too little $STOCKPIT opens nothing, tells once, and still closes at the stop', async () => {
+  const a = await setup([NVDA])
+  await a.tick()
+  assert.deepEqual([...open.keys()], [NVDA], 'opened while the wallet held enough')
+  const before = sent.length
+
+  tokens = 400_000
+  const nextDay = NOW + 24 * 3600_000
+  await a.tick(nextDay)
+  await a.tick(nextDay)
+  assert.match((await a.row()).note ?? '', /^Autopilot opens nothing: your wallet holds 400,000 \$STOCKPIT and it needs 1,000,000\. Your exits keep running\. Holding the short\./)
+  assert.equal(said.filter((t) => t.startsWith('Autopilot opens nothing')).length, 1)
+  assert.equal(sent.length, before)
+
+  open.set(NVDA, PAST_STOP)
+  await a.tick(nextDay)
+  assert.equal(open.size, 0, 'closed at the stop')
+  const closed = sent.length
+
+  await a.tick(nextDay)
+  assert.equal(sent.length, closed, 'the rule fires, and nothing opens')
+  assert.equal((await a.row()).note, 'Autopilot opens nothing: your wallet holds 400,000 $STOCKPIT and it needs 1,000,000. Your exits keep running.')
+  assert.equal((await a.row()).status, 'running')
+
+  tokens = 1_000_000
+  await a.tick(nextDay)
+  assert.deepEqual([...open.keys()], [NVDA], 'opens again within a minute of the tokens coming back')
 })

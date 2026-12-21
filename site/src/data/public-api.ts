@@ -1,6 +1,9 @@
 import type { RawMarket, StockMarket } from '@/data/lighter-markets'
 import type { FundingHour, FundingSummary } from '@/data/lighter-fundings'
+import { freeForEveryone, holderTiers } from '@/data/holder-tiers'
 import { liquidationDistancePct, type TradingAccount } from '@/data/lighter-trading'
+import { TOKEN_ADDRESS, TOKEN_TICKER } from '@/data/stockpit-token'
+import { ROBINHOOD_CHAIN } from '@/lib/lighter-chain'
 
 // Shapes for the public read-only API (functions/api/v1). Pure, so tests run them on saved real Lighter replies. The
 // handlers only parse input, call the shared readers and pass the result through here. Nothing is invented: a value
@@ -23,6 +26,16 @@ export const apiError = (status: 400 | 404 | 502, error: string) =>
   new Response(JSON.stringify({ error }), { status, headers: { ...HEADERS, 'cache-control': 'no-store' } })
 
 const iso = (d: Date) => d.toISOString()
+
+/** GET /api/v1/holders: what holding $STOCKPIT adds, the list /token shows. Fixed facts, so there is no read time. */
+export const holdersBody = () => ({
+  token: { symbol: TOKEN_TICKER, address: TOKEN_ADDRESS, chain_id: ROBINHOOD_CHAIN.id },
+  steps: holderTiers.map(({ tokens, live, planned }) => ({ tokens, live, planned })),
+  no_token_needed: freeForEveryone,
+  how_it_is_read:
+    'balanceOf on Robinhood Chain, for the wallet that owns the Lighter account: when Autopilot is turned on, and once a day. Under the amount, Autopilot opens nothing new and the exits keep running.',
+  terms: 'Each step keeps what is below it. Steps and extras can change. Holding gives no claim on Stockpit or on any income. Not financial advice.',
+})
 
 export type PublicMarket = {
   symbol: string

@@ -11,6 +11,7 @@ import { askTick } from './ask-exits'
 import { autopilotTick } from './autopilot-tick'
 import { courierSend, type CourierEnv } from './courier'
 import { KeyCheckError, readKeyLock, type KeyLock } from './lighter-key-check'
+import { autopilotPause, HolderError, requireHolder, utcDay } from './holder'
 import { ALERT_USAGE, checkAlerts, listText, MAX_ALERTS_PER_CHAT, parseAlert, setText } from './funding-alerts'
 import { allAlerts, chatAlerts, putAlert, removeAlert, saveSteps } from './funding-alerts-store'
 import { firstRuleText, ruleChangeReceipt } from './rule-history'
@@ -44,6 +45,7 @@ import {
   replaceGuards,
   runningAgents,
   serverChats,
+  setHolderDay,
   setMode,
   setRule,
   setStatus,
@@ -157,7 +159,7 @@ async function agentKey(env: Env, row: AgentRow): Promise<AgentKey> {
 /**
  * Saves the agent key on our server, in either mode. The browser sends the seed with the rule, limits and mode; the server
  * rebuilds the key, logs in to Lighter with it, and keeps it only if Lighter shows it registered on that account and
- * locked to markets and a date. Setup saves it as Ask first; Autopilot also needs the country checks.
+ * locked to markets and a date. Setup saves it as Ask first; Autopilot also needs the country and $STOCKPIT checks.
  */
 async function saveAgent(req: Request, b: Body, env: Env): Promise<Response> {
   const mode = readMode(b.mode ?? 'server')
@@ -181,6 +183,7 @@ async function saveAgent(req: Request, b: Body, env: Env): Promise<Response> {
   const [specs, acct] = await Promise.all([readMarketSpecs(lock.markets), readTradingAccount(account)])
   const problem = ruleProblemAcross(rule, specs, limits)
   if (problem) throw new BadRequest(problem)
+  if (mode === 'server') await requireHolder(acct.wallet)
 
   const now = Date.now()
   // Before the new mode is stored: what our server traded on its own keeps its exits in Ask first.
@@ -202,6 +205,7 @@ async function saveAgent(req: Request, b: Body, env: Env): Promise<Response> {
     },
     now,
   )
+  if (mode === 'server') await setHolderDay(env.DB, { account, holder_day: null }, utcDay(now))
   const lockText = `Key #${slot}, locked to ${lock.markets.length} market(s) until ${new Date(lock.validUntil * 1000).toISOString().slice(0, 10)}.`
   await addReceipt(env.DB, account, { at: now, action: mode === 'server' ? 'Saved on our server: Autopilot' : 'Saved on our server: Ask first', reason: `${lockText}\n${firstRuleText(rule, limits, specs.map((s) => s.symbol))}`, sent: [] })
   return agentState(env, account)
@@ -429,7 +433,9 @@ async function route(req: Request, env: Env): Promise<Response> {
   }
   if (path === '/api/agent/resume') {
     if (row.valid_until <= now / 1000) throw new KeyCheckError('The key has expired. Lock it again in the Key & start step.')
-    await setStatus(env.DB, row.account, 'running', 'Started again by you.', now)
+    // Never refused for a low balance: a position may be open, and its exits run only while the agent does.
+    const paused = row.mode === 'server' ? await autopilotPause(env.DB, row, now) : null
+    await setStatus(env.DB, row.account, 'running', paused ?? 'Started again by you.', now)
     return agentState(env, row.account)
   }
   if (path === '/api/agent/mode') {
@@ -439,6 +445,8 @@ async function route(req: Request, env: Env): Promise<Response> {
       refuseRestricted(req, b)
       const problem = ruleProblemAcross(JSON.parse(row.rule), await readMarketSpecs(lock.markets), JSON.parse(row.limits))
       if (problem) throw new BadRequest(problem)
+      await requireHolder(row.wallet)
+      await setHolderDay(env.DB, row, utcDay(now))
       await setMode(env.DB, row.account, 'server', 'running', 'Autopilot is on.', now)
       await replaceGuards(env.DB, row.account, [])
     } else {
@@ -553,6 +561,7 @@ export default {
       if (e instanceof Gone) return json(410, { error: e.message })
       if (e instanceof Replaced) return json(409, { error: e.message })
       if (e instanceof Restricted) return json(451, { error: e.message })
+      if (e instanceof HolderError) return json(e.status, { error: e.message })
       if (e instanceof SyntaxError) return json(400, { error: 'body must be JSON' })
       console.log(JSON.stringify({ error: e instanceof Error ? e.message : String(e) }))
       return json(500, { error: 'Something went wrong on the server.' })

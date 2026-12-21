@@ -25,13 +25,14 @@
 
 # Stockpit
 
-Stockpit is an AI agent that trades stock perps on Lighter Robinhood from rules you write in plain words. Free to use.
-Your money stays in your own Lighter account.
+Stockpit is an AI agent that trades stock perps on Lighter Robinhood from rules you write in plain words. It charges no
+fee, and your money stays in your own Lighter account.
 
 - **Ask first** (default): the agent proposes each order with its reason, and your browser signs and sends it. Our
   server closes it at your stop, take profit or close level, also with every page closed.
 - **Autopilot** (formerly "Run on its own"): the agent signs and sends orders inside the limits you set: largest
-  position, daily loss cap and a stop button, checked when an order is built and again before it is sent.
+  position, daily loss cap and a stop button, checked when an order is built and again before it is sent. It opens
+  positions only for wallets holding 1,000,000 `$STOCKPIT`.
 - **Rules in plain words:** `short when funding is over 15% a year, at most $50, stop at a 5% loss` is read by code,
   with no model, and you check every field before saving.
 - **Market agent:** runs on OffRouter inside a hardware enclave, reads every stock perp every four hours, is scored by a
@@ -55,7 +56,7 @@ something fails: [SECURITY.md](SECURITY.md).
 | Partner attribution and test account | Lighter Robinhood | [#56922](https://stockpit.pro/agent/56922): orders carry it with a fee of 0, so Lighter counts trades made through Stockpit. The team's own test trades through the app: [its trades](https://stockpit.pro/api/v1/accounts/56922/trades) |
 | Market agent wallet | Robinhood Chain (chain id 4663), on OffRouter | [`0xda2599fe2A7c89a29D345b1DdB430DB8ef2e73da`](https://robinhoodchain.blockscout.com/address/0xda2599fe2A7c89a29D345b1DdB430DB8ef2e73da): pays the agent's own runs |
 
-Stockpit never holds user funds. The app is free and works the same without the token.
+Stockpit never holds user funds.
 
 ## Token
 
@@ -64,6 +65,11 @@ Stockpit never holds user funds. The app is free and works the same without the 
 Check it on [Blockscout](https://robinhoodchain.blockscout.com/token/0x8D059B48950DC9F9B7A21648cd390eCd023b7DE7),
 [GeckoTerminal](https://www.geckoterminal.com/robinhood/tokens/0x8D059B48950DC9F9B7A21648cd390eCd023b7DE7) or [Pons](https://ponsfamily.com/launchpad/0x8D059B48950DC9F9B7A21648cd390eCd023b7DE7).
 This is the only contract; the same address is on [stockpit.pro/token](https://stockpit.pro/token) and in @stockpithq's bio.
+
+Autopilot opens positions only for wallets holding 1,000,000 `$STOCKPIT`. The tokens stay in the wallet: the server reads
+the balance when Autopilot is turned on and once a day ([`agent/src/holder.ts`](agent/src/holder.ts)). Under that amount
+it opens nothing new, and the exits keep running. Ask first, the rule test, the stop, the limits, Stop and withdrawing
+need no token. What is live and what is planned, as data: [stockpit.pro/api/v1/holders](https://stockpit.pro/api/v1/holders).
 
 ## Where the key code is
 

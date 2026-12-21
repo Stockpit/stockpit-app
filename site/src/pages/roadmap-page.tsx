@@ -1,10 +1,11 @@
 import { MotionConfig } from 'motion/react'
 import { useEffect, useState } from 'react'
 import { CustomCursor } from '@/components/custom-cursor'
+import { HolderSteps } from '@/components/holder-steps'
 import { SectionLabel } from '@/components/section-label'
 import { SplitTextReveal } from '@/components/split-text-reveal'
 import { readMergedPulls, type MergedPulls } from '@/data/merged-pulls'
-import { groupByDay, holderTiers, plannedStages, pullUrl, REPO_URL, shippedWork } from '@/data/roadmap-plan'
+import { groupByDay, plannedStages, pullUrl, REPO_URL, shippedWork } from '@/data/roadmap-plan'
 import { clock, dayTime } from '@/lib/us-time'
 import { SiteFooter } from '@/sections/site-footer'
 import { SiteHeader } from '@/sections/site-header'
@@ -110,16 +111,9 @@ export function RoadmapPage() {
         <section className="roadmap-holders" aria-labelledby="roadmap-holders">
           <div>
             <h2 id="roadmap-holders">What holding $STOCKPIT adds</h2>
-            <p>Planned this quarter, not live yet. Tokens stay in your wallet, and you never need them to stop the agent or withdraw.</p>
+            <p>Tokens stay in your wallet, and you never need them to stop the agent or withdraw.</p>
           </div>
-          <dl>
-            {holderTiers.map((t) => (
-              <div key={t.amount}>
-                <dt className="accent-text">{t.amount}</dt>
-                <dd>{t.adds}</dd>
-              </div>
-            ))}
-          </dl>
+          <HolderSteps />
         </section>
         <p className="roadmap-risk">
           Every safety tool stays free. Plans can change, and this page changes with them. You can still lose money, and a fast market can jump past a stop.

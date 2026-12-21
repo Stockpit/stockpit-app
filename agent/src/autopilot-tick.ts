@@ -1,5 +1,6 @@
 import { readTradingAccount } from '@/data/lighter-trading'
 import { guardsFor, runOnce, type AgentKey, type AgentRuntime } from '@/lib/agent-run'
+import { autopilotPause } from './holder.ts'
 import { notAccepted, recordClose, recordReceipt, type Say } from './record-receipt.ts'
 import { noteIfChanged, setStatus, type AgentRow } from './store.ts'
 import { pushStopped } from './telegram.ts'
@@ -15,10 +16,14 @@ import { pushStopped } from './telegram.ts'
  * - an open Lighter refused would be refused again ("not enough margin"), so the agent stops until the user looks and
  *   presses Start. Not while something is open, though: an earlier open with no answer can fill late, and a stopped
  *   agent would leave it with no stop.
+ * A wallet that holds too little $STOCKPIT opens nothing, and its exits run as always.
  */
 export async function autopilotTick(db: D1Database, row: AgentRow, key: AgentKey, rt: AgentRuntime, say: Say, now: number) {
   const lines: string[] = []
   let stop: string | null = null
+  const couldOpen = row.holder_day !== null
+  const paused = await autopilotPause(db, row, now)
+  if (paused && couldOpen) await say(`${paused} In Ask first you can still approve new positions.`)
   const reading = await runOnce(key, JSON.parse(row.rule), JSON.parse(row.limits), rt, async (receipt, plan) => {
     if (plan.kind === 'close') {
       lines.push(await recordClose(db, row, receipt, plan, say))
@@ -36,11 +41,14 @@ export async function autopilotTick(db: D1Database, row: AgentRow, key: AgentKey
       const open = guardsFor(await readTradingAccount(key.account), key.markets, now)
       if (!open.length) stop = `Stopped: Lighter did not accept "${receipt.action}". See the receipt, then press Start again.`
     }
-  })
+  }, !paused)
   if (stop) {
     await setStatus(db, row.account, 'stopped', stop, now)
     await say(pushStopped(stop))
     return
   }
-  await noteIfChanged(db, row, lines.join(' ') || reading.proposal.reason, now)
+  const did = lines.join(' ') || reading.proposal.reason
+  if (!paused) return noteIfChanged(db, row, did, now)
+  const holding = guardsFor(reading.account, key.markets, now).length > 0
+  await noteIfChanged(db, row, holding ? `${paused} ${did}` : paused, now)
 }
