@@ -33,7 +33,7 @@ export const holdersBody = () => ({
   steps: holderTiers.map(({ tokens, live, planned }) => ({ tokens, live, planned })),
   no_token_needed: freeForEveryone,
   how_it_is_read:
-    'balanceOf on Robinhood Chain, for the wallet that owns the Lighter account: when Autopilot is turned on, and once a day. Under the amount, Autopilot opens nothing new and the exits keep running.',
+    'balanceOf on Robinhood Chain, for the wallet that owns the Lighter account: when Autopilot is turned on, and once a day. Under the amount, Autopilot opens nothing new and the exits keep running. For the vote: the wallet that signs it, when it votes and again when the vote closes. For the daily summary: when it is sent.',
   terms: 'Each step keeps what is below it. Steps and extras can change. Holding gives no claim on Stockpit or on any income. Not financial advice.',
 })
 

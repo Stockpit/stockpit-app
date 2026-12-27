@@ -68,7 +68,9 @@ This is the only contract; the same address is on [stockpit.pro/token](https://s
 
 Autopilot opens positions only for wallets holding 1,000,000 `$STOCKPIT`. The tokens stay in the wallet: the server reads
 the balance when Autopilot is turned on and once a day ([`agent/src/holder.ts`](agent/src/holder.ts)). Under that amount
-it opens nothing new, and the exits keep running. Ask first, the rule test, the stop, the limits, Stop and withdrawing
+it opens nothing new, and the exits keep running. The same amount gives one vote on what we build next, on
+[stockpit.pro/token](https://stockpit.pro/token) ([`agent/src/vote.ts`](agent/src/vote.ts)); 5,000,000 adds a daily summary in
+Telegram ([`agent/src/daily-summary.ts`](agent/src/daily-summary.ts)). Ask first, the rule test, the stop, the limits, Stop and withdrawing
 need no token. What is live and what is planned, as data: [stockpit.pro/api/v1/holders](https://stockpit.pro/api/v1/holders).
 
 ## Where the key code is
@@ -146,7 +148,7 @@ sends no attribution.
 `/mcp` is a read-only MCP server with the same three reads as `/api/v1`, plus funding on Hyperliquid for the stocks
 listed on both venues (`site/src/data/hyperliquid-funding.ts`). No tool can trade or move money.
 
-Telegram: [@stockpitai_bot](https://t.me/stockpitai_bot) answers `/status`, `/receipts`, `/markets`, `/alert`, `/alerts`, `/unalert` and `/help`, and
+Telegram: [@stockpitai_bot](https://t.me/stockpitai_bot) answers `/status`, `/receipts`, `/markets`, `/alert`, `/alerts`, `/unalert`, `/summary` and `/help`, and
 messages a linked chat whenever the server sends orders or stops the agent. A chat is linked only through a one-time
 link (15 minutes) made in step 6 by the key's owner. The bot reads and reports; it cannot trade, stop or change an
 agent. Webhook at `/telegram` on the agent Worker, checked against `TELEGRAM_WEBHOOK_SECRET`.

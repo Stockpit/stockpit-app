@@ -14,8 +14,8 @@ test('the amounts posted on 15 Dec 2026 have not gone up', () => {
   assert.ok(AUTOPILOT_TOKENS <= posted[0])
 })
 
-test('Autopilot is the only live extra, and no safety tool is for sale', () => {
-  assert.deepEqual(holderTiers.flatMap((t) => t.live), ['Autopilot'])
+test('the live extras, and no safety tool is for sale', () => {
+  assert.deepEqual(holderTiers.map((t) => t.live), [['Autopilot', 'a vote on what we build'], ['a daily summary in Telegram'], []])
   const extras = holderTiers.flatMap((t) => [...t.live, ...t.planned]).join(' ')
   assert.doesNotMatch(extras, /stop|limit|withdraw|exit|liquidat|ask first/i)
   for (const never of ['Ask first', 'your stop loss, take profit and limits', 'the Stop button', 'withdrawing']) assert.ok(freeForEveryone.includes(never), never)
