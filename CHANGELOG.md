@@ -3,7 +3,9 @@
 What changed in Stockpit, newest first. Each line links the pull request that shipped it.
 Versions follow [Semantic Versioning](https://semver.org); every version is also a GitHub release.
 
-## Unreleased
+## v0.2.0 - 2026-12-27
+
+The second tagged version. It collects everything shipped from 15 to 27 December 2026.
 
 ### Website, API and Telegram
 
@@ -76,7 +78,7 @@ Versions follow [Semantic Versioning](https://semver.org); every version is also
   ([#58](https://github.com/Stockpit/stockpit-app/pull/58)).
 - The position card shows your take profit and how far along it is, and a stopped agent's open position stays in sight
   ([#58](https://github.com/Stockpit/stockpit-app/pull/58)).
-- **Run on its own** is now called **Autopilot**. It works the same and is still free for every wallet
+- **Run on its own** is now called **Autopilot**. The new name changed nothing else
   ([#57](https://github.com/Stockpit/stockpit-app/pull/57)).
 - Ask first: your stop loss, take profit and close level now run on our server every minute, also with every page closed.
   Nothing opens until you approve it, and positions you open on Lighter yourself are left alone
