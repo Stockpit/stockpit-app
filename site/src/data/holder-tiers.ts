@@ -7,8 +7,8 @@ export const AUTOPILOT_TOKENS = 1_000_000
 
 /** Each step keeps what is below it. `planned` is not switched on yet. */
 export const holderTiers: { tokens: number; short: string; live: string[]; planned: string[] }[] = [
-  { tokens: AUTOPILOT_TOKENS, short: '1M', live: ['Autopilot'], planned: ['10 funding alerts', 'a vote on what we build'] },
-  { tokens: 5_000_000, short: '5M', live: [], planned: ['a daily summary', 'one rule tested on all markets'] },
+  { tokens: AUTOPILOT_TOKENS, short: '1M', live: ['Autopilot', 'a vote on what we build'], planned: ['10 funding alerts'] },
+  { tokens: 5_000_000, short: '5M', live: ['a daily summary in Telegram'], planned: ['one rule tested on all markets'] },
   { tokens: 15_000_000, short: '15M', live: [], planned: ['first seats on Telegram trading'] },
 ]
 

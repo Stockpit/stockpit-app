@@ -100,7 +100,7 @@ test('/stop and /resume only switch the chat\'s messages, and say the agent keep
 })
 
 test('the Telegram menu lists every command the bot knows, in a shape Telegram accepts', () => {
-  assert.equal(BOT_COMMANDS.length, 10)
+  assert.equal(BOT_COMMANDS.length, 11)
   for (const { command, description } of BOT_COMMANDS) {
     assert.equal(parseCommand(`/${command}`).cmd, command, `/${command} parses to itself`)
     assert.match(command, /^[a-z0-9_]{1,32}$/)
@@ -111,5 +111,5 @@ test('the Telegram menu lists every command the bot knows, in a shape Telegram a
       assert.ok(UNKNOWN.includes(`/${command}`), `the unknown reply mentions /${command}`)
     }
   }
-  assert.equal(UNKNOWN, 'I only know /status, /receipts, /markets, /alert, /alerts, /unalert, /stop, /resume and /help.')
+  assert.equal(UNKNOWN, 'I only know /status, /receipts, /markets, /alert, /alerts, /unalert, /summary, /stop, /resume and /help.')
 })

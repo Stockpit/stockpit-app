@@ -1,6 +1,7 @@
 import { publicStatusBody, TEAM_ACCOUNT } from './public-status'
 import { readStockMarkets } from '@/data/lighter-markets'
 import { readMarketSpecs, readTradingAccount } from '@/data/lighter-trading'
+import { readTokenBalance } from '@/data/token-balance'
 import { carryRuleFrom, ruleProblemAcross, type CarryRule, type Limits } from '@/lib/agent-rule'
 import { guardsFor, stopAll, type AgentKey, type AgentMode, type AgentRuntime, type Guard, type Receipt } from '@/lib/agent-run'
 import { LIGHTER_CHAIN_ID } from '@/lib/lighter-chain'
@@ -14,6 +15,8 @@ import { KeyCheckError, readKeyLock, type KeyLock } from './lighter-key-check'
 import { autopilotPause, HolderError, requireHolder, utcDay } from './holder'
 import { ALERT_USAGE, checkAlerts, listText, MAX_ALERTS_PER_CHAT, parseAlert, setText } from './funding-alerts'
 import { allAlerts, chatAlerts, putAlert, removeAlert, saveSteps } from './funding-alerts-store'
+import { needsMore, readSummary, sendSummaries, SUMMARY_TIME, SUMMARY_TOKENS } from './daily-summary'
+import { castVote, countVotes, voteCount, VoteError } from './vote'
 import { firstRuleText, ruleChangeReceipt } from './rule-history'
 import { makeNote, NOTE_EVERY_MIN } from './market-note'
 import { askOffRouter, noModel } from './offrouter'
@@ -49,6 +52,7 @@ import {
   setMode,
   setRule,
   setStatus,
+  setSummaryOff,
   takeLinkCode,
   toPublicView,
   toView,
@@ -329,6 +333,19 @@ async function answer(env: Env, chatId: string, text: string): Promise<string> {
   if (c.cmd === 'unknown') return UNKNOWN
   const row = await agentByChat(env.DB, chatId)
   if (!row) return NOT_LINKED
+  if (c.cmd === 'summary') {
+    if (c.set === 'off') {
+      await setSummaryOff(env.DB, row.account, true)
+      return 'No more daily summary. Orders, stops and alerts still arrive. /summary on brings it back.'
+    }
+    const held = await readTokenBalance(row.wallet)
+    if (held < SUMMARY_TOKENS) return needsMore(held)
+    if (c.set === 'on') {
+      await setSummaryOff(env.DB, row.account, false)
+      return `Daily summary on. It arrives every day at ${SUMMARY_TIME}.`
+    }
+    return readSummary(row, Date.now())
+  }
   if (c.cmd === 'receipts') return receiptsText(await recentReceipts(env.DB, row.account, 5))
   const view = toView(row)
   const [specs, account] = await Promise.all([readMarketSpecs(view.markets).catch(() => null), readTradingAccount(row.account).catch(() => null)])
@@ -413,11 +430,13 @@ async function route(req: Request, env: Env): Promise<Response> {
   if (req.method === 'GET' && path === '/api/agent/market-note') return marketNote(env)
   if (req.method === 'GET' && path === '/api/agent/public') return publicAgent(req, env)
   if (req.method === 'GET' && path === '/api/agent/status') return publicStatus(env)
+  if (req.method === 'GET' && path === '/api/agent/vote') return Response.json(await voteCount(env.DB, Date.now()), { headers: { 'cache-control': 'public, max-age=15' } })
   if (req.method !== 'POST') return json(405, { error: 'POST only' })
   if (path === '/telegram') return telegramWebhook(req, env)
   const b = (await req.json()) as Body
   if (path === '/api/agent/save') return saveAgent(req, b, env)
   if (path === '/api/agent/sign-in') return signIn(b, env)
+  if (path === '/api/agent/vote') return json(200, await castVote(env.DB, b, Date.now()))
 
   const { row, lock } = await authorized(b, env)
   const now = Date.now()
@@ -530,6 +549,16 @@ async function runCourierHealth(env: Env) {
   }
 }
 
+/** What holders get on the clock: the daily summary, and the last count once the vote has closed. Never throws. */
+async function runHolderExtras(env: Env, now: number) {
+  try {
+    if (telegramOn(env)) await sendSummaries(env.DB, now, (chatId, text) => tell(env, chatId, text))
+    await countVotes(env.DB, now)
+  } catch (e) {
+    console.log(JSON.stringify({ holder_extras: e instanceof Error ? e.message : String(e) }))
+  }
+}
+
 /** One tick for one agent. Never throws: whatever happens ends up in the agent's note. */
 async function tick(env: Env, row: AgentRow) {
   const now = Date.now()
@@ -561,6 +590,7 @@ export default {
       if (e instanceof Gone) return json(410, { error: e.message })
       if (e instanceof Replaced) return json(409, { error: e.message })
       if (e instanceof Restricted) return json(451, { error: e.message })
+      if (e instanceof VoteError) return json(e.status, { error: e.message })
       if (e instanceof HolderError) return json(e.status, { error: e.message })
       if (e instanceof SyntaxError) return json(400, { error: 'body must be JSON' })
       console.log(JSON.stringify({ error: e instanceof Error ? e.message : String(e) }))
@@ -575,6 +605,7 @@ export default {
       ctx.waitUntil(runFundingAlerts(env))
     }
     if (isHealthSlot(event.scheduledTime)) ctx.waitUntil(runCourierHealth(env))
+    ctx.waitUntil(runHolderExtras(env, event.scheduledTime))
     const rows = await runningAgents(env.DB)
     // One at a time: the signer holds one active key per account and each tick reads Lighter a few times.
     ctx.waitUntil((async () => {

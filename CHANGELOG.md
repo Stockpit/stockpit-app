@@ -7,6 +7,12 @@ Versions follow [Semantic Versioning](https://semver.org); every version is also
 
 ### Website, API and Telegram
 
+- The first holder vote is on /token: three features, one vote per wallet holding 1,000,000 $STOCKPIT, one free signature. The
+  count is public while it runs, and every balance is read again when it closes
+  ([#72](https://github.com/Stockpit/stockpit-app/pull/72)).
+- A daily summary in Telegram for wallets holding 5,000,000 $STOCKPIT, every day at 4:15 PM New York time: equity, open
+  positions, what closed in 24 hours and the funding received. `/summary` shows it now and `/summary off` stops it. Orders,
+  stops and safety messages still go to every linked chat ([#72](https://github.com/Stockpit/stockpit-app/pull/72)).
 - NVDA in the app shows what an hour of an Nvidia H100 rents for, from the FLOPX index, with the time of its last update. It
   is an asking price for background only: no rule or order reads it ([#71](https://github.com/Stockpit/stockpit-app/pull/71)).
 - The dates on the Roadmap page are GitHub's own merge times, read when the page opens. They were typed in before the merge

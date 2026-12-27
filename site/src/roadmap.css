@@ -35,6 +35,20 @@
 .holder-steps .is-live { color: var(--color-ink); font-weight: 650; }
 .roadmap-risk { max-width: 78ch; color: var(--color-muted); font-size: 15px; line-height: 1.6; }
 
+/* The ballot on /token: each line is an option, its gold rule the share of the votes so far. */
+#vote { scroll-margin-top: 80px; }
+.ballot { display: grid; border-bottom: 1px solid var(--color-line); }
+.ballot-line { position: relative; display: grid; grid-template-columns: 24px minmax(0, 1fr) auto; gap: 4px 16px; align-items: start; padding: 20px 0; border-top: 1px solid var(--color-line); }
+label.ballot-line { cursor: pointer; }
+.ballot-line input { width: 20px; height: 20px; margin-top: 5px; accent-color: var(--color-accent); }
+.ballot-line input:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 3px; }
+.ballot-name { font-size: clamp(20px, 2vw, 28px); font-weight: 750; line-height: 1.1; letter-spacing: -0.02em; }
+.ballot-about { margin-top: 6px; max-width: 56ch; color: var(--color-muted); font-size: 16px; line-height: 1.45; }
+.ballot-count { font-size: clamp(28px, 3vw, 44px); font-weight: 800; line-height: 1; letter-spacing: -0.03em; }
+.ballot-share { position: absolute; left: 0; bottom: -1px; height: 3px; background: var(--color-accent); transition: width 0.5s ease; }
+.ballot-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; }
+@media (prefers-reduced-motion: reduce) { .ballot-share { transition: none; } }
+
 @media (min-width: 640px) {
   .roadmap-stage { grid-template-columns: 132px minmax(0, 1fr); gap: 20px; }
 }

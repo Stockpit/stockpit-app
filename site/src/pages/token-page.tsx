@@ -1,6 +1,7 @@
 import { MotionConfig } from 'motion/react'
 import { CustomCursor } from '@/components/custom-cursor'
 import { HolderSteps } from '@/components/holder-steps'
+import { HolderVote } from '@/components/holder-vote'
 import { SectionLabel } from '@/components/section-label'
 import { SplitTextReveal } from '@/components/split-text-reveal'
 import { CaBox } from '@/components/token-ca'
@@ -52,6 +53,8 @@ export function TokenPage() {
             ))}
           </ul>
         </section>
+
+        <HolderVote />
 
         <section className="sec-block" aria-labelledby="token-adds">
           <h2 id="token-adds" className="setup-title">

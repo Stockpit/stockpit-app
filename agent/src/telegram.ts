@@ -22,6 +22,7 @@ export type Command =
   | { cmd: 'alert'; args: string[] }
   | { cmd: 'alerts' }
   | { cmd: 'unalert'; symbol?: string }
+  | { cmd: 'summary'; set?: 'on' | 'off' }
   | { cmd: 'unknown' }
 
 /** Codes are 22 url-safe characters (16 random bytes), inside Telegram's 64-character start parameter. */
@@ -48,6 +49,10 @@ export function parseCommand(text: string): Command {
   if (cmd === '/alert') return { cmd: 'alert', args: [arg, ...rest].filter((s): s is string => Boolean(s)) }
   if (cmd === '/alerts') return { cmd: 'alerts' }
   if (cmd === '/unalert') return arg ? { cmd: 'unalert', symbol: arg.toUpperCase() } : { cmd: 'unalert' }
+  if (cmd === '/summary') {
+    const set = arg?.toLowerCase()
+    return set === 'on' || set === 'off' ? { cmd: 'summary', set } : { cmd: 'summary' }
+  }
   return { cmd: 'unknown' }
 }
 
@@ -62,6 +67,7 @@ const MENU: Record<Exclude<Command['cmd'], 'unknown'>, string> = {
   alert: 'Tell me when funding reaches a level, like /alert NVDA 20',
   alerts: 'My funding alerts',
   unalert: 'Remove one alert, like /unalert NVDA',
+  summary: 'Your day in one message, for wallets with 5M $STOCKPIT',
   stop: 'No more messages from me (your agent keeps running)',
   resume: 'Messages again',
   help: 'What I can do',
@@ -82,6 +88,8 @@ export const HELP = [
   '/alert NVDA 20 : tell me when NVDA funding reaches 20% a year (free, up to 3)',
   '/alerts : my funding alerts',
   '/unalert NVDA : remove one',
+  '/summary : your day in one message. Sent every day at 4:15 PM New York time to wallets with 5,000,000 $STOCKPIT',
+  '/summary off : stop the daily one',
   '/stop : no more messages from me (your agent keeps running)',
   '/resume : messages again',
   '/help : this message',
@@ -91,7 +99,7 @@ export const HELP = [
 ].join('\n')
 
 export const STOPPED =
-  'Messages off. I will not write to this chat on my own: no orders, stops, server news or funding alerts. Your agent is not stopped: it keeps running as before. To stop it, use the Stop button in the app. Send /resume to get messages again.'
+  'Messages off. I will not write to this chat on my own: no orders, stops, server news, funding alerts or daily summary. Your agent is not stopped: it keeps running as before. To stop it, use the Stop button in the app. Send /resume to get messages again.'
 
 export const RESUMED = 'Messages on again. You will hear from me when your agent sends orders or stops, and when a funding alert fires.'
 

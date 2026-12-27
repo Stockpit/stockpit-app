@@ -27,6 +27,9 @@ export type AgentRow = {
   failing_told: number
   /** The last UTC day the wallet's $STOCKPIT balance was enough for Autopilot, null when it was not. See holder.ts. */
   holder_day: string | null
+  /** The last New York day the daily summary was handled for this agent's chat, and 1 when the chat turned it off. */
+  summary_day: string | null
+  summary_off: number
 }
 
 /** What the site may see: everything except the sealed seed. `guards`: the positions our server closes in Ask first. */
@@ -101,7 +104,7 @@ export const replaceGuards = (db: D1Database, account: number, guards: Guard[]) 
 
 export function putAgent(
   db: D1Database,
-  a: Omit<AgentRow, 'note' | 'stopping' | 'day' | 'day_equity' | 'created_at' | 'updated_at' | 'chat_id' | 'failing_since' | 'failing_told' | 'holder_day'>,
+  a: Omit<AgentRow, 'note' | 'stopping' | 'day' | 'day_equity' | 'created_at' | 'updated_at' | 'chat_id' | 'failing_since' | 'failing_told' | 'holder_day' | 'summary_day' | 'summary_off'>,
   now: number,
 ) {
   return db
@@ -227,6 +230,26 @@ export const serverChats = (db: D1Database) =>
     .prepare(`SELECT DISTINCT chat_id FROM agents WHERE chat_id IS NOT NULL AND (mode = 'server' OR ${HAS_GUARD})`)
     .all<{ chat_id: string }>()
     .then((r) => r.results.map((x) => x.chat_id))
+
+// The daily summary. See daily-summary.ts.
+
+/** Agents whose chat may still get this New York day's summary. */
+export const summaryAgents = (db: D1Database, day: string) =>
+  db
+    .prepare(
+      `SELECT * FROM agents WHERE chat_id IS NOT NULL AND summary_off = 0 AND (summary_day IS NULL OR summary_day != ?)
+       AND NOT EXISTS (SELECT 1 FROM telegram_muted m WHERE m.chat_id = agents.chat_id)`,
+    )
+    .bind(day)
+    .all<AgentRow>()
+    .then((r) => r.results)
+
+/** Marks the day as handled. False when another minute already did. */
+export const claimSummary = (db: D1Database, account: number, day: string) =>
+  db.prepare('UPDATE agents SET summary_day = ?1 WHERE account = ?2 AND (summary_day IS NULL OR summary_day != ?1)').bind(day, account).run().then((r) => r.meta.changes === 1)
+
+export const setSummaryOff = (db: D1Database, account: number, off: boolean) =>
+  db.prepare('UPDATE agents SET summary_off = ? WHERE account = ?').bind(off ? 1 : 0, account).run()
 
 // /stop and /resume: a muted chat gets no message the bot sends on its own, and still gets replies to its commands.
 export const muteChat = (db: D1Database, chatId: string, now: number) =>

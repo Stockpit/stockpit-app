@@ -33,7 +33,7 @@ export const plannedStages: Stage[] = [
   {
     when: 'This quarter',
     name: 'Next up',
-    items: ['More funding alerts, a daily summary in Telegram and the first vote, for $STOCKPIT holders', 'One rule tested on all markets at once'],
+    items: ['More funding alerts for $STOCKPIT holders', 'One rule tested on all markets at once'],
   },
 ]
 
@@ -44,6 +44,7 @@ export type Shipped = { pull: number; mergedAt: string; text: string }
  * off; the page puts GitHub's own time in its place (withMergeTimes) and falls back to this one.
  */
 export const shippedWork: Shipped[] = [
+  { pull: 72, mergedAt: '2026-12-28T03:00:00Z', text: 'The first holder vote, and a daily summary in Telegram' },
   { pull: 71, mergedAt: '2026-12-21T10:09:10Z', text: 'H100 rent from the FLOPX index beside NVDA' },
   { pull: 69, mergedAt: '2026-12-21T03:26:48Z', text: 'Autopilot for wallets holding 1M $STOCKPIT. Ask first stays free for everyone' },
   { pull: 68, mergedAt: '2026-12-21T03:26:29Z', text: 'The engine refuses a trade that would be liquidated before its stop' },
